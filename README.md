@@ -94,18 +94,18 @@ python tools/summarize_multi.py --phase jetson              # bảng tổng hợ
 emo_ocsort/
   paths.py         đường dẫn (biến môi trường > mặc định dưới EMO_BASE)
   detector.py      YOLOv5x: PyTorch (CUDA Graph theo batch size) hoặc thư mục engine TensorRT; letterbox 384x640
-  tracker.py       bọc OC-SORT (det_thresh 0.3, skip_mode V1, skip_oru; vectorized=True bật predict/skip Kalman theo batch)
+  tracker.py       OC-SORT wrapper (det_thresh 0.3, skip_mode V1, skip_oru; vectorized=True enables batched Kalman prediction)
   emo_policy.py    chính sách skip: none / reuse / periodic_est / ncc, AFD
   pipeline.py      vòng lặp 1 luồng
   multistream.py   N luồng, real-time / offline, đồng bộ / bất đồng bộ, dịch chuyển qua frame rơi
-  ocsort_tracker/  OC-SORT (MIT, noahcao/OC_SORT @ 8462e7e); các chỗ sửa cho EMO đánh dấu "# EMO:"
-                   Kalman theo từng track vẫn là đường tham chiếu mặc định; vectorized=True bật predict/skip/advance batch
+  ocsort_tracker/  OC-SORT (MIT, noahcao/OC_SORT @ 8462e7e); EMO changes are marked with "# EMO:"
+                   Per-track Kalman remains the default reference; vectorized=True enables batched predict/skip/advance
   dets_cache.py, video.py, vis.py
 tools/
   env_check.py, export_engines.py, jetson_run.sh
   run_single.py, run_multi.py, run_phase4.py, summarize_multi.py, gpu_gap_bench.py
-  run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py
-docs/JETSON.md
+  run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py
+docs/JETSON.md, docs/vectorized_kalman.md
 ```
 
 ## Ghi công

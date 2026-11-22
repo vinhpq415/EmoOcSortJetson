@@ -2,10 +2,16 @@
 import argparse
 import cProfile
 import json
+import os
 import pstats
+import sys
 import time
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np
 
 from emo_ocsort.tracker import OCSortTracker
@@ -37,10 +43,19 @@ def detections(seed=1729, frames=240, objects=30):
     return result
 
 
-def run_sequence(k, frames=240, seed=1729, cfg=None):
-    dets = detections(seed, frames)
+def run_sequence(k, frames=240, seed=1729, cfg=None, replay=None):
+    dets = replay if replay is not None else detections(seed, frames)
     tracker = OCSortTracker(**(cfg or {}))
-    outputs, timings = [], {"update": [], "skip": [], "advance": []}
+    # EMO: keep import/BLAS warm-up outside the measured interval.
+    for i, det in enumerate(dets[:min(20, len(dets))]):
+        if i % (k + 1) == 0:
+            tracker.update(det, (1080, 1920))
+        else:
+            tracker.skip()
+    for n in (1, 2, 5, 10):
+        tracker.advance(n)
+    tracker = OCSortTracker(**(cfg or {}))
+    outputs, timings = [], {"update": [], "skip": [], "advance": [], "live_tracks": []}
     period = k + 1
     for i, det in enumerate(dets):
         start = time.perf_counter()
@@ -51,6 +66,7 @@ def run_sequence(k, frames=240, seed=1729, cfg=None):
             out = tracker.skip()
             timings["skip"].append(time.perf_counter() - start)
         outputs.append(np.asarray(out).tolist())
+        timings["live_tracks"].append(len(tracker.t.trackers))
     # Exercise advance independently with a fresh warmed tracker.
     for n in (1, 2, 5, 10):
         tracker = OCSortTracker(**(cfg or {}))
@@ -75,34 +91,47 @@ def main():
     parser.add_argument("--seed", type=int, default=1729)
     parser.add_argument("--k", type=int, choices=(3, 6), default=3)
     parser.add_argument("--profile", action="store_true")
-    parser.add_argument("--output", type=Path, default=Path("outputs/bench_tracker/baseline.json"))
-    parser.add_argument("--references", type=Path, default=Path("outputs/bench_tracker/references.json"))
+    parser.add_argument("--vectorized", action="store_true", help="benchmark the opt-in batched predict/skip path")
+    parser.add_argument("--replay", type=Path, help="optional per-frame detection-cache .npz")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--references", type=Path)
     args = parser.parse_args()
-    all_times = {"update": [], "skip": [], "advance": {1: [], 2: [], 5: [], 10: []}}
+    replay = None
+    if args.replay:
+        with np.load(args.replay) as cache:
+            replay = [np.asarray(cache[k], dtype=np.float64) for k in sorted(cache.files, key=lambda x: int(x))]
+        args.frames = len(replay)
+    all_times = {"update": [], "skip": [], "advance": {1: [], 2: [], 5: [], 10: []}, "live_tracks": []}
     reference = None
     for rep in range(args.repeat):
         if args.profile and rep == 0:
             profiler = cProfile.Profile()
             profiler.enable()
-            ref, timing = run_sequence(args.k, args.frames, args.seed)
+            ref, timing = run_sequence(args.k, args.frames, args.seed, {"vectorized": args.vectorized}, replay)
             profiler.disable()
             pstats.Stats(profiler).sort_stats("cumtime").print_stats(30)
         else:
-            ref, timing = run_sequence(args.k, args.frames, args.seed)
+            ref, timing = run_sequence(args.k, args.frames, args.seed, {"vectorized": args.vectorized}, replay)
         reference = ref
         for key in ("update", "skip"):
             all_times[key].extend(timing[key])
+        all_times["live_tracks"].extend(timing["live_tracks"])
         for n, value in timing["advance"]:
             all_times["advance"][n].append(value)
     report = {"seed": args.seed, "frames": args.frames, "k": args.k,
-              "repeat": args.repeat, "timings": {
+              "repeat": args.repeat, "vectorized": args.vectorized, "timings": {
                   "update": summarize(all_times["update"]),
                   "skip": summarize(all_times["skip"]),
-                  "advance": {str(n): summarize(v) for n, v in all_times["advance"].items()}}}
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, indent=2) + "\n")
-    args.references.parent.mkdir(parents=True, exist_ok=True)
-    args.references.write_text(json.dumps(reference, separators=(",", ":")) + "\n")
+                  "advance": {str(n): summarize(v) for n, v in all_times["advance"].items()}},
+              "live_tracks": {"mean": float(np.mean(all_times["live_tracks"])),
+                              "max": int(np.max(all_times["live_tracks"]))}}
+    suffix = "vectorized" if args.vectorized else "baseline"
+    output = args.output or Path(f"outputs/bench_tracker/{suffix}.json")
+    references = args.references or Path(f"outputs/bench_tracker/{suffix}_references.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2) + "\n")
+    references.parent.mkdir(parents=True, exist_ok=True)
+    references.write_text(json.dumps(reference, separators=(",", ":")) + "\n")
     print(json.dumps(report, indent=2))
 
 

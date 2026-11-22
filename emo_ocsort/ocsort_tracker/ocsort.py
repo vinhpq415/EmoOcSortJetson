@@ -25,13 +25,15 @@ def convert_bbox_to_z(bbox):
       [x,y,s,r] where x,y is the centre of the box and s is the scale/area and r is
       the aspect ratio
     """
+    # EMO: fill the output directly to avoid building an intermediate list.
     w = bbox[2] - bbox[0]
     h = bbox[3] - bbox[1]
-    x = bbox[0] + w/2.
-    y = bbox[1] + h/2.
-    s = w * h  # scale is just area
-    r = w / float(h+1e-6)
-    return np.array([x, y, s, r]).reshape((4, 1))
+    z = np.empty((4, 1), dtype=np.result_type(bbox, np.float64))
+    z[0, 0] = bbox[0] + w / 2.
+    z[1, 0] = bbox[1] + h / 2.
+    z[2, 0] = w * h
+    z[3, 0] = w / float(h + 1e-6)
+    return z
 
 
 def convert_x_to_bbox(x, score=None):
@@ -39,12 +41,17 @@ def convert_x_to_bbox(x, score=None):
     Takes a bounding box in the centre form [x,y,s,r] and returns it in the form
       [x1,y1,x2,y2] where x1,y1 is the top left and x2,y2 is the bottom right
     """
-    w = np.sqrt(x[2] * x[3])
-    h = x[2] / w
-    if score is None:
-      return np.array([x[0]-w/2., x[1]-h/2., x[0]+w/2., x[1]+h/2.]).reshape((1, 4))
-    else:
-      return np.array([x[0]-w/2., x[1]-h/2., x[0]+w/2., x[1]+h/2., score]).reshape((1, 5))
+    # EMO: avoid the list -> ndarray -> reshape chain used on every prediction.
+    width = np.sqrt(x[2] * x[3])
+    height = x[2] / width
+    result = np.empty((1, 4 if score is None else 5), dtype=np.result_type(x, score if score is not None else np.float64))
+    result[0, 0] = x[0] - width / 2.
+    result[0, 1] = x[1] - height / 2.
+    result[0, 2] = x[0] + width / 2.
+    result[0, 3] = x[1] + height / 2.
+    if score is not None:
+        result[0, 4] = score
+    return result
 
 
 def speed_direction(bbox1, bbox2):
@@ -67,7 +74,7 @@ class KalmanBoxTracker(object):
     _H = np.array([[1, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0],
                         [0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0]], dtype=np.float64)
 
-    def __init__(self, bbox, delta_t=3, orig=False):
+    def __init__(self, bbox, delta_t=3, orig=False, fast_kalman=False):
         """
         Initialises a tracker using initial bounding box.
 
@@ -80,6 +87,8 @@ class KalmanBoxTracker(object):
           self.kf = KalmanFilter(dim_x=7, dim_z=4)
         self.kf.F = KalmanBoxTracker._F
         self.kf.H = KalmanBoxTracker._H
+        if not orig:
+            self.kf._emo_fast_update = bool(fast_kalman)  # EMO: retain FilterPy path as reference.
 
         self.kf.R[2:, 2:] *= 10.
         self.kf.P[4:, 4:] *= 1000.  # give high uncertainty to the unobservable initial velocities
@@ -264,7 +273,7 @@ ASSO_FUNCS = {  "iou": iou_batch,
 class OCSort(object):
     def __init__(self, det_thresh, max_age=30, min_hits=3,
         iou_threshold=0.3, delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-        skip_oru=True):
+        skip_oru=True, vectorized=False):
         """
         Sets key parameters for SORT
         skip_mode (EMO): how frames with skipped detection are handled, see skip().
@@ -274,6 +283,7 @@ class OCSort(object):
             raise ValueError(f"skip_mode must be V0, V1 or V2, got {skip_mode}")
         self.skip_mode = skip_mode
         self.skip_oru = skip_oru
+        self.vectorized = vectorized  # EMO: opt-in until equivalence is validated on target data.
         self.last_output_ids = []  # EMO: tracker ids (0-based) output on the previous frame
         self.max_age = max_age
         self.min_hits = min_hits
@@ -286,6 +296,105 @@ class OCSort(object):
         self.inertia = inertia
         self.use_byte = use_byte
         KalmanBoxTracker.count = 0
+
+    def _predict_all_vectorized(self):
+        """EMO: batch the 7-state prediction math while preserving per-track bookkeeping."""
+        tracks = self.trackers
+        if not tracks:
+            return np.empty((0, 4), dtype=np.float64)
+        states = np.stack([t.kf.x[:, 0] for t in tracks])
+        covariances = np.stack([t.kf.P for t in tracks])
+        states[(states[:, 6] + states[:, 2]) <= 0, 6] = 0.0
+        F, Q = KalmanBoxTracker._F, tracks[0].kf.Q
+        predicted_x = states @ F.T
+        predicted_p = np.matmul(np.matmul(F, covariances), F.T) + Q
+        boxes = np.empty((len(tracks), 4), dtype=np.float64)
+        for i, tracker in enumerate(tracks):
+            kf = tracker.kf
+            kf.x = predicted_x[i].reshape((7, 1))
+            kf.P = predicted_p[i]
+            kf.x_prior, kf.P_prior = kf.x.copy(), kf.P.copy()
+            tracker.age += 1
+            if tracker.time_since_update > 0:
+                tracker.hit_streak = 0
+            tracker.time_since_update += 1
+            box = convert_x_to_bbox(kf.x)[0]
+            tracker.history.append(box.reshape((1, 4)))
+            boxes[i] = box
+        return boxes
+
+    def _predict_skip_all_vectorized(self):
+        """EMO: batch skip prediction; keep ORU and frame history semantics per track."""
+        tracks = self.trackers
+        if not tracks:
+            return np.empty((0, 4), dtype=np.float64)
+        states = np.stack([t.kf.x[:, 0] for t in tracks])
+        covariances = np.stack([t.kf.P for t in tracks])
+        states[(states[:, 6] + states[:, 2]) <= 0, 6] = 0.0
+        F, Q = KalmanBoxTracker._F, tracks[0].kf.Q
+        predicted_x = states @ F.T
+        predicted_p = np.matmul(np.matmul(F, covariances), F.T) + Q
+        boxes = np.empty((len(tracks), 4), dtype=np.float64)
+        for i, tracker in enumerate(tracks):
+            kf = tracker.kf
+            kf.x = predicted_x[i].reshape((7, 1))
+            kf.P = predicted_p[i]
+            kf.x_prior, kf.P_prior = kf.x.copy(), kf.P.copy()
+            if self.skip_oru or not kf.observed:
+                kf.update(None)
+            else:
+                kf.history_obs.append(None)
+            tracker.age += 1
+            tracker.frames_since_obs += 1
+            box = convert_x_to_bbox(kf.x)[0]
+            tracker.history.append(box.reshape((1, 4)))
+            boxes[i] = box
+        return boxes
+
+    def _advance_all_vectorized(self, n):
+        """EMO: batched closed-form advance, retaining per-track ORU edge cases."""
+        pending = []
+        for tracker in self.trackers:
+            x2, x6 = float(tracker.kf.x[2, 0]), float(tracker.kf.x[6, 0])
+            if x2 + x6 <= 0 or (x6 < 0 and x2 + n * x6 <= 0):
+                tracker.predict_skip_n(n, self.skip_oru)
+                continue
+            remaining = n
+            if self.skip_oru and tracker.kf.observed:
+                tracker.predict_skip(self.skip_oru)
+                remaining -= 1
+            if remaining:
+                pending.append((tracker, remaining))
+        groups = {}
+        for tracker, steps in pending:
+            groups.setdefault(steps, []).append(tracker)
+        for steps, group in groups.items():
+            key = steps
+            if key not in KalmanBoxTracker._multi_cache:
+                F, Q = group[0].kf.F, group[0].kf.Q
+                Fj, Qs = np.eye(7), np.zeros_like(Q)
+                for _ in range(steps):
+                    Qs = Qs + Fj @ Q @ Fj.T
+                    Fj = F @ Fj
+                KalmanBoxTracker._multi_cache[key] = (Fj, Qs)
+            Fn, Qs = KalmanBoxTracker._multi_cache[key]
+            states = np.stack([t.kf.x[:, 0] for t in group])
+            covariances = np.stack([t.kf.P for t in group])
+            next_x = states @ Fn.T
+            next_p = np.matmul(np.matmul(Fn, covariances), Fn.T) + Qs
+            for i, tracker in enumerate(group):
+                kf = tracker.kf
+                kf.x = next_x[i].reshape((7, 1))
+                kf.P = next_p[i]
+                kf.x_prior, kf.P_prior = kf.x.copy(), kf.P.copy()
+                kf.history_obs.extend([None] * steps)
+                if not kf.observed:
+                    kf.x_post, kf.P_post = kf.x.copy(), kf.P.copy()
+                    kf.z = np.array([[None] * kf.dim_z]).T
+                    kf.y = np.zeros((kf.dim_z, 1))
+                tracker.age += steps
+                tracker.frames_since_obs += steps
+                tracker.history.append(convert_x_to_bbox(kf.x))
 
     def update(self, output_results, img_info, img_size):
         """
@@ -322,8 +431,12 @@ class OCSort(object):
         trks = np.zeros((len(self.trackers), 5))
         to_del = []
         ret = []
+        if self.vectorized:
+            predicted = self._predict_all_vectorized()
+        else:
+            predicted = None
         for t, trk in enumerate(trks):
-            pos = self.trackers[t].predict()[0]
+            pos = (predicted[t] if predicted is not None else self.trackers[t].predict()[0])
             trk[:] = [pos[0], pos[1], pos[2], pos[3], 0]
             if np.any(np.isnan(pos)):
                 to_del.append(t)
@@ -399,7 +512,7 @@ class OCSort(object):
 
         # create and initialise new trackers for unmatched detections
         for i in unmatched_dets:
-            trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t)
+            trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t, fast_kalman=self.vectorized)
             self.trackers.append(trk)
         i = len(self.trackers)
         for trk in reversed(self.trackers):
@@ -440,6 +553,9 @@ class OCSort(object):
                 self.update(np.empty((0, 5)), (1, 1), (1, 1))
             return
         self.frame_count += n
+        if self.vectorized and closed_form:
+            self._advance_all_vectorized(n)
+            return
         for t in self.trackers:
             if closed_form:
                 t.predict_skip_n(n, self.skip_oru)
@@ -473,11 +589,16 @@ class OCSort(object):
             boxes = [np.concatenate((t.get_state()[0], [t.id + 1])) for t in prev if t.id in alive]
         else:
             self.frame_count += 1
-            boxes = [np.concatenate((t.predict_skip(self.skip_oru)[0], [t.id + 1])) for t in prev]
-            # lost (not output) tracks also move one frame so their motion stays time-consistent
-            for t in self.trackers:
-                if t.id not in self.last_output_ids:
-                    t.predict_skip(self.skip_oru)
+            if self.vectorized:
+                predicted = self._predict_skip_all_vectorized()
+                index = {id(t): i for i, t in enumerate(self.trackers)}
+                boxes = [np.concatenate((predicted[index[t]], [t.id + 1])) for t in prev]
+            else:
+                boxes = [np.concatenate((t.predict_skip(self.skip_oru)[0], [t.id + 1])) for t in prev]
+                # lost (not output) tracks also move one frame to stay time-consistent
+                for t in self.trackers:
+                    if t.id not in self.last_output_ids:
+                        t.predict_skip(self.skip_oru)
         if boxes:
             return np.stack(boxes)
         return np.empty((0, 5))

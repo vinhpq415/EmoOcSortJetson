@@ -11,6 +11,7 @@ metrics.json (TrackEval per stream + mean/std), raw/s<i>.txt, trackers/VEHICLE-t
 import argparse
 import contextlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -18,6 +19,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
+
+# EMO: avoid BLAS/OpenMP thread contention in per-track Kalman operations.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+try:
+    import cv2  # noqa: E402
+    cv2.setNumThreads(1)
+except ImportError:
+    pass
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402

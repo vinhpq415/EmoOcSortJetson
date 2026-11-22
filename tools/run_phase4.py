@@ -61,6 +61,7 @@ def main():
     ap.add_argument("groups", nargs="+", choices=["rt1", "ksweep", "o7", "off7"])
     ap.add_argument("--phase", default="multi", help="output subfolder under EMO_OUTPUT_ROOT")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--vectorized", action="store_true", help="enable the opt-in batched OC-SORT Kalman path")
     a = ap.parse_args()
     gens = {"rt1": rt1, "ksweep": ksweep, "o7": o7, "off7": off7}
     for g in a.groups:
@@ -69,8 +70,9 @@ def main():
                 print(f"[skip] {exp} (done)")
                 continue
             print(f"[run ] {exp}: {' '.join(args)}", flush=True)
+            vectorized = ["--vectorized", "True"] if a.vectorized else []
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "run_multi.py"), "--phase", a.phase,
-                                "--exp", exp, *args], capture_output=True, text=True)
+                                "--exp", exp, *args, *vectorized], capture_output=True, text=True)
             keep = [l for l in r.stdout.splitlines() if l.startswith(f"[{exp}]") and "stream {" not in l]
             print("\n".join(keep) if r.returncode == 0 else r.stdout[-3000:] + r.stderr[-3000:], flush=True)
             if r.returncode != 0:

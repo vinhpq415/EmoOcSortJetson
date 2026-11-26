@@ -1,0 +1,181 @@
+{
+  "window": {
+    "t_start": 1795167537.0,
+    "t_end": 1795167553.0,
+    "duration_s": 16.0,
+    "samples": 31,
+    "sample_source": "log",
+    "sample_gap_max_s": null,
+    "sample_gap_reason": null,
+    "gaps": [],
+    "long_window_s": 10
+  },
+  "cpu": {
+    "total_load_pct": {
+      "mean": 12.736559139784946,
+      "p50": 8.333333333333334,
+      "p95": 33.333333333333336,
+      "max": 33.5
+    },
+    "core_mean_pct": [
+      1.2258064516129032,
+      17.032258064516128,
+      1.4516129032258065,
+      1.1612903225806452,
+      1.6451612903225807,
+      78.64516129032258,
+      16.870967741935484,
+      0.8387096774193549,
+      16.93548387096774,
+      3.0,
+      12.774193548387096,
+      1.2580645161290323
+    ],
+    "max_core_mean_pct": 78.64516129032258,
+    "cores_over_50_mean": 1,
+    "hottest_core_util_pct_p50": 98.0,
+    "core_freq_mhz_min": 2201.0,
+    "core_freq_below_max_ratio": 0.0
+  },
+  "gpu": {
+    "gpu_util_pct": {
+      "mean": 32.774193548387096,
+      "p50": 17.0,
+      "p95": 98.5,
+      "max": 99.0
+    },
+    "gpu_freq_mhz": {
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    }
+  },
+  "mem": {
+    "ram_used_mb": {
+      "mean": 3549.7096774193546,
+      "p50": 3786.0,
+      "p95": 4171.0,
+      "max": 4355.0
+    },
+    "swap_used_mb_max": 0,
+    "processes": [],
+    "total_pss_mb_max": null
+  },
+  "power": {
+    "VDD_GPU_SOC": {
+      "mean_mw": 13370.806451612903,
+      "p95_mw": 28011.0,
+      "max_mw": 30412.0
+    },
+    "VDD_CPU_CV": {
+      "mean_mw": 2800.3548387096776,
+      "p95_mw": 4001.0,
+      "max_mw": 4001.0
+    },
+    "VIN_SYS_5V0": {
+      "mean_mw": 4966.225806451613,
+      "p95_mw": 6983.0,
+      "max_mw": 8239.0
+    }
+  },
+  "thermal": {
+    "max_c": {
+      "cpu": 43.968,
+      "soc2": 40.375,
+      "soc0": 40.625,
+      "gpu": 42.0,
+      "tj": 43.968,
+      "soc1": 38.625
+    },
+    "throttle_suspected": false,
+    "throttle_evidence": {
+      "cpu_peak_observed_mhz": 2201.0,
+      "cpu_samples_below_peak": 0,
+      "gpu_samples_below_peak": null,
+      "temperature_warning_exceeded": false,
+      "note": "below-peak frequency plus an exceeded temperature warning is a suspicion only; locked-clock and hardware throttle status are unavailable"
+    },
+    "warning_threshold_c": 80
+  },
+  "monitor_overhead": {
+    "processes": {},
+    "unavailable": {
+      "sysmon": "process was not present in the captured PID tree",
+      "tegrastats": "process was not present in the captured PID tree"
+    }
+  },
+  "windows": [
+    {
+      "t_start": 1795167537.0,
+      "t_end": 1795167547.0,
+      "samples": 19,
+      "temperature_max_c": {
+        "cpu": 43.375,
+        "soc2": 39.062,
+        "soc0": 39.5,
+        "gpu": 39.0,
+        "tj": 43.375,
+        "soc1": 37.906
+      },
+      "power_mean_mw": {
+        "VDD_GPU_SOC": 8486.842105263158,
+        "VDD_CPU_CV": 3074.315789473684,
+        "VIN_SYS_5V0": 4255.1578947368425
+      },
+      "cpu_freq_min_mhz": 2201.0,
+      "ram_used_mb_mean": 3212.684210526316,
+      "drop_ratio": null,
+      "latency_ms_p95": null,
+      "drop_ratio_reason": "no timestamped frame events fell in this window",
+      "latency_reason": "no completed-frame latency samples fell in this window",
+      "system_window_reason": null,
+      "cpu_freq_reason": null
+    },
+    {
+      "t_start": 1795167547.0,
+      "t_end": 1795167553.0,
+      "samples": 11,
+      "temperature_max_c": {
+        "cpu": 43.937,
+        "soc2": 40.062,
+        "soc0": 40.625,
+        "gpu": 42.0,
+        "tj": 43.937,
+        "soc1": 38.406
+      },
+      "power_mean_mw": {
+        "VDD_GPU_SOC": 20257.545454545456,
+        "VDD_CPU_CV": 2399.909090909091,
+        "VIN_SYS_5V0": 5896.909090909091
+      },
+      "cpu_freq_min_mhz": 2201.0,
+      "ram_used_mb_mean": 4058.6363636363635,
+      "drop_ratio": null,
+      "latency_ms_p95": null,
+      "drop_ratio_reason": "no timestamped frame events fell in this window",
+      "latency_reason": "no completed-frame latency samples fell in this window",
+      "system_window_reason": null,
+      "cpu_freq_reason": null
+    }
+  ],
+  "unavailable": {
+    "pss": "no process /proc samples were included in this log-only capture",
+    "frame_window_metrics": "runner summary has no timestamped frame events",
+    "throttle_reference": "locked CPU/GPU clocks were not supplied; frequency reduction cannot be attributed to throttling",
+    "log_timezone": null,
+    "gpu_frequency": "this tegrastats format did not expose GR3D_FREQ clock data",
+    "gpu_utilization": null,
+    "power": null,
+    "temperature": null,
+    "cpu_frequency": null,
+    "cpu_utilization": null,
+    "ram_swap": null,
+    "process_metrics": "no process samples were captured from /proc",
+    "system_samples": null,
+    "log_source": null
+  },
+  "bad_tegrastats_lines": 0,
+  "runner_summary": {},
+  "config": {}
+}

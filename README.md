@@ -28,6 +28,7 @@ tốn khoảng 5 ms CPU mỗi frame và cho HOTA khoảng 33.
 ## Chuẩn bị
 
 Chi tiết từng bước (JetPack, PyTorch của NVIDIA, TensorRT, chế độ năng lượng) ở **[docs/JETSON.md](docs/JETSON.md)**.
+Theo dõi hệ thống theo từng lần chạy, lặp A/B và tổng hợp CSV/Markdown: **[docs/SYSMON.md](docs/SYSMON.md)**.
 
 Cấu trúc thư mục mặc định (`EMO_BASE=~/emo`):
 
@@ -83,6 +84,8 @@ python tools/run_single.py --exp B1 --save_video            # 1 luồng, detect 
 python tools/run_multi.py --exp B3k3 --policy periodic_est --k 3 --skip_oru False   # 4 luồng real-time
 python tools/run_phase4.py rt1 ksweep off7 --phase jetson   # ma trận thí nghiệm
 python tools/summarize_multi.py --phase jetson              # bảng tổng hợp -> outputs/jetson/summary.md
+python tools/run_multi.py --exp B3k3_mon --sysmon 1          # theo dõi hệ thống theo lần chạy
+python tools/summarize_sysmon.py --phase jetson              # tổng hợp sysmon -> CSV/Markdown
 ```
 
 **Chọn lại k trên thiết bị:** chọn k nhỏ nhất sao cho 4 luồng real-time rơi ≤ 1–2% frame và độ trễ p95
@@ -98,14 +101,15 @@ emo_ocsort/
   emo_policy.py    chính sách skip: none / reuse / periodic_est / ncc, AFD
   pipeline.py      vòng lặp 1 luồng
   multistream.py   N luồng, real-time / offline, đồng bộ / bất đồng bộ, dịch chuyển qua frame rơi
+  sysmon.py        process lấy mẫu độc lập: tegrastats và /proc
   ocsort_tracker/  OC-SORT (MIT, noahcao/OC_SORT @ 8462e7e); EMO changes are marked with "# EMO:"
                    Per-track Kalman remains the default reference; vectorized=True enables batched predict/skip/advance
   dets_cache.py, video.py, vis.py
 tools/
   env_check.py, export_engines.py, jetson_run.sh
-  run_single.py, run_multi.py, run_phase4.py, summarize_multi.py, gpu_gap_bench.py
+  run_single.py, run_multi.py, run_phase4.py, summarize_multi.py, summarize_sysmon.py, gpu_gap_bench.py
   run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py
-docs/JETSON.md, docs/vectorized_kalman.md
+docs/JETSON.md, docs/SYSMON.md, docs/vectorized_kalman.md
 ```
 
 ## Ghi công

@@ -12,7 +12,7 @@ Mục tiêu: chạy lại trên Jetson Orin AGX cấu hình đã chốt khi đo 
 - [ ] JetPack 6.x (L4T 36.x): CUDA 12.x, cuDNN, TensorRT và Python 3.10 đi kèm. Kiểm tra bằng `cat /etc/nv_tegra_release` và `dpkg -l | grep -i tensorrt`.
 - [ ] `sudo nvpmodel -m 0` (MAXN) và `sudo jetson_clocks` (khoá xung nhịp tối đa).
   - Trên T4, việc GPU tự hạ xung nhịp khi rảnh làm forward chậm thêm 15–23%. Khoá xung nhịp loại bỏ hiện tượng này.
-- [ ] Theo dõi nhiệt độ và xung nhịp bằng `tegrastats --interval 500 --logfile ...`. Script `tools/jetson_run.sh` tự ghi file này. Chạy dài có thể bị giảm xung nhịp do nhiệt.
+- [ ] Theo dõi nhiệt độ và xung nhịp bằng `tegrastats --interval 500 --logfile ...`. Script `tools/jetson_run.sh` tự ghi file này. Để lưu thêm số liệu theo từng thí nghiệm, xem [docs/SYSMON.md](SYSMON.md); bật bằng `SYSMON=1`.
 - [ ] Bộ nhớ: Orin AGX dùng chung 32 hoặc 64 GB giữa CPU và GPU. Giải mã trước VNTraffic tốn khoảng 3.2 GB, các engine khoảng 4 × 170 MB.
 
 ## 2. Môi trường Python (không cài torch từ PyPI)

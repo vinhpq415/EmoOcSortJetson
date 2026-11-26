@@ -62,21 +62,49 @@ def main():
     ap.add_argument("--phase", default="multi", help="output subfolder under EMO_OUTPUT_ROOT")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--vectorized", action="store_true", help="enable the opt-in batched OC-SORT Kalman path")
+    ap.add_argument("--sysmon", type=int, choices=[0, 1], default=0)
+    ap.add_argument("--sysmon_interval", type=float, default=0.5)
+    ap.add_argument("--long_window_s", type=float, default=60.0)
+    ap.add_argument("--temp_threshold_c", type=float, default=80.0)
+    ap.add_argument("--repeat", type=int, default=1, help="repeat configurations; paired tracker modes alternate each round")
+    ap.add_argument("--tracker_procs", choices=["0", "1", "both"], default=None,
+                    help="override tracker mode, or run A/B pairs in the order 0,1 per repeat")
     a = ap.parse_args()
+    if a.repeat < 1:
+        ap.error("--repeat must be >= 1")
+    if a.sysmon_interval <= 0 or a.long_window_s <= 0 or a.temp_threshold_c < 0:
+        ap.error("--sysmon_interval and --long_window_s must be positive; --temp_threshold_c non-negative")
     gens = {"rt1": rt1, "ksweep": ksweep, "o7": o7, "off7": off7}
-    for g in a.groups:
-        for exp, args in gens[g]():
-            if (paths.output_root() / a.phase / exp / "metrics.json").exists() and not a.force:
-                print(f"[skip] {exp} (done)")
-                continue
-            print(f"[run ] {exp}: {' '.join(args)}", flush=True)
-            vectorized = ["--vectorized", "True"] if a.vectorized else []
-            r = subprocess.run([sys.executable, str(ROOT / "tools" / "run_multi.py"), "--phase", a.phase,
-                                "--exp", exp, *args, *vectorized], capture_output=True, text=True)
-            keep = [l for l in r.stdout.splitlines() if l.startswith(f"[{exp}]") and "stream {" not in l]
-            print("\n".join(keep) if r.returncode == 0 else r.stdout[-3000:] + r.stderr[-3000:], flush=True)
-            if r.returncode != 0:
-                raise SystemExit(f"{exp} failed")
+    configs = [item for g in a.groups for item in gens[g]()]
+    modes = [int(a.tracker_procs)] if a.tracker_procs in ("0", "1") else ([0, 1] if a.tracker_procs == "both" else [None])
+    for repeat_i in range(a.repeat):
+        for original_exp, args in configs:
+            for mode in modes:
+                if mode == 1 and ("--policy" in args and args[args.index("--policy") + 1] == "ncc" or
+                                  "--async_gpu" in args and args[args.index("--async_gpu") + 1] == "0"):
+                    print(f"[skip] {original_exp} tracker_procs=1 is unsupported")
+                    continue
+                exp = original_exp
+                if mode is not None:
+                    exp += f"__proc{mode}"
+                if a.repeat > 1:
+                    exp += f"__r{repeat_i + 1}"
+                if (paths.output_root() / a.phase / exp / "metrics.json").exists() and not a.force:
+                    print(f"[skip] {exp} (done)")
+                    continue
+                print(f"[run ] {exp}: {' '.join(args)}", flush=True)
+                vectorized = ["--vectorized", "True"] if a.vectorized else []
+                process_mode = ["--tracker_procs", str(mode)] if mode is not None else []
+                sysmon = ["--sysmon", str(a.sysmon), "--sysmon_interval", str(a.sysmon_interval),
+                          "--long_window_s", str(a.long_window_s),
+                          "--temp_threshold_c", str(a.temp_threshold_c)]
+                r = subprocess.run([sys.executable, str(ROOT / "tools" / "run_multi.py"), "--phase", a.phase,
+                                    "--exp", exp, *args, *vectorized, *process_mode, *sysmon],
+                                   capture_output=True, text=True)
+                keep = [l for l in r.stdout.splitlines() if l.startswith(f"[{exp}]") and "stream {" not in l]
+                print("\n".join(keep) if r.returncode == 0 else r.stdout[-3000:] + r.stderr[-3000:], flush=True)
+                if r.returncode != 0:
+                    raise SystemExit(f"{exp} failed")
 
 
 if __name__ == "__main__":

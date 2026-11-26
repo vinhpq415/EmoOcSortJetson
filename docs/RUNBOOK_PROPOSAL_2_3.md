@@ -77,3 +77,72 @@ python tools/run_multi.py --exp RT_B3k3_proc1 --mode realtime --policy periodic_
 Mỗi lần chạy đầy đủ cũng ghi `metrics.json` và `summary.json` dưới `outputs/phase4/<exp>/`. Để đánh giá
 hiệu năng, chạy từng cấu hình xen kẽ và lặp lại theo ma trận k cần đo; không suy ra tốc độ Jetson từ
 smoke test hoặc máy phát triển.
+
+## Chạy ma trận RT1, RT, O7 và OFF ở cả hai chế độ tracker
+
+Đoạn Bash sau chạy các cấu hình tương ứng với `tools/run_phase4.py` cho cả `tracker_procs=0` và `1`.
+Nó dùng detector thật, không dùng cache và không giới hạn frame. Các kết quả được tách vào
+`outputs/phase4/tracker_proc0/` và `outputs/phase4/tracker_proc1/`.
+
+```bash
+run_case() {
+  local tracker_procs="$1"
+  local exp="$2"
+  shift 2
+  python tools/run_multi.py --phase "tracker_proc${tracker_procs}" --exp "$exp" \
+    --tracker_procs "$tracker_procs" "$@"
+}
+
+run_pair() {
+  local exp="$1"
+  shift
+  run_case 0 "$exp" "$@"
+  run_case 1 "$exp" "$@"
+}
+
+# RT1 and RT B1.
+run_pair RT1_B1 --mode realtime --streams 1 --offsets 0
+run_pair RT_B1 --mode realtime
+
+# Real-time B3 k sweep.
+for k in 2 3 4 5 6; do
+  run_pair "RT_B3_k${k}_fast" --mode realtime \
+    --policy periodic_est --k "$k" --skip_oru False
+done
+
+# NCC is unsupported with tracker processes; run only its process-0 baselines.
+run_case 0 RT_NCC0.75_k4_fast --mode realtime --policy ncc --k 4 \
+  --sim_thresh 0.75 --skip_oru False
+run_case 0 RT_NCC0.75_k6_fast --mode realtime --policy ncc --k 6 \
+  --sim_thresh 0.75 --skip_oru False
+
+# O7 CUDA-graph / switch-interval variants.
+for k in 3 6; do
+  run_pair "O7_B3_k${k}_fast_none" --mode realtime \
+    --policy periodic_est --k "$k" --skip_oru False --cuda_graph 0 --switch_interval 0
+  run_pair "O7_B3_k${k}_fast_graphonly" --mode realtime \
+    --policy periodic_est --k "$k" --skip_oru False --switch_interval 0
+  run_pair "O7_B3_k${k}_fast_switchonly" --mode realtime \
+    --policy periodic_est --k "$k" --skip_oru False --cuda_graph 0
+done
+
+# Offline full-frame runs.
+run_pair OFF_B1 --mode offline
+run_pair OFF_B3_k3_fast --mode offline --policy periodic_est --k 3 --skip_oru False
+run_pair OFF_B3_k6_fast --mode offline --policy periodic_est --k 6 --skip_oru False
+run_pair OFF_B3_k6_fast_noO7 --mode offline --policy periodic_est \
+  --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+
+# async_gpu=0 is unsupported with tracker processes; run only its process-0 baseline.
+run_case 0 OFF_B3_k6_fast_sync --mode offline --policy periodic_est \
+  --k 6 --skip_oru False --async_gpu 0
+
+python tools/summarize_multi.py --phase tracker_proc0
+python tools/summarize_multi.py --phase tracker_proc1
+```
+
+Mỗi cấu hình khả dụng chạy mode 0 rồi mode 1 liền nhau để hạn chế sai lệch nhiệt. Ma trận giữ NCC và
+cấu hình `async_gpu=0` ở mode 0 vì process tracker không hỗ trợ chúng. So sánh các
+metric trong `metrics.json`, thời gian/drop/batch trong `summary.json`, và đầu ra MOT trong `raw/`.
+Để đo tốc độ realtime, không thêm `--use_cache`: cache làm detector gần như tức thời và thay đổi tải
+cũng như hành vi rơi frame. Dùng cache cho các lượt offline chỉ nhằm kiểm tra độ tương đương tracking.

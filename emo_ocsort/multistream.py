@@ -59,7 +59,8 @@ class Stream:
 
 class MultiStreamRunner:
     def __init__(self, frames, fps, n_streams, offsets_s, detector, tracker_cfg, policy_cfg, mode="realtime",
-                 async_gpu=False, closed_form_advance=True, tracker_procs=False, remote_trackers=None):
+                 async_gpu=False, closed_form_advance=True, tracker_procs=False, remote_trackers=None,
+                 record_frame_events=False):
         if mode not in ("offline", "realtime"):
             raise ValueError("mode must be offline or realtime")
         if tracker_procs and not async_gpu:
@@ -69,6 +70,7 @@ class MultiStreamRunner:
         self.mode, self.detector, self.fps = mode, detector, fps
         self.async_gpu, self.closed_form = async_gpu, closed_form_advance
         self.tracker_procs = bool(tracker_procs)
+        self.record_frame_events = bool(record_frame_events)
         self._tracker_pool = None
         self._owns_tracker_pool = False
         if self.tracker_procs and remote_trackers is None:
@@ -85,6 +87,16 @@ class MultiStreamRunner:
                                tracker=remote_trackers[i] if self.tracker_procs else None)
                         for i in range(n_streams)]
         self.ticks = []
+        self.frame_events = []
+
+    def _record_drops(self, s, idx, gap, now_fn):
+        if not gap or not self.record_frame_events:
+            return
+        dropped_at = now_fn()
+        for frame_idx in range(idx - gap, idx):
+            arrival = s.offset_s + frame_idx / s.fps
+            self.frame_events.append({"type": "dropped", "sid": s.sid, "frame": frame_idx + 1,
+                                      "arrival_s": arrival, "event_s": dropped_at})
 
     # ------------------------------------------------------------------ one tick
     def process(self, items, now_fn):
@@ -96,6 +108,7 @@ class MultiStreamRunner:
         to_detect, to_skip = [], []
         for s, idx, gap in items:
             if gap:
+                self._record_drops(s, idx, gap, now_fn)
                 ta = time.perf_counter()
                 s.tracker.advance(gap, self.closed_form)
                 s.policy.note_dropped(gap)
@@ -132,8 +145,16 @@ class MultiStreamRunner:
         s.last = idx
         s.emit(idx, tracks)
         arrival = s.offset_s + idx / s.fps
-        s.log.append({"frame": idx + 1, "skipped": skipped, "sim": info["sim"],
-                      "latency_ms": 1e3 * (now_fn() - arrival) if self.mode == "realtime" else None})
+        completed = now_fn()
+        latency = 1e3 * (completed - arrival) if self.mode == "realtime" else None
+        log_row = {"frame": idx + 1, "skipped": skipped, "sim": info["sim"], "latency_ms": latency}
+        if self.record_frame_events and self.mode == "realtime":
+            log_row.update({"arrival_s": arrival, "completed_s": completed})
+        s.log.append(log_row)
+        if self.mode == "realtime" and self.record_frame_events:
+            self.frame_events.append({"type": "processed", "sid": s.sid, "frame": idx + 1,
+                                      "arrival_s": arrival, "event_s": completed,
+                                      "latency_ms": latency})
 
     # ------------------------------------------------------------------ asynchronous loop (O4)
     def _next_item(self, s, t, start_frame):
@@ -199,6 +220,7 @@ class MultiStreamRunner:
                 idx, gap = nxt
                 rec["n_streams"] += 1
                 if gap:
+                    self._record_drops(s, idx, gap, now)
                     ta = time.perf_counter()
                     s.tracker.advance(gap, self.closed_form)
                     s.policy.note_dropped(gap)
@@ -360,6 +382,7 @@ class MultiStreamRunner:
                         idx, gap = nxt
                         rec["n_streams"] += 1
                         if gap:
+                            self._record_drops(s, idx, gap, now)
                             s.policy.note_dropped(gap)
                             s.dropped += gap
                             rec["dropped"] += gap
@@ -482,11 +505,21 @@ class MultiStreamRunner:
                                        for b in sorted(set(batches)) if b > 0},
             "per_stream": [],
         }
+        all_latency = []
         for s in self.streams:
             lat = [r["latency_ms"] for r in s.log if r["latency_ms"] is not None]
+            all_latency.extend(lat)
             out["per_stream"].append({
                 "sid": s.sid, "offset_s": s.offset_s, "processed": len(s.log), "dropped": s.dropped,
                 "skipped": sum(r["skipped"] for r in s.log),
                 "latency_ms_mean": round(float(np.mean(lat)), 1) if lat else None,
-                "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None})
+                "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None,
+                "latency_ms_p99": round(float(np.percentile(lat, 99)), 1) if lat else None,
+                "latency_ms_max": round(float(np.max(lat)), 1) if lat else None})
+        out["latency_ms_mean"] = round(float(np.mean(all_latency)), 1) if all_latency else None
+        out["latency_ms_p95"] = round(float(np.percentile(all_latency, 95)), 1) if all_latency else None
+        out["latency_ms_p99"] = round(float(np.percentile(all_latency, 99)), 1) if all_latency else None
+        out["latency_ms_max"] = round(float(np.max(all_latency)), 1) if all_latency else None
+        if self.record_frame_events and self.mode == "realtime":
+            out["frame_events"] = self.frame_events
         return out

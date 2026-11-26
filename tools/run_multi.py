@@ -12,6 +12,8 @@ import argparse
 import contextlib
 import json
 import os
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -88,6 +90,11 @@ def parse():
                     help="O3: one n-step Kalman prediction over n dropped frames (0 = n single steps)")
     ap.add_argument("--tracker_procs", type=int, choices=[0, 1], default=0,
                     help="run one spawned OC-SORT process per stream (requires --async_gpu 1)")
+    ap.add_argument("--sysmon", type=int, choices=[0, 1], default=0,
+                    help="sample system metrics in a separate process around runner.run()")
+    ap.add_argument("--sysmon_interval", type=float, default=0.5)
+    ap.add_argument("--long_window_s", type=float, default=60.0)
+    ap.add_argument("--temp_threshold_c", type=float, default=80.0)
     ap.add_argument("--pin_trackers", type=int, choices=[0, 1], default=0,
                     help="pin tracker workers to distinct available CPU cores")
     for k, v in DEFAULT_OCSORT.items():
@@ -96,6 +103,14 @@ def parse():
         else:
             ap.add_argument(f"--{k}", type=type(v), default=v)
     return ap.parse_args()
+
+
+def _command_state(argv):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=5)
+        return {"returncode": r.returncode, "stdout": r.stdout.strip(), "stderr": r.stderr.strip()}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"unavailable": str(exc)}
 
 
 def run_experiment(a, tracker_pool=None):
@@ -129,6 +144,13 @@ def run_experiment(a, tracker_pool=None):
         det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph))
         for b in range(1, a.streams + 1):  # warm up every batch size that can occur
             det.warmup(b, 3)
+    log_path = os.environ.get("EMO_TEGRASTATS_LOG")
+    initial_tegra = None
+    if log_path and Path(log_path).is_file():
+        try:
+            initial_tegra = Path(log_path).read_text(encoding="utf-8", errors="replace").splitlines()[-1]
+        except (OSError, IndexError):
+            pass
     config = {"exp": a.exp, "seq": a.seq, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
               "fps": fps, "frames_per_stream": len(frames), "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
@@ -137,6 +159,14 @@ def run_experiment(a, tracker_pool=None):
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
               "tracker_procs": bool(a.tracker_procs), "pin_trackers": bool(a.pin_trackers),
               "use_cache": bool(a.use_cache), "dets_cache_tag": tag,
+              "nvpmodel_status": _command_state(["nvpmodel", "-q"]),
+              "jetson_clocks_status": _command_state(["jetson_clocks", "--show"]),
+              "temperature_initial_raw": initial_tegra,
+              "sysmon": {"enabled": bool(a.sysmon), "interval_s": a.sysmon_interval,
+                        "source": "log" if a.sysmon and log_path and Path(log_path).is_file() else
+                                  ("live" if a.sysmon else None),
+                        "log_path": log_path if a.sysmon and log_path and Path(log_path).is_file() else None,
+                        "tegrastats_pid": os.environ.get("EMO_TEGRASTATS_PID")},
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
     print(f"[{a.exp}] {a.streams} x {a.seq} ({len(frames)} frames, {fps:g} FPS), mode={a.mode}, policy={pol_cfg}, "
@@ -147,10 +177,66 @@ def run_experiment(a, tracker_pool=None):
 
     runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,
                                async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form),
-                               tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool).run()
+                               tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
+                               record_frame_events=bool(a.sysmon))
+    monitor = None
+    if a.sysmon:
+        source = "log" if log_path and Path(log_path).is_file() else "live"
+        stderr_path = out / "sysmon.stderr.log"
+        stderr_file = open(stderr_path, "w", encoding="utf-8")
+        capture_cmd = [sys.executable, "-m", "emo_ocsort.sysmon", "capture",
+                       "--out", str(out), "--pid", str(os.getpid()),
+                       "--interval", str(a.sysmon_interval), "--source", source]
+        if source == "log":
+            capture_cmd.extend(["--log", str(log_path)])
+        if getattr(a, "tracker_worker_pids", []):
+            capture_cmd.extend(["--tracker-pids", *map(str, a.tracker_worker_pids)])
+        tegrastats_pid = os.environ.get("EMO_TEGRASTATS_PID")
+        if source == "log" and tegrastats_pid:
+            capture_cmd.extend(["--tegrastats-pid", tegrastats_pid])
+        monitor = subprocess.Popen(capture_cmd,
+                                   cwd=ROOT, stdout=subprocess.DEVNULL, stderr=stderr_file)
+        ready = out / "sysmon.ready"
+        deadline = time.monotonic() + 10
+        while not ready.exists() and monitor.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not ready.exists():
+            monitor.terminate()
+            monitor.wait(timeout=5)
+            stderr_file.close()
+            raise RuntimeError(f"sysmon capture did not start; see {stderr_path}")
+    t_start_wall = time.time()
+    try:
+        runner.run()
+    finally:
+        t_end_wall = time.time()
+        if monitor is not None:
+            monitor.send_signal(signal.SIGTERM)
+            monitor_code = monitor.wait(timeout=10)
+            stderr_file.close()
+            if monitor_code != 0:
+                raise RuntimeError(f"sysmon capture exited with status {monitor_code}; see {stderr_path}")
     summ = runner.summary()
+    frame_events = summ.pop("frame_events", [])
+    if frame_events:
+        event_path = out / "frame_events.jsonl"
+        with open(event_path, "w", encoding="utf-8") as events_file:
+            for event in frame_events:
+                events_file.write(json.dumps(event, separators=(",", ":")) + "\n")
+        summ["frame_events_file"] = event_path.name
+        summ["frame_events_count"] = len(frame_events)
+    summ["t_start_wall"] = t_start_wall
+    summ["t_end_wall"] = t_end_wall
     summ["decode_ms_per_frame"] = round(decode_ms, 2)
+    summ["tracker_process_startup_s"] = getattr(a, "tracker_process_startup_s", None)
+    if getattr(a, "tracker_worker_pids", None):
+        summ["tracker_worker_pids"] = a.tracker_worker_pids
     (out / "summary.json").write_text(json.dumps(summ, indent=2), newline="\n")
+    if a.sysmon:
+        from emo_ocsort.sysmon import summarize_capture
+        summarize_capture(out, t_start_wall, t_end_wall, a.sysmon_interval, a.long_window_s,
+                          a.temp_threshold_c, log_path=log_path if log_path and Path(log_path).is_file() else None,
+                          runner_summary=summ, config=config, frame_events=frame_events)
     print(f"[{a.exp}] wall {summ['wall_s']} s | processed {summ['frames_processed']}/{summ['frames_total']} "
           f"(dropped {summ['drop_ratio']:.1%}) | skip {summ['skip_ratio_of_processed']:.1%} of processed | "
           f"throughput {summ['throughput_fps']} FPS (demand {summ['demand_fps']}) | batches {summ['batch_hist']}")
@@ -185,6 +271,10 @@ def run_experiment(a, tracker_pool=None):
 
 def main():
     a = parse()
+    if a.sysmon_interval <= 0 or a.long_window_s <= 0:
+        raise SystemExit("--sysmon_interval and --long_window_s must be positive")
+    if a.temp_threshold_c < 0:
+        raise SystemExit("--temp_threshold_c must be non-negative")
     if a.tracker_procs and not a.async_gpu:
         raise SystemExit("--tracker_procs 1 requires --async_gpu 1")
     if a.pin_trackers and not a.tracker_procs:
@@ -192,15 +282,30 @@ def main():
     if a.tracker_procs and a.policy == "ncc":
         raise SystemExit("--tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
     tracker_pool = None
+    pool_started = time.perf_counter()
     if a.tracker_procs:
         from emo_ocsort.tracker_proc import TrackerProcessPool
         trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
         tracker_pool = TrackerProcessPool(a.streams, trk_cfg, pin_trackers=bool(a.pin_trackers))
+        a.tracker_process_startup_s = time.perf_counter() - pool_started
+        a.tracker_worker_pids = [p.pid for p in tracker_pool.processes]
     try:
         run_experiment(a, tracker_pool)
     finally:
         if tracker_pool is not None:
             tracker_pool.close()
+            exp_dir = paths.output_root() / a.phase / a.exp
+            summary_path = exp_dir / "summary.json"
+            if summary_path.exists():
+                data = json.loads(summary_path.read_text())
+                data["tracker_worker_exitcodes"] = [p.exitcode for p in tracker_pool.processes]
+                data["orphan_tracker_processes_after_close"] = sum(p.is_alive() for p in tracker_pool.processes)
+                summary_path.write_text(json.dumps(data, indent=2), newline="\n")
+                sysmon_path = exp_dir / "sysmon.json"
+                if sysmon_path.exists():
+                    sm = json.loads(sysmon_path.read_text())
+                    sm["runner_summary"] = {key: value for key, value in data.items() if key != "frame_events"}
+                    sysmon_path.write_text(json.dumps(sm, indent=2), newline="\n")
 
 
 if __name__ == "__main__":

@@ -149,6 +149,14 @@ class TestSysmonSummaries(unittest.TestCase):
                 (d / 'sysmon.json').write_text(json.dumps({'cpu': {'max_core_mean_pct': 40},
                     'gpu': {'gpu_util_pct': {'mean': 50}}, 'mem': {'ram_used_mb': {'max': 100},
                     'total_pss_mb_max': 20}, 'power': {}, 'thermal': {'max_c': {'cpu': 60}}}))
+            no_monitor = phase / 'offline_monitor_off__r1'
+            no_monitor.mkdir()
+            (no_monitor / 'config.json').write_text(json.dumps({'tracker_procs': False}))
+            (no_monitor / 'summary.json').write_text(json.dumps({'drop_ratio': 0, 'throughput_fps': 90,
+                'latency_ms_mean': None, 'latency_ms_p95': None, 'latency_ms_p99': None,
+                'latency_ms_max': None, 'ms_per_processed_frame': {}, 'det_busy_ratio': 0}))
+            no_monitor_group = summarize_sysmon.load_groups(phase)['offline_monitor_off__proc0']
+            self.assertIsNone(no_monitor_group['max_core_mean_pct']['mean'])
             accept = phase / 'limits.json'
             accept.write_text(json.dumps({'ipc_ms_mean_max': 3, 'drop_ratio_max': .2}))
             with mock.patch.object(summarize_sysmon.paths, 'output_root', return_value=Path(tmp)), \

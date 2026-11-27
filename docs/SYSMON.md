@@ -53,6 +53,40 @@ SYSMON=1 REPEAT=3 TRACKER_PROCS=both LONG_WINDOW_S=60 \
 
 Giá trị mặc định giữ quy trình cũ: `SYSMON=0`, `REPEAT=1`, `TRACKER_PROCS=none`, cửa sổ dài 60 giây. Có thể chỉnh chu kỳ lấy mẫu bằng `SYSMON_INTERVAL=0.5`. Script vẫn ghi một log tegrastats toàn cục cho cả phiên.
 
+### Một lệnh chạy toàn bộ đánh giá Orin
+
+README có lệnh cũ `bash tools/jetson_run.sh` để chạy kiểm tra môi trường, build engine, đo đơn luồng và ma trận Phase 4. Lệnh đó giữ mặc định cũ. Để chạy cả đánh giá tách tracker và giám sát phần cứng theo yêu cầu của nhánh này, dùng:
+
+```bash
+OUTPUT_DIR=${EMO_OUTPUT_ROOT:-$PWD/outputs/jetson_full}
+mkdir -p "$OUTPUT_DIR"
+set -o pipefail
+bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
+```
+
+`2>&1` gộp stderr vào stdout trước khi pipe; `tee` ghi mọi dòng hiển thị từ lệnh vào `run.log` và vẫn hiện trên terminal. Tạo thư mục trước vì `tee` mở file trước khi script bắt đầu. `tee` ghi đè file log cùng tên; dùng `tee -a` nếu muốn nối thêm. Thư mục log riêng tránh ghi đè `run.log` đang có ở gốc repo.
+
+Script đặt `EMO_OUTPUT_ROOT=outputs/jetson_full`, bật sysmon, chạy ma trận TensorRT/PyTorch với `tracker_procs=0/1` xen kẽ ba lần, chạy B3 k=3 offline 900 frame với sysmon tắt/bật xen kẽ ba lần để đo overhead, rồi chạy B3 k=3 realtime 30 phút với tracker process và cửa sổ hệ thống 60 giây. Bài offline overhead dùng cùng tracker process 1 ở cả hai nhánh để cô lập chi phí sysmon. Lượt 30 phút lặp frame đã giải mã theo FPS nguồn và bỏ TrackEval; các lượt ma trận đầy đủ vẫn tạo metrics TrackEval. Log console và artifacts thí nghiệm là hai đầu ra bổ sung: `run.log` chứa stdout/stderr hiển thị, còn `outputs/jetson_full/` chứa JSON/CSV, prediction, metrics và tegrastats.
+
+Kết quả chính:
+
+- `full_run_summary.md`: chỉ mục các bảng và log tegrastats.
+- `jetson_trt/` và `jetson_pt/`: ma trận A/B, `summary.md`/`summary.csv`, `sysmon_summary.md`/`sysmon_summary.csv`, và `tracker_proc_compare.md` đối chiếu riêng B3 k=3.
+- `jetson_full_overhead/`: các lần lặp bật/tắt sysmon và `sysmon_compare.md` đối chiếu throughput cùng tải hệ thống.
+- `jetson_full_long/ORIN_B3_k3_tracker1_1800s/`: dữ liệu cửa sổ dài, summary runner và chuỗi CSV.
+
+Có thể đổi số lần lặp, số frame offline, thời lượng và thư mục gốc:
+
+```bash
+export REPEAT=3 OFFLINE_FRAMES=900 LONG_DURATION_S=1800 EMO_OUTPUT_ROOT=/data/orin_full
+OUTPUT_DIR=$EMO_OUTPUT_ROOT
+mkdir -p "$OUTPUT_DIR"
+set -o pipefail
+bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
+```
+
+Lệnh full tốn thời gian vì vẫn chạy cả ma trận đánh giá gốc và TrackEval. Để chỉ chạy ma trận gốc, dùng `jetson_run.sh`; để chỉ chạy một thí nghiệm, dùng `run_multi.py` như phần đầu tài liệu.
+
 ## Tổng hợp lần lặp và so sánh A/B
 
 Các lần lặp cùng tên cấu hình được gộp thành mean/min/max. Tên nhóm gồm cả chế độ tracker, ví dụ `RT_B3_k3_fast__proc0` và `RT_B3_k3_fast__proc1`:

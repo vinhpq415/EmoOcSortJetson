@@ -74,6 +74,17 @@ cd ~/emo/emo-ocsort-jetson
 bash tools/jetson_run.sh
 ```
 
+`jetson_run.sh` giữ quy trình cũ. Để chạy thêm đầy đủ ma trận tracker process 0/1, đo overhead sysmon bật/tắt và bài Orin 30 phút, chạy từ thư mục repo:
+
+```bash
+OUTPUT_DIR=${EMO_OUTPUT_ROOT:-$PWD/outputs/jetson_full}
+mkdir -p "$OUTPUT_DIR"
+set -o pipefail
+bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
+```
+
+Pipe này ghi stdout và stderr hiển thị vào `run.log`, đồng thời vẫn hiện chúng trên terminal. Dùng `OUTPUT_DIR` ở trên để tránh ghi đè `run.log` cũ ở gốc repo. Các kết quả thí nghiệm có cấu trúc được lưu trong cùng thư mục; xem `full_run_summary.md` tại đó. Có thể đổi số lần lặp hoặc thời lượng bằng `REPEAT=`, `LONG_DURATION_S=`, `OFFLINE_FRAMES=` và thư mục bằng `EMO_OUTPUT_ROOT=`.
+
 Các lệnh riêng lẻ:
 
 ```
@@ -106,7 +117,7 @@ emo_ocsort/
                    Per-track Kalman remains the default reference; vectorized=True enables batched predict/skip/advance
   dets_cache.py, video.py, vis.py
 tools/
-  env_check.py, export_engines.py, jetson_run.sh
+  env_check.py, export_engines.py, jetson_run.sh, jetson_orin_evaluation_suite.sh
   run_single.py, run_multi.py, run_phase4.py, summarize_multi.py, summarize_sysmon.py, gpu_gap_bench.py
   run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py
 docs/JETSON.md, docs/SYSMON.md, docs/vectorized_kalman.md

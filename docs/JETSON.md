@@ -46,6 +46,17 @@ cd $HOME/emo/emo-ocsort-jetson
 bash tools/jetson_run.sh          # các bước 0-6, xem bảng dưới
 ```
 
+Để chạy cả đánh giá tracker process 0/1, đo overhead sysmon bật/tắt xen kẽ và bài theo dõi liên tục 30 phút, dùng lệnh đầy đủ:
+
+```bash
+OUTPUT_DIR=${EMO_OUTPUT_ROOT:-$PWD/outputs/jetson_full}
+mkdir -p "$OUTPUT_DIR"
+set -o pipefail
+bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
+```
+
+`2>&1` chuyển stderr vào cùng luồng stdout; `tee` ghi luồng đó vào file và vẫn hiện trên terminal. Thư mục log được tạo trước vì `tee` mở file trước khi script chạy. `set -o pipefail` giữ mã lỗi của script qua pipeline. Script lưu artifacts thí nghiệm dưới `outputs/jetson_full/`; bản tổng quan sau khi chạy xong là `outputs/jetson_full/full_run_summary.md`. Có thể chỉnh bằng `REPEAT`, `LONG_DURATION_S`, `OFFLINE_FRAMES` và `EMO_OUTPUT_ROOT`. Bài 30 phút lặp các frame đã giải mã theo FPS của sequence, tắt TrackEval cho lượt dài và vẫn lưu `summary.json`, `sysmon.json`, `sysmon.csv` cùng sự kiện frame.
+
 | Bước | Nội dung | Đạt khi |
 |---|---|---|
 | 0 | MAXN, `jetson_clocks`, bắt đầu ghi `tegrastats` | `nvpmodel -q` báo MAXN |

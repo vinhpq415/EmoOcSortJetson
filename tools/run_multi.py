@@ -11,6 +11,7 @@ metrics.json (TrackEval per stream + mean/std), raw/s<i>.txt, trackers/VEHICLE-t
 import argparse
 import contextlib
 import json
+import math
 import os
 import signal
 import subprocess
@@ -95,6 +96,9 @@ def parse():
     ap.add_argument("--sysmon_interval", type=float, default=0.5)
     ap.add_argument("--long_window_s", type=float, default=60.0)
     ap.add_argument("--temp_threshold_c", type=float, default=80.0)
+    ap.add_argument("--duration_s", type=float, default=None,
+                    help="repeat decoded frames to run a real-time experiment for this duration")
+    ap.add_argument("--skip_eval", action="store_true", help="skip TrackEval after writing runner outputs")
     ap.add_argument("--pin_trackers", type=int, choices=[0, 1], default=0,
                     help="pin tracker workers to distinct available CPU cores")
     for k, v in DEFAULT_OCSORT.items():
@@ -134,6 +138,12 @@ def run_experiment(a, tracker_pool=None):
         sys.setswitchinterval(a.switch_interval)
     frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
     fps = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]["fps"]
+    source_frames_count = len(frames)
+    if a.duration_s is not None:
+        if source_frames_count == 0:
+            raise RuntimeError("cannot build a duration run because the decoded source has no frames")
+        target_frames = max(1, math.ceil(a.duration_s * fps))
+        frames = [frames[i % source_frames_count] for i in range(target_frames)]
     det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
@@ -152,7 +162,8 @@ def run_experiment(a, tracker_pool=None):
         except (OSError, IndexError):
             pass
     config = {"exp": a.exp, "seq": a.seq, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
-              "fps": fps, "frames_per_stream": len(frames), "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
+              "fps": fps, "frames_per_stream": len(frames), "source_frames_count": source_frames_count,
+              "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
@@ -248,8 +259,8 @@ def run_experiment(a, tracker_pool=None):
         raw = out / "raw" / f"s{s.sid}.txt"
         raw.parent.mkdir(exist_ok=True)
         raw.write_text("\n".join(s.rows) + ("\n" if s.rows else ""), newline="\n")
-    if a.max_frames is not None:
-        print(f"[{a.exp}] --max_frames set: no evaluation")
+    if a.max_frames is not None or a.skip_eval or a.duration_s is not None:
+        print(f"[{a.exp}] evaluation skipped (debug/long-window run)")
         return
 
     from filter_preds import filter_file
@@ -275,6 +286,8 @@ def main():
         raise SystemExit("--sysmon_interval and --long_window_s must be positive")
     if a.temp_threshold_c < 0:
         raise SystemExit("--temp_threshold_c must be non-negative")
+    if a.duration_s is not None and (a.duration_s <= 0 or a.mode != "realtime" or a.max_frames is not None):
+        raise SystemExit("--duration_s requires a positive duration, realtime mode, and no --max_frames")
     if a.tracker_procs and not a.async_gpu:
         raise SystemExit("--tracker_procs 1 requires --async_gpu 1")
     if a.pin_trackers and not a.tracker_procs:

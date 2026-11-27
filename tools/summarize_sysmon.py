@@ -49,9 +49,10 @@ def load_groups(phase_dir):
     grouped = {}
     for exp_dir in sorted(p for p in phase_dir.iterdir() if p.is_dir()):
         s_path, m_path, c_path = exp_dir / "summary.json", exp_dir / "sysmon.json", exp_dir / "config.json"
-        if not (s_path.exists() and m_path.exists() and c_path.exists()):
+        if not (s_path.exists() and c_path.exists()):
             continue
-        summary, monitor, config = (json.loads(p.read_text()) for p in (s_path, m_path, c_path))
+        summary, config = (json.loads(p.read_text()) for p in (s_path, c_path))
+        monitor = json.loads(m_path.read_text()) if m_path.exists() else {}
         key = _group_key(exp_dir.name, config)
         grouped.setdefault(key, []).append(_scalar_metrics(summary, monitor))
     result = {}

@@ -115,6 +115,26 @@ class TrackerProcessEquivalenceTests(unittest.TestCase):
 
 
 class TrackerProcessLifecycleTests(unittest.TestCase):
+    def test_pool_warmup_and_ping_leave_clean_tracker_state(self):
+        cfg = tracker_config()
+        pool = TrackerProcessPool(2, cfg)
+        try:
+            self.assertGreaterEqual(pool.startup_s, 0.0)
+            self.assertGreaterEqual(pool.warmup_s, 0.0)
+            self.assertEqual(len(pool.ping_ms_per_worker), 2)
+            rtts = pool.ping()
+            self.assertEqual(len(rtts), 2)
+            self.assertTrue(all(rtt >= 0.0 for rtt in rtts))
+
+            local = OCSortTracker(**cfg)
+            dets = np.asarray([[10.0, 20.0, 55.0, 60.0, 0.9, 2.0]], dtype=np.float32)
+            expected = local.update(dets, (160, 320))
+            actual = pool.trackers[0].update(dets, (160, 320))
+            np.testing.assert_array_equal(normalize_track_ids(actual), normalize_track_ids(expected))
+        finally:
+            pool.close()
+        self.assertTrue(all(not proc.is_alive() for proc in pool.processes))
+
     def test_killed_worker_is_reported_and_cleaned_up(self):
         pool = TrackerProcessPool(1, tracker_config())
         proc = pool.processes[0]
@@ -126,6 +146,59 @@ class TrackerProcessLifecycleTests(unittest.TestCase):
         finally:
             pool.close()
         self.assertFalse(proc.is_alive())
+
+    def test_worker_killed_mid_run_raises_and_cleans_all_workers(self):
+        frames = synthetic_frames(30)
+        base_det = SyntheticDetector(frames)
+        pool = TrackerProcessPool(2, tracker_config())
+        processes = list(pool.processes)
+        calls = {"n": 0}
+
+        def killing_detector(batch):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                processes[1].kill()
+                processes[1].join(timeout=2)
+            return base_det(batch)
+
+        killing_detector.last_timing = {"infer_ms": 0.0}
+        runner = MultiStreamRunner(
+            frames, 30.0, 2, [0.0, 0.0], killing_detector, tracker_config(),
+            {"name": "periodic_est", "k": 2, "afd": True, "drops_count": False},
+            mode="offline", async_gpu=True, tracker_procs=True, remote_trackers=pool,
+        )
+        try:
+            with self.assertRaises(TrackerWorkerError):
+                runner.run()
+        finally:
+            pool.close()
+        self.assertTrue(all(not proc.is_alive() for proc in processes))
+
+    def test_keyboard_interrupt_mid_run_cleans_workers(self):
+        frames = synthetic_frames(30)
+        base_det = SyntheticDetector(frames)
+        pool = TrackerProcessPool(2, tracker_config())
+        processes = list(pool.processes)
+        calls = {"n": 0}
+
+        def interrupting_detector(batch):
+            calls["n"] += 1
+            if calls["n"] == 3:
+                raise KeyboardInterrupt("simulated Ctrl+C")
+            return base_det(batch)
+
+        interrupting_detector.last_timing = {"infer_ms": 0.0}
+        runner = MultiStreamRunner(
+            frames, 30.0, 2, [0.0, 0.0], interrupting_detector, tracker_config(),
+            {"name": "periodic_est", "k": 2, "afd": True, "drops_count": False},
+            mode="offline", async_gpu=True, tracker_procs=True, remote_trackers=pool,
+        )
+        with self.assertRaises(KeyboardInterrupt):
+            try:
+                runner.run()
+            finally:
+                pool.close()
+        self.assertTrue(all(not proc.is_alive() for proc in processes))
 
     def test_worker_exception_is_reported_and_process_exits(self):
         pool = TrackerProcessPool(1, tracker_config())
@@ -159,6 +232,7 @@ class TrackerProcessLifecycleTests(unittest.TestCase):
 
 class MultiStreamProcessIntegrationTests(unittest.TestCase):
     def test_offline_max_frames_raw_mot_bytes_match_with_detection_cache(self):
+        import check_equivalence
         import run_multi
 
         frames = synthetic_frames(24)
@@ -170,7 +244,7 @@ class MultiStreamProcessIntegrationTests(unittest.TestCase):
             data.write_text(json.dumps({"sequences": {"Toy": {"fps": 30}}}))
             argv_base = ["run_multi.py", "--mode", "offline", "--streams", "2",
                          "--offsets", "0", "0", "--seq", "Toy", "--max_frames", "24",
-                         "--use_cache", "--policy", "periodic_est", "--k", "3",
+                         "--use_cache", "--policy", "periodic_est",
                          "--skip_oru", "False", "--async_gpu", "1", "--cuda_graph", "0",
                          "--precision", "fp32",
                          "--switch_interval", "0"]
@@ -180,22 +254,56 @@ class MultiStreamProcessIntegrationTests(unittest.TestCase):
                 patch.object(run_multi.paths, "output_root", return_value=root / "outputs"),
                 patch.object(run_multi.dets_cache, "load", return_value=cache),
             )
-            for exp, tracker_procs in (("local", "0"), ("remote", "1")):
-                with self.subTest(tracker_procs=tracker_procs):
-                    with ExitStack() as stack:
-                        for patcher in patches:
-                            stack.enter_context(patcher)
-                        stack.enter_context(patch.object(
-                            sys, "argv", argv_base + ["--exp", exp, "--tracker_procs", tracker_procs]
-                        ))
-                        run_multi.main()
-            local = root / "outputs" / "phase4" / "local" / "raw" / "s0.txt"
-            remote = root / "outputs" / "phase4" / "remote" / "raw" / "s0.txt"
-            self.assertEqual(normalize_mot_ids(local.read_bytes()), normalize_mot_ids(remote.read_bytes()))
-            self.assertEqual(
-                normalize_mot_ids((root / "outputs" / "phase4" / "local" / "raw" / "s1.txt").read_bytes()),
-                normalize_mot_ids((root / "outputs" / "phase4" / "remote" / "raw" / "s1.txt").read_bytes()),
-            )
+            for k in (2, 3, 6):
+                for exp, tracker_procs in ((f"local_k{k}", "0"), (f"remote_k{k}", "1")):
+                    with self.subTest(k=k, tracker_procs=tracker_procs):
+                        with ExitStack() as stack:
+                            for patcher in patches:
+                                stack.enter_context(patcher)
+                            stack.enter_context(patch.object(
+                                sys, "argv",
+                                argv_base + ["--k", str(k), "--exp", exp, "--tracker_procs", tracker_procs]
+                            ))
+                            run_multi.main()
+                ok, mismatches = check_equivalence.compare_mot_dirs(
+                    root / "outputs" / "phase4" / f"local_k{k}",
+                    root / "outputs" / "phase4" / f"remote_k{k}",
+                    streams=2,
+                )
+                self.assertTrue(ok, msg=f"k={k} mismatches: {mismatches}")
+
+    def test_realtime_startup_records_metrics_and_no_initial_drops(self):
+        import run_multi
+
+        frames = synthetic_frames(15)
+        detector = SyntheticDetector(frames)
+        cache = {i + 1: detector([frame])[0] for i, frame in enumerate(frames)}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "sequences.json"
+            data.write_text(json.dumps({"sequences": {"Toy": {"fps": 30}}}))
+            argv = [
+                "run_multi.py", "--mode", "realtime", "--streams", "2",
+                "--offsets", "0", "0.25", "--seq", "Toy", "--max_frames", "15",
+                "--use_cache", "--policy", "periodic_est", "--k", "2",
+                "--skip_oru", "False", "--async_gpu", "1", "--cuda_graph", "0",
+                "--precision", "fp32", "--switch_interval", "0",
+                "--exp", "rt_startup", "--tracker_procs", "1",
+            ]
+            with ExitStack() as stack:
+                stack.enter_context(patch.object(run_multi, "predecode", return_value=(frames, 0.0)))
+                stack.enter_context(patch.object(run_multi.paths, "sequences_json", return_value=data))
+                stack.enter_context(patch.object(run_multi.paths, "output_root", return_value=root / "outputs"))
+                stack.enter_context(patch.object(run_multi.dets_cache, "load", return_value=cache))
+                stack.enter_context(patch.object(sys, "argv", argv))
+                run_multi.main()
+
+            summary = json.loads((root / "outputs" / "phase4" / "rt_startup" / "summary.json").read_text())
+            startup = summary["startup_metrics"]
+            self.assertEqual(startup["first_frame_idx_per_stream"], [0, 0])
+            self.assertEqual(startup["startup_dropped_first_5_total"], 0)
+            self.assertLess(startup["first_frame_latency_ms_max"], 40.0)
+            self.assertEqual(summary["orphan_tracker_processes_after_close"], 0)
 
 
 if __name__ == "__main__":

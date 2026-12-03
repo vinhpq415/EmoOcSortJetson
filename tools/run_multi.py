@@ -227,6 +227,9 @@ def run_experiment(a, tracker_pool=None):
             monitor.wait(timeout=5)
             stderr_file.close()
             raise RuntimeError(f"sysmon capture did not start; see {stderr_path}")
+    pre_run_ping_ms = None
+    if tracker_pool is not None:
+        pre_run_ping_ms = tracker_pool.ping()
     t_start_wall = time.time()
     try:
         runner.run()
@@ -251,6 +254,33 @@ def run_experiment(a, tracker_pool=None):
     summ["t_end_wall"] = t_end_wall
     summ["decode_ms_per_frame"] = round(decode_ms, 2)
     summ["tracker_process_startup_s"] = getattr(a, "tracker_process_startup_s", None)
+    summ["tracker_worker_warmup_s"] = getattr(tracker_pool, "warmup_s", None) if tracker_pool is not None else None
+    if pre_run_ping_ms is not None:
+        summ["tracker_worker_ping_ms"] = {
+            "mean": round(float(np.mean(pre_run_ping_ms)), 3) if pre_run_ping_ms else None,
+            "max": round(float(np.max(pre_run_ping_ms)), 3) if pre_run_ping_ms else None,
+            "per_stream": [round(float(x), 3) for x in pre_run_ping_ms],
+        }
+    first_lats = [
+        round(float(s.log[0]["latency_ms"]), 2)
+        if s.log and s.log[0]["latency_ms"] is not None else None
+        for s in runner.streams
+    ]
+    valid_first_lats = [x for x in first_lats if x is not None]
+    startup_drops_first_5 = []
+    for s in runner.streams:
+        if not s.log:
+            startup_drops_first_5.append(min(5, s.n))
+        else:
+            seen = min(5, len(s.log))
+            startup_drops_first_5.append(max(0, (s.log[seen - 1]["idx"] + 1) - seen))
+    summ["startup_metrics"] = {
+        "first_frame_idx_per_stream": [s.log[0]["idx"] if s.log else None for s in runner.streams],
+        "first_frame_latency_ms_per_stream": first_lats,
+        "first_frame_latency_ms_max": max(valid_first_lats) if valid_first_lats else None,
+        "startup_dropped_first_5_per_stream": startup_drops_first_5,
+        "startup_dropped_first_5_total": int(sum(startup_drops_first_5)),
+    }
     if getattr(a, "tracker_worker_pids", None):
         summ["tracker_worker_pids"] = a.tracker_worker_pids
     (out / "summary.json").write_text(json.dumps(summ, indent=2), newline="\n")
@@ -308,15 +338,22 @@ def main():
         raise SystemExit("--tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
     tracker_pool = None
     pool_started = time.perf_counter()
+    previous_sigterm = signal.getsignal(signal.SIGTERM)
+
+    def _raise_sigterm(signum, frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _raise_sigterm)
     if a.tracker_procs:
         from emo_ocsort.tracker_proc import TrackerProcessPool
         trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
         tracker_pool = TrackerProcessPool(a.streams, trk_cfg, pin_trackers=bool(a.pin_trackers))
-        a.tracker_process_startup_s = time.perf_counter() - pool_started
+        a.tracker_process_startup_s = getattr(tracker_pool, "startup_s", time.perf_counter() - pool_started)
         a.tracker_worker_pids = [p.pid for p in tracker_pool.processes]
     try:
         run_experiment(a, tracker_pool)
     finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
         if tracker_pool is not None:
             tracker_pool.close()
             exp_dir = paths.output_root() / a.phase / a.exp

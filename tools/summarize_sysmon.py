@@ -33,6 +33,18 @@ def _scalar_metrics(summary, sysmon):
         per[f"power_{name}_mean_mw"] = rail.get("mean_mw")
     for name, temp in sysmon.get("thermal", {}).get("max_c", {}).items():
         per[f"temperature_{name}_max_c"] = temp
+    windows = sysmon.get("windows") or []
+    window_drops = [w["drop_ratio"] for w in windows if w.get("drop_ratio") is not None]
+    window_p95 = [w["latency_ms_p95"] for w in windows if w.get("latency_ms_p95") is not None]
+    per["long_window_drop_ratio_max"] = max(window_drops) if window_drops else None
+    per["long_window_latency_p95_max"] = max(window_p95) if window_p95 else None
+    throttle = sysmon.get("thermal", {}).get("throttle_suspected")
+    per["throttle_suspected"] = float(bool(throttle)) if throttle is not None else None
+    startup = summary.get("startup_metrics") or {}
+    per["first_frame_latency_ms_max"] = startup.get("first_frame_latency_ms_max")
+    per["startup_dropped_first_5_total"] = startup.get("startup_dropped_first_5_total")
+    per["tracker_worker_warmup_s"] = summary.get("tracker_worker_warmup_s")
+    per["tracker_process_startup_s"] = summary.get("tracker_process_startup_s")
     return per
 
 

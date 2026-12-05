@@ -1,10 +1,12 @@
-"""Build fixed-batch FP16 TensorRT engines of yolov5x for batch sizes 1..N (Jetson, Phase 5).
+"""Build fixed-batch FP16 TensorRT engines of yolov5x for batch sizes 1..N (Jetson, Phase 5/6).
 
 YOLOv5's exporter refuses --half together with --dynamic, so one engine per batch size is built; the
 detector (emo_ocsort/detector.py) loads the directory and picks the engine matching the batch.
-An engine only runs on the TensorRT version and GPU it was built with: build it ON the Jetson.
+An engine only runs on the exact TensorRT version and GPU model it was built with: ALWAYS rebuild
+on the target Jetson Orin AGX (including batch 5) to avoid the TensorRT warning
+"Using an engine plan file across different models of devices".
 
-    python tools/export_engines.py --out ~/emo/engines             # default batch sizes 1 2 3 4
+    python tools/export_engines.py --out ~/emo/engines             # default batch sizes 1 2 3 4 5
     export EMO_WEIGHTS=~/emo/engines                                # then every tool uses TensorRT
 """
 import argparse
@@ -23,7 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", default=None, help="yolov5x.pt (default: paths.weights())")
     ap.add_argument("--out", required=True, help="output directory for yolov5x_b<N>.engine")
-    ap.add_argument("--batches", type=int, nargs="+", default=[1, 2, 3, 4])
+    ap.add_argument("--batches", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     ap.add_argument("--imgsz", type=int, nargs=2, default=[384, 640], help="h w (must match the detector input_hw)")
     ap.add_argument("--workspace", type=int, default=4, help="TensorRT workspace in GB")
     a = ap.parse_args()

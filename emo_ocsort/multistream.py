@@ -37,9 +37,12 @@ def predecode(path, max_frames=None):
 
 
 class Stream:
-    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg, tracker=None):
+    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg, tracker=None, source=None):
         self.sid, self.frames, self.fps, self.offset_s = sid, frames, fps, offset_s
-        self.n = len(frames)
+        self.source = source
+        self._n = len(frames) if frames is not None else 0
+        self._frame_cache = {}
+        self._frame_arrivals = {}
         self.tracker = tracker if tracker is not None else OCSortTracker(**tracker_cfg)
         self.policy = SkipPolicy(fps=fps, **(policy_cfg or {"name": "none"}))
         self.last = -1            # index of the last processed frame (0-based)
@@ -48,8 +51,22 @@ class Stream:
         self.dropped = 0
 
     @property
+    def n(self):
+        if self.source is None:
+            return self._n
+        exp = self.source.expected_frames
+        return exp if exp is not None else max(self.last + 1, 0)
+
+    @property
     def done(self):
-        return self.last >= self.n - 1
+        if self.source is not None:
+            return self.source.done(self.last)
+        return self.last >= self._n - 1
+
+    def get_frame(self, idx):
+        if self.source is None:
+            return self.frames[idx]
+        return self._frame_cache[idx]
 
     def emit(self, idx, tracks):
         fid = idx + 1
@@ -60,17 +77,23 @@ class Stream:
 class MultiStreamRunner:
     def __init__(self, frames, fps, n_streams, offsets_s, detector, tracker_cfg, policy_cfg, mode="realtime",
                  async_gpu=False, closed_form_advance=True, tracker_procs=False, remote_trackers=None,
-                 record_frame_events=False):
+                 record_frame_events=False, sources=None):
         if mode not in ("offline", "realtime"):
             raise ValueError("mode must be offline or realtime")
         if tracker_procs and not async_gpu:
             raise ValueError("tracker_procs requires async_gpu=True")
         if tracker_procs and (policy_cfg or {}).get("name", "none") == "ncc":
             raise ValueError("tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
+        if sources is not None:
+            if len(sources) != n_streams:
+                raise ValueError("sources must contain one source per stream")
+            if mode != "realtime":
+                raise ValueError("live sources require mode='realtime'")
         self.mode, self.detector, self.fps = mode, detector, fps
         self.async_gpu, self.closed_form = async_gpu, closed_form_advance
         self.tracker_procs = bool(tracker_procs)
         self.record_frame_events = bool(record_frame_events)
+        self._has_sources = sources is not None
         self._tracker_pool = None
         self._owns_tracker_pool = False
         if self.tracker_procs and remote_trackers is None:
@@ -84,7 +107,8 @@ class MultiStreamRunner:
         if self.tracker_procs and len(remote_trackers) != n_streams:
             raise ValueError("remote_trackers must contain one worker per stream")
         self.streams = [Stream(i, frames, fps, offsets_s[i], tracker_cfg, policy_cfg,
-                               tracker=remote_trackers[i] if self.tracker_procs else None)
+                               tracker=remote_trackers[i] if self.tracker_procs else None,
+                               source=sources[i] if sources is not None else None)
                         for i in range(n_streams)]
         self.ticks = []
         self.frame_events = []
@@ -116,7 +140,7 @@ class MultiStreamRunner:
                 s.dropped += gap
                 rec["dropped"] += gap
                 rec["advance_ms"] += 1e3 * (time.perf_counter() - ta)
-            frame = s.frames[idx]
+            frame = s.get_frame(idx)
             skip, info = s.policy.decide(frame, idx + 1, s.tracker)
             rec["decision_ms"] += info["decision_ms"]
             (to_skip if skip else to_detect).append((s, idx, info))
@@ -129,7 +153,7 @@ class MultiStreamRunner:
 
         if to_detect:
             td = time.perf_counter()
-            dets = self.detector([s.frames[idx] for s, idx, _ in to_detect])
+            dets = self.detector([s.get_frame(idx) for s, idx, _ in to_detect])
             rec["det_ms"] = 1e3 * (time.perf_counter() - td)
             rec["det_pre_ms"] = self.detector.last_timing.get("pre_ms", 0.0)
             rec["det_infer_ms"] = self.detector.last_timing.get("infer_ms", 0.0)
@@ -137,17 +161,22 @@ class MultiStreamRunner:
             rec["batch"] = len(to_detect)
             for (s, idx, info), d in zip(to_detect, dets):
                 tt = time.perf_counter()
-                tracks = s.tracker.update(d, s.frames[idx].shape[:2])
+                tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
                 rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                 self._finish(s, idx, tracks, False, info, rec, now_fn)
         rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
         return rec
 
     def _finish(self, s, idx, tracks, skipped, info, rec, now_fn):
-        rec["decision_ms"] += s.policy.commit(s.frames[idx], skipped)
+        frame = s.get_frame(idx)
+        rec["decision_ms"] += s.policy.commit(frame, skipped)
         s.last = idx
         s.emit(idx, tracks)
-        arrival = s.offset_s + idx / s.fps
+        if s.source is not None:
+            arrival = s._frame_arrivals.pop(idx, s.offset_s + idx / s.fps)
+            s._frame_cache.pop(idx, None)
+        else:
+            arrival = s.offset_s + idx / s.fps
         completed = now_fn()
         latency = 1e3 * (completed - arrival) if self.mode == "realtime" else None
         log_row = {"frame": idx + 1, "skipped": skipped, "sim": info["sim"], "latency_ms": latency}
@@ -166,6 +195,13 @@ class MultiStreamRunner:
         free; realtime: newest arrived frame, the ones in between are dropped."""
         if s.done:
             return None
+        if s.source is not None:
+            pkt = s.source.get_latest(s.last)
+            if pkt is None:
+                return None
+            s._frame_cache[pkt.frame_idx] = pkt.frame
+            s._frame_arrivals[pkt.frame_idx] = pkt.arrival_s
+            return (pkt.frame_idx, pkt.frame_idx - s.last - 1)
         if self.mode == "offline":
             started = s.last >= 0 or self.streams[0].last + 1 >= start_frame
             return (s.last + 1, 0) if started else None
@@ -205,7 +241,7 @@ class MultiStreamRunner:
                 t0 = time.perf_counter()
                 for (s, idx, info), d in zip(inflight[1], dets):
                     tt = time.perf_counter()
-                    tracks = s.tracker.update(d, s.frames[idx].shape[:2])
+                    tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
                     rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                     self._finish(s, idx, tracks, False, info, rec, now)
                     busy.discard(s.sid)
@@ -234,7 +270,7 @@ class MultiStreamRunner:
                     s.dropped += gap
                     rec["dropped"] += gap
                     rec["advance_ms"] += 1e3 * (time.perf_counter() - ta)
-                skip, info = s.policy.decide(s.frames[idx], idx + 1, s.tracker)
+                skip, info = s.policy.decide(s.get_frame(idx), idx + 1, s.tracker)
                 rec["decision_ms"] += info["decision_ms"]
                 if skip:
                     te = time.perf_counter()
@@ -250,7 +286,7 @@ class MultiStreamRunner:
                 worked = True
             # 3. GPU idle -> submit everything that waits for detection as one batch
             if inflight is None and pending:
-                inflight = (pool.submit(det_job, [s.frames[idx] for s, idx, _ in pending]), pending)
+                inflight = (pool.submit(det_job, [s.get_frame(idx) for s, idx, _ in pending]), pending)
                 pending, worked = [], True
             # 4. finished?
             if all(s.done for s in self.streams) and inflight is None and not pending:
@@ -258,7 +294,7 @@ class MultiStreamRunner:
             # 5. nothing to do: wait for the GPU or the next frame arrival
             if not worked:
                 timeout = 0.002
-                if self.mode == "realtime":
+                if self.mode == "realtime" and not self._has_sources:
                     nxt = [s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done and s.sid not in busy]
                     if nxt:
                         timeout = max(0.0, min(nxt) - now())
@@ -316,7 +352,7 @@ class MultiStreamRunner:
                     for state, det in zip(states, dets):
                         state["det_rec"] = det_rec
                         req_id = state["stream"].tracker.send_update(
-                            det, state["stream"].frames[state["idx"]].shape[:2], self.t0
+                            det, state["stream"].get_frame(state["idx"]).shape[:2], self.t0
                         )
                         state["commands"][req_id] = "update"
                     inflight, worked = None, True
@@ -364,7 +400,7 @@ class MultiStreamRunner:
                         s.policy.note_dropped(gap)
                         s.dropped += gap
                         rec["dropped"] += gap
-                    skip, info = s.policy.decide(s.frames[idx], idx + 1, s.tracker)
+                    skip, info = s.policy.decide(s.get_frame(idx), idx + 1, s.tracker)
                     rec["decision_ms"] += info["decision_ms"]
                     state = {"stream": s, "idx": idx, "gap": gap, "skipped": skip,
                              "info": info, "rec": rec, "commands": {}}
@@ -392,7 +428,7 @@ class MultiStreamRunner:
                     pending_detect = []
                     future = executor.submit(
                         det_job,
-                        [state["stream"].frames[state["idx"]] for state in states],
+                        [state["stream"].get_frame(state["idx"]) for state in states],
                     )
                     future.add_done_callback(signal_done)
                     inflight = (future, states)
@@ -403,8 +439,8 @@ class MultiStreamRunner:
 
                 if not worked:
                     handles = [notify_read] + [tracker.conn for tracker in trackers]
-                    timeout = None
-                    if self.mode == "realtime":
+                    timeout = 0.002 if self._has_sources else None
+                    if self.mode == "realtime" and not self._has_sources:
                         next_arrivals = [s.offset_s + (s.last + 1) / s.fps
                                          for s in self.streams
                                          if not s.done and s.sid not in busy]
@@ -424,31 +460,47 @@ class MultiStreamRunner:
     def run(self):
         self.t0 = time.perf_counter()
         now = lambda: time.perf_counter() - self.t0  # noqa: E731
-        if self.async_gpu:
-            self.run_async(now)
-        elif self.mode == "offline":
-            tick = 0
-            start = [round(s.offset_s * s.fps) for s in self.streams]
-            while not all(s.done for s in self.streams):
-                items = [(s, s.last + 1, 0) for s, st in zip(self.streams, start) if tick >= st and not s.done]
-                if items:
-                    self.ticks.append(self.process(items, now))
-                tick += 1
-        else:
-            while not all(s.done for s in self.streams):
-                t = now()
-                items = []
+        if self._has_sources:
+            for s in self.streams:
+                s.source.start(self.t0)
+        try:
+            if self.async_gpu:
+                self.run_async(now)
+            elif self.mode == "offline":
+                tick = 0
+                start = [round(s.offset_s * s.fps) for s in self.streams]
+                while not all(s.done for s in self.streams):
+                    items = [(s, s.last + 1, 0) for s, st in zip(self.streams, start) if tick >= st and not s.done]
+                    if items:
+                        self.ticks.append(self.process(items, now))
+                    tick += 1
+            else:
+                while not all(s.done for s in self.streams):
+                    t = now()
+                    items = []
+                    for s in self.streams:
+                        if s.done:
+                            continue
+                        if s.source is not None:
+                            nxt_item = self._next_item(s, t, 0)
+                            if nxt_item is not None:
+                                items.append((s, nxt_item[0], nxt_item[1]))
+                        else:
+                            arrived = min(int(np.floor((t - s.offset_s) * s.fps)), s.n - 1)
+                            if arrived > s.last:
+                                items.append((s, arrived, arrived - s.last - 1))
+                    if items:
+                        self.ticks.append(self.process(items, now))
+                    elif self._has_sources:
+                        time.sleep(0.002)
+                    else:  # nothing new: sleep until the next arrival
+                        nxt = min(s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done)
+                        time.sleep(max(0.0, nxt - now()))
+        finally:
+            if self._has_sources:
                 for s in self.streams:
-                    if s.done:
-                        continue
-                    arrived = min(int(np.floor((t - s.offset_s) * s.fps)), s.n - 1)
-                    if arrived > s.last:
-                        items.append((s, arrived, arrived - s.last - 1))
-                if items:
-                    self.ticks.append(self.process(items, now))
-                else:  # nothing new: sleep until the next arrival
-                    nxt = min(s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done)
-                    time.sleep(max(0.0, nxt - now()))
+                    if s.source is not None:
+                        s.source.close()
         self.wall_s = time.perf_counter() - self.t0
         return self
 
@@ -504,6 +556,8 @@ class MultiStreamRunner:
         out["latency_ms_p95"] = round(float(np.percentile(all_latency, 95)), 1) if all_latency else None
         out["latency_ms_p99"] = round(float(np.percentile(all_latency, 99)), 1) if all_latency else None
         out["latency_ms_max"] = round(float(np.max(all_latency)), 1) if all_latency else None
+        if self._has_sources:
+            out["source_stats"] = [s.source.stats() for s in self.streams]
         if self.record_frame_events and self.mode == "realtime":
             out["frame_events"] = self.frame_events
         return out

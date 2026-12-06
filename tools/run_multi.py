@@ -267,15 +267,18 @@ def run_experiment(a, tracker_pool=None):
         for s in runner.streams
     ]
     valid_first_lats = [x for x in first_lats if x is not None]
+    def _log_idx(row):
+        return int(row["idx"]) if "idx" in row else int(row["frame"]) - 1
+
     startup_drops_first_5 = []
     for s in runner.streams:
         if not s.log:
             startup_drops_first_5.append(min(5, s.n))
         else:
             seen = min(5, len(s.log))
-            startup_drops_first_5.append(max(0, (s.log[seen - 1]["idx"] + 1) - seen))
+            startup_drops_first_5.append(max(0, (_log_idx(s.log[seen - 1]) + 1) - seen))
     summ["startup_metrics"] = {
-        "first_frame_idx_per_stream": [s.log[0]["idx"] if s.log else None for s in runner.streams],
+        "first_frame_idx_per_stream": [_log_idx(s.log[0]) if s.log else None for s in runner.streams],
         "first_frame_latency_ms_per_stream": first_lats,
         "first_frame_latency_ms_max": max(valid_first_lats) if valid_first_lats else None,
         "startup_dropped_first_5_per_stream": startup_drops_first_5,

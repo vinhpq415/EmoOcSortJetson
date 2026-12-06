@@ -1,0 +1,126 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": false,
+  "streams": 4,
+  "wall_s": 17.72,
+  "ticks": 801,
+  "frames_total": 2040,
+  "frames_processed": 1432,
+  "frames_dropped": 608,
+  "drop_ratio": 0.298,
+  "skip_ratio_of_processed": 0.8561,
+  "detect_ratio_of_all": 0.101,
+  "throughput_fps": 80.8,
+  "demand_fps": 120.0,
+  "det_busy_ratio": 0.2358,
+  "batch_hist": {
+    "1": 202,
+    "2": 2
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 2.004,
+    "est": 4.873,
+    "det": 2.919,
+    "track": 3.554,
+    "ipc": 0.0,
+    "tick": 10.55
+  },
+  "det_ms_per_batch": {
+    "1": 20.4,
+    "2": 28.95
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.73,
+    "2": 14.41
+  },
+  "det_pre_ms_per_batch": {
+    "1": 4.38,
+    "2": 7.55
+  },
+  "det_post_ms_per_batch": {
+    "1": 7.16,
+    "2": 6.88
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 360,
+      "dropped": 150,
+      "skipped": 308,
+      "latency_ms_mean": 28.0,
+      "latency_ms_p95": 103.5,
+      "latency_ms_p99": 158.8,
+      "latency_ms_max": 173.0
+    },
+    {
+      "sid": 1,
+      "offset_s": 0.25,
+      "processed": 361,
+      "dropped": 149,
+      "skipped": 309,
+      "latency_ms_mean": 31.0,
+      "latency_ms_p95": 90.3,
+      "latency_ms_p99": 159.2,
+      "latency_ms_max": 174.1
+    },
+    {
+      "sid": 2,
+      "offset_s": 0.5,
+      "processed": 357,
+      "dropped": 153,
+      "skipped": 306,
+      "latency_ms_mean": 36.8,
+      "latency_ms_p95": 105.2,
+      "latency_ms_p99": 156.2,
+      "latency_ms_max": 166.5
+    },
+    {
+      "sid": 3,
+      "offset_s": 0.75,
+      "processed": 354,
+      "dropped": 156,
+      "skipped": 303,
+      "latency_ms_mean": 41.2,
+      "latency_ms_p95": 106.6,
+      "latency_ms_p99": 157.7,
+      "latency_ms_max": 176.5
+    }
+  ],
+  "latency_ms_mean": 34.2,
+  "latency_ms_p95": 105.4,
+  "latency_ms_p99": 159.1,
+  "latency_ms_max": 176.5,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 2040,
+  "t_start_wall": 1796572235.7191606,
+  "t_end_wall": 1796572253.4434538,
+  "decode_ms_per_frame": 5.62,
+  "tracker_process_startup_s": null,
+  "tracker_worker_warmup_s": null,
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      127.33,
+      22.96,
+      27.65,
+      34.34
+    ],
+    "first_frame_latency_ms_max": 127.33,
+    "startup_dropped_first_5_per_stream": [
+      2,
+      0,
+      0,
+      0
+    ],
+    "startup_dropped_first_5_total": 2
+  }
+}

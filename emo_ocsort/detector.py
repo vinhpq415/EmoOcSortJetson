@@ -116,6 +116,20 @@ class YoloV5Detector:
         graph.replay()
         return static_out  # read by NMS before the next replay of this graph (same thread)
 
+    def _engine_batch_sizes(self, batch_size):
+        """Partition a requested batch into fixed TensorRT engine batches."""
+        if not self.engines:
+            return [batch_size]
+        available = sorted(self.engines, reverse=True)
+        sizes, remaining = [], batch_size
+        while remaining:
+            size = next((candidate for candidate in available if candidate <= remaining), None)
+            if size is None:
+                raise ValueError(f"cannot split batch {batch_size} with TensorRT engines {sorted(self.engines)}")
+            sizes.append(size)
+            remaining -= size
+        return sizes
+
     def _sync(self):
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
@@ -135,19 +149,29 @@ class YoloV5Detector:
         x = self.preprocess(frames)
         self._sync()
         t1 = time.perf_counter()
-        pred = self._forward(x)
+        engine_batches = self._engine_batch_sizes(len(frames))
+        predictions = []
+        offset = 0
+        for batch_size in engine_batches:
+            predictions.append(self._forward(x[offset:offset + batch_size]))
+            offset += batch_size
         self._sync()
         t2 = time.perf_counter()
-        dets = self._nms(pred, self.conf_thres, self.iou_thres, classes=self.classes,
-                         agnostic=self.agnostic_nms, max_det=self.max_det)
         out = []
-        for d, f in zip(dets, frames):
-            if len(d):
-                d[:, :4] = self._scale_boxes(self.input_hw, d[:, :4], f.shape)
-            out.append(d.float().cpu().numpy())
+        offset = 0
+        for pred, batch_size in zip(predictions, engine_batches):
+            batch_frames = frames[offset:offset + batch_size]
+            dets = self._nms(pred, self.conf_thres, self.iou_thres, classes=self.classes,
+                             agnostic=self.agnostic_nms, max_det=self.max_det)
+            for d, f in zip(dets, batch_frames):
+                if len(d):
+                    d[:, :4] = self._scale_boxes(self.input_hw, d[:, :4], f.shape)
+                out.append(d.float().cpu().numpy())
+            offset += batch_size
         t3 = time.perf_counter()
         self.last_timing = {"pre_ms": 1e3 * (t1 - t0), "infer_ms": 1e3 * (t2 - t1),
-                            "post_ms": 1e3 * (t3 - t2), "batch": len(frames)}
+                            "post_ms": 1e3 * (t3 - t2), "batch": len(frames),
+                            "engine_batches": engine_batches}
         return out
 
     def warmup(self, batch=1, iters=3):

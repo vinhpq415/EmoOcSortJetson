@@ -1,0 +1,9 @@
+{
+  "source": "live",
+  "log_path": null,
+  "source_unavailable_reason": null,
+  "tegrastats_pid": null,
+  "bad_tegrastats_lines": 0,
+  "capture_t_start": 1796101161.9386947,
+  "capture_t_end": 1796101182.1567287
+}

@@ -7,3 +7,14 @@ __pycache__/
 *.onnx
 .venv/
 .ipynb_checkpoints/
+
+sample_outputs/
+third_party/
+__pycache__/
+*.pyc
+*.pt
+*.engine
+*.onnx
+.venv/
+.ipynb_checkpoints/
+

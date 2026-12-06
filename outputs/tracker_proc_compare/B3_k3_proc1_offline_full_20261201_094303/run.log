@@ -1,0 +1,41 @@
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+Loading /home/orin/emo/engines/yolov5x_b1.engine for TensorRT inference...
+[12/01/2026-09:43:11] [TRT] [I] Loaded engine size: 168 MiB
+[12/01/2026-09:43:11] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-09:43:12] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +25, now: CPU 1, GPU 190 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b2.engine for TensorRT inference...
+[12/01/2026-09:43:12] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-09:43:12] [TRT] [I] Loaded engine size: 167 MiB
+[12/01/2026-09:43:12] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-09:43:12] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +50, now: CPU 2, GPU 405 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b3.engine for TensorRT inference...
+[12/01/2026-09:43:12] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-09:43:12] [TRT] [I] Loaded engine size: 168 MiB
+[12/01/2026-09:43:12] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-09:43:12] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +74, now: CPU 3, GPU 644 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b4.engine for TensorRT inference...
+[12/01/2026-09:43:12] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-09:43:12] [TRT] [I] Loaded engine size: 167 MiB
+[12/01/2026-09:43:12] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-09:43:12] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +99, now: CPU 4, GPU 908 (MiB)
+/home/orin/emo/EmoOcSortJetson/tools/run_trackeval.py:17: FutureWarning: In the future `np.bool` will be defined as the corresponding NumPy scalar.
+  if not hasattr(np, _name):
+[B3_k3_proc1_offline_full_20261201_094303] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[B3_k3_proc1_offline_full_20261201_094303] wall 7.79 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 262.0 FPS (demand 120.0) | batches {'1': 31, '2': 233, '3': 5}
+[B3_k3_proc1_offline_full_20261201_094303] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 2.583, 'det': 3.705, 'track': 2.655, 'ipc': 0.079, 'tick': 0.035}
+[B3_k3_proc1_offline_full_20261201_094303] det ms per batch: {'1': 19.58, '2': 28.96, '3': 40.65} (forward {'1': 8.59, '2': 14.37, '3': 19.86})
+[B3_k3_proc1_offline_full_20261201_094303]   stream {'sid': 0, 'offset_s': 0.0, 'processed': 510, 'dropped': 0, 'skipped': 382, 'latency_ms_mean': None, 'latency_ms_p95': None, 'latency_ms_p99': None, 'latency_ms_max': None}
+[B3_k3_proc1_offline_full_20261201_094303]   stream {'sid': 1, 'offset_s': 0.25, 'processed': 510, 'dropped': 0, 'skipped': 382, 'latency_ms_mean': None, 'latency_ms_p95': None, 'latency_ms_p99': None, 'latency_ms_max': None}
+[B3_k3_proc1_offline_full_20261201_094303]   stream {'sid': 2, 'offset_s': 0.5, 'processed': 510, 'dropped': 0, 'skipped': 382, 'latency_ms_mean': None, 'latency_ms_p95': None, 'latency_ms_p99': None, 'latency_ms_max': None}
+[B3_k3_proc1_offline_full_20261201_094303]   stream {'sid': 3, 'offset_s': 0.75, 'processed': 510, 'dropped': 0, 'skipped': 382, 'latency_ms_mean': None, 'latency_ms_p95': None, 'latency_ms_p99': None, 'latency_ms_max': None}
+Error importing BURST due to missing underlying dependency: No module named 'tabulate'
+[B3_k3_proc1_offline_full_20261201_094303] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00

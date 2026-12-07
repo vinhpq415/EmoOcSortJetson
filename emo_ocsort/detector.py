@@ -321,8 +321,9 @@ class YoloV5Detector:
                             "engine_batches": engine_batches}
         return out
 
-    def warmup(self, batch=1, iters=3):
+    def warmup(self, batch=1, iters=3, frame_hw=None):
         self.capture_graphs([batch])
-        dummy = [np.zeros((*self.input_hw, 3), np.uint8)] * batch
+        hw = tuple(frame_hw) if frame_hw is not None else self.input_hw
+        dummy = [np.zeros((*hw, 3), np.uint8)] * batch
         for _ in range(iters):
             self(dummy)

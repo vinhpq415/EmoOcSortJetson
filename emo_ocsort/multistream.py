@@ -55,7 +55,8 @@ class Stream:
         if self.source is None:
             return self._n
         exp = self.source.expected_frames
-        return exp if exp is not None else max(self.last + 1, 0)
+        observed = max(self.last + 1, len(self.log) + self.dropped, 0)
+        return max(exp, observed) if exp is not None else observed
 
     @property
     def done(self):

@@ -182,7 +182,7 @@ def main():
         rt4 = grouped.get(("RT_B3_k2_fast", "1"), [])
         if rt4:
             drops = [number(r.get("drop%")) for r in rt4]
-            p95s = [number(r.get("latency_ms_p95")) for r in rt4]
+            p95s = [number(r.get("latency_p95_ms") or r.get("latency_ms_p95")) for r in rt4]
             hotas = [number(str(r.get("HOTA", "")).split("±", 1)[0]) for r in rt4]
             ok4 = (
                 len(rt4) >= 3
@@ -198,7 +198,7 @@ def main():
         rt5 = grouped.get(("RT5_B3_k2", "1"), [])
         if rt5:
             drops5 = [number(r.get("drop%")) for r in rt5]
-            p95s5 = [number(r.get("latency_ms_p95")) for r in rt5]
+            p95s5 = [number(r.get("latency_p95_ms") or r.get("latency_ms_p95")) for r in rt5]
             ok5 = all(d is not None and d <= 2.0 for d in drops5) and all(p is not None and p <= 100.0 for p in p95s5)
             lines.append(
                 f"| 5 luồng | rơi ≤ 2%, p95 ≤ 100 ms | "

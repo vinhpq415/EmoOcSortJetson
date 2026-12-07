@@ -85,6 +85,10 @@ def parse():
                     help="O4: detection in a worker thread, overlapped with CPU work (0 = synchronous ticks)")
     ap.add_argument("--cuda_graph", type=int, choices=[0, 1], default=1,
                     help="O7: replay the YOLOv5 forward as a CUDA graph (one launch, barely needs the GIL)")
+    ap.add_argument("--gpu_preprocess", type=int, choices=[0, 1], default=0,
+                    help="upload uint8 frames once and run letterbox/resize/pad/norm on GPU (0 = legacy CPU)")
+    ap.add_argument("--gpu_postprocess", type=int, choices=[0, 1], default=0,
+                    help="run batched GPU NMS and box rescale on GPU (0 = legacy CPU)")
     ap.add_argument("--switch_interval", type=float, default=0.0005,
                     help="O7: sys.setswitchinterval in seconds (Python default 0.005); 0 = leave the default")
     ap.add_argument("--closed_form", type=int, choices=[0, 1], default=1,
@@ -196,13 +200,20 @@ def run_experiment(a, tracker_pool=None):
     det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
+    warmup_hw = None
+    if frames:
+        warmup_hw = tuple(int(v) for v in frames[0].shape[:2])
+    elif "height" in seq_meta and "width" in seq_meta:
+        warmup_hw = (int(seq_meta["height"]), int(seq_meta["width"]))
     if a.use_cache:
         det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
     else:
         from emo_ocsort.detector import YoloV5Detector
-        det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph))
+        det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph),
+                             gpu_preprocess=bool(a.gpu_preprocess),
+                             gpu_postprocess=bool(a.gpu_postprocess))
         for b in range(1, a.streams + 1):  # warm up every batch size that can occur
-            det.warmup(b, 3)
+            det.warmup(b, 3, frame_hw=warmup_hw)
     log_path = os.environ.get("EMO_TEGRASTATS_LOG")
     initial_tegra = None
     if log_path and Path(log_path).is_file():
@@ -223,7 +234,8 @@ def run_experiment(a, tracker_pool=None):
               "source_frames_count": source_frames_count,
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
-              "cuda_graph": bool(a.cuda_graph), "switch_interval_s": sys.getswitchinterval(),
+              "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
+              "gpu_postprocess": bool(a.gpu_postprocess), "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
               "tracker_procs": bool(a.tracker_procs), "pin_trackers": bool(a.pin_trackers),
@@ -233,6 +245,7 @@ def run_experiment(a, tracker_pool=None):
               "git_commit": _command_state(["git", "rev-parse", "HEAD"]),
               "git_status_porcelain": _command_state(["git", "status", "--porcelain"]),
               "detector_warmup": {"batch_sizes": list(range(1, a.streams + 1)), "iterations_per_batch": 3,
+                                   "frame_hw": list(warmup_hw) if warmup_hw is not None else None,
                                    "excluded_from_run_timer": True},
               "temperature_initial_raw": initial_tegra,
               "sysmon": {"enabled": bool(a.sysmon), "interval_s": a.sysmon_interval,
@@ -247,6 +260,7 @@ def run_experiment(a, tracker_pool=None):
           f"skip_mode={a.skip_mode}, skip_oru={a.skip_oru}, fp16={fp16}, async_gpu={bool(a.async_gpu)}, "
           f"tracker_procs={bool(a.tracker_procs)}, use_cache={bool(a.use_cache)}, "
           f"closed_form={bool(a.closed_form)}, cuda_graph={bool(a.cuda_graph)}, "
+          f"gpu_pre={bool(a.gpu_preprocess)}, gpu_post={bool(a.gpu_postprocess)}, "
           f"switch_interval={sys.getswitchinterval()}")
 
     runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,

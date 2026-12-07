@@ -9,12 +9,15 @@ __pycache__/
 .ipynb_checkpoints/
 
 sample_outputs/
-third_party/
-__pycache__/
-*.pyc
-*.pt
-*.engine
-*.onnx
-.venv/
-.ipynb_checkpoints/
 
+# Raw benchmark / tracker outputs (keep only summaries in git)
+raw/
+trackers/
+trackeval/
+frame_events.jsonl
+sysmon.csv
+sysmon.stderr.log
+sysmon_capture_status.json
+trackeval.log
+tegrastats*.log
+*.zip

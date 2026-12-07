@@ -101,6 +101,18 @@ def parse():
     ap.add_argument("--skip_eval", action="store_true", help="skip TrackEval after writing runner outputs")
     ap.add_argument("--pin_trackers", type=int, choices=[0, 1], default=0,
                     help="pin tracker workers to distinct available CPU cores")
+    ap.add_argument("--source", choices=["predecode", "gst_file", "rtsp", "cv_file"], default="predecode",
+                    help="frame source: predecode (default virtual clock), gst_file (NVDEC), rtsp, or cv_file")
+    ap.add_argument("--codec", choices=["h264", "h265", "auto"], default="h264",
+                    help="video codec for GStreamer pipeline")
+    ap.add_argument("--rtsp_urls", nargs="+", default=None,
+                    help="explicit RTSP URLs (one per stream) for --source rtsp")
+    ap.add_argument("--rtsp_base", default="rtsp://127.0.0.1:8554/stream",
+                    help="base RTSP URL (<rtsp_base>0..N-1) when --rtsp_urls is omitted")
+    ap.add_argument("--rtsp_protocol", choices=["tcp", "udp"], default="tcp")
+    ap.add_argument("--rtsp_latency", type=int, default=0, help="rtspsrc latency in ms")
+    ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
+                    help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -136,14 +148,51 @@ def run_experiment(a, tracker_pool=None):
 
     if a.switch_interval > 0:
         sys.setswitchinterval(a.switch_interval)
-    frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
-    fps = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]["fps"]
-    source_frames_count = len(frames)
-    if a.duration_s is not None:
-        if source_frames_count == 0:
-            raise RuntimeError("cannot build a duration run because the decoded source has no frames")
-        target_frames = max(1, math.ceil(a.duration_s * fps))
-        frames = [frames[i % source_frames_count] for i in range(target_frames)]
+    seq_meta = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]
+    fps = seq_meta["fps"]
+    expected_seq_frames = seq_meta.get("seq_length")
+    sources = None
+    if a.source == "predecode":
+        frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
+        source_frames_count = len(frames)
+        if a.duration_s is not None:
+            if source_frames_count == 0:
+                raise RuntimeError("cannot build a duration run because the decoded source has no frames")
+            target_frames = max(1, math.ceil(a.duration_s * fps))
+            frames = [frames[i % source_frames_count] for i in range(target_frames)]
+    else:
+        if a.use_cache:
+            raise SystemExit("--use_cache is only supported with --source predecode")
+        from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource
+        frames, decode_ms = None, 0.0
+        source_frames_count = expected_seq_frames or 0
+        sample_indices = (0, 30, 120, 240) if a.verify_pts and a.source in ("gst_file", "cv_file") else None
+        if a.source == "gst_file":
+            vpath = paths.video_path(a.seq)
+            sources = [
+                GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                              codec=a.codec, expected_total=expected_seq_frames,
+                              sample_indices=sample_indices if i == 0 else None)
+                for i in range(a.streams)
+            ]
+        elif a.source == "cv_file":
+            vpath = paths.video_path(a.seq)
+            sources = [
+                CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                             expected_total=expected_seq_frames,
+                             sample_indices=sample_indices if i == 0 else None)
+                for i in range(a.streams)
+            ]
+        elif a.source == "rtsp":
+            urls = a.rtsp_urls if a.rtsp_urls else [f"{a.rtsp_base}{i}" for i in range(a.streams)]
+            if len(urls) < a.streams:
+                raise SystemExit("--rtsp_urls needs one URL per stream")
+            sources = [
+                RtspSource(urls[i], fps, offset_s=0.0, max_frames=a.max_frames,
+                           duration_s=a.duration_s, latency_ms=a.rtsp_latency,
+                           protocol=a.rtsp_protocol, codec=a.codec)
+                for i in range(a.streams)
+            ]
     det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
@@ -169,7 +218,9 @@ def run_experiment(a, tracker_pool=None):
     else:
         jetson_clocks_status = _command_state(["jetson_clocks", "--show"])
     config = {"exp": a.exp, "seq": a.seq, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
-              "fps": fps, "frames_per_stream": len(frames), "source_frames_count": source_frames_count,
+              "source": a.source, "fps": fps,
+              "frames_per_stream": len(frames) if frames is not None else expected_seq_frames,
+              "source_frames_count": source_frames_count,
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "switch_interval_s": sys.getswitchinterval(),
@@ -191,7 +242,8 @@ def run_experiment(a, tracker_pool=None):
                         "tegrastats_pid": os.environ.get("EMO_TEGRASTATS_PID")},
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
-    print(f"[{a.exp}] {a.streams} x {a.seq} ({len(frames)} frames, {fps:g} FPS), mode={a.mode}, policy={pol_cfg}, "
+    n_frames_msg = len(frames) if frames is not None else (expected_seq_frames or "live")
+    print(f"[{a.exp}] {a.streams} x {a.seq} ({n_frames_msg} frames, {fps:g} FPS), mode={a.mode}, source={a.source}, policy={pol_cfg}, "
           f"skip_mode={a.skip_mode}, skip_oru={a.skip_oru}, fp16={fp16}, async_gpu={bool(a.async_gpu)}, "
           f"tracker_procs={bool(a.tracker_procs)}, use_cache={bool(a.use_cache)}, "
           f"closed_form={bool(a.closed_form)}, cuda_graph={bool(a.cuda_graph)}, "
@@ -200,7 +252,7 @@ def run_experiment(a, tracker_pool=None):
     runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,
                                async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form),
                                tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
-                               record_frame_events=bool(a.sysmon))
+                               record_frame_events=bool(a.sysmon), sources=sources)
     monitor = None
     if a.sysmon:
         source = "log" if log_path and Path(log_path).is_file() else "live"
@@ -242,6 +294,15 @@ def run_experiment(a, tracker_pool=None):
             if monitor_code != 0:
                 raise RuntimeError(f"sysmon capture exited with status {monitor_code}; see {stderr_path}")
     summ = runner.summary()
+    if "source_stats" in summ and summ["source_stats"]:
+        decode_ms = float(np.mean([st["decode_ms_mean"] for st in summ["source_stats"]]))
+    if a.verify_pts and sources is not None and a.source in ("gst_file", "cv_file"):
+        from emo_ocsort.sources import verify_pts_frame_mapping
+        pts_res = verify_pts_frame_mapping(paths.video_path(a.seq), sources[0].samples)
+        (out / "pts_check.json").write_text(json.dumps(pts_res, indent=2), newline="\n")
+        summ["pts_check"] = {"checked": pts_res["checked"], "matched": pts_res["matched"],
+                             "all_matched": pts_res["all_matched"]}
+        print(f"[{a.exp}] PTS check: {pts_res['matched']}/{pts_res['checked']} matched")
     frame_events = summ.pop("frame_events", [])
     if frame_events:
         event_path = out / "frame_events.jsonl"
@@ -331,6 +392,8 @@ def main():
         raise SystemExit("--sysmon_interval and --long_window_s must be positive")
     if a.temp_threshold_c < 0:
         raise SystemExit("--temp_threshold_c must be non-negative")
+    if a.source != "predecode" and a.mode != "realtime":
+        raise SystemExit("--source gst_file/rtsp/cv_file requires --mode realtime")
     if a.duration_s is not None and (a.duration_s <= 0 or a.mode != "realtime" or a.max_frames is not None):
         raise SystemExit("--duration_s requires a positive duration, realtime mode, and no --max_frames")
     if a.tracker_procs and not a.async_gpu:

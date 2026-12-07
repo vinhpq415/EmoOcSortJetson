@@ -2,7 +2,25 @@
 
 ## Kết luận
 
-**Chưa bật tracker process mặc định; giữ đường OC-SORT mặc định đã khôi phục và tiếp tục đánh giá proc1 khi cần tải cao hơn.** A/B realtime B3 k=3 ngày 01/12/2026 chạy ba lần proc0/proc1 trên commit `6083be3`, cùng MAXN và clocks khóa (CPU 2201 MHz, GPU 1300 MHz):
+**Cấu hình khuyến nghị cho Phase 6 trên Jetson Orin AGX là `B3 k = 2 + proc1` (`--tracker_procs 1 --policy periodic_est --k 2 --skip_oru False`); trong code vẫn giữ `--tracker_procs 0` làm mặc định cho đến khi hoàn tất kiểm chứng 5 luồng, AICC22 A/B và bài dài 10 phút.**
+
+Ma trận đo đầy đủ 3 lượt xen kẽ `proc0/proc1` trên Orin (`outputs/tracker_process_full_20261201_114654/`, commit `683b3b7`, TensorRT FP16, MAXN, CPU 2201 MHz và GPU 1300 MHz khoá, warm-up detector trước đồng hồ, 4 luồng VNTraffic 1080p 30 FPS):
+
+| Cấu hình (4 luồng, TensorRT) | Frame rơi | p95 (ms) | HOTA |
+|---|---:|---:|---:|
+| B3 k = 2, proc0 | 8.32 ± 0.92% | 75.7 | 64.47 ± 0.48 |
+| **B3 k = 2, proc1** | **0.10%** | **39.8** | **70.00 ± 0.00** |
+| B3 k = 3, proc0 | 0.47 ± 0.19% | 51.1 | 68.46 ± 0.20 |
+| B3 k = 3, proc1 | 0.10% | 28.4 | 69.39 |
+| B3 k = 4, proc1 | 0.10% | 43.7 | 66.54 |
+| B3 k = 6, proc1 | 0.10% | 42.1 | 60.33 |
+| B1 (không skip), proc0 → proc1 | 76.2% → 41.3% | 191 → 84 | 17.65 → 44.84 |
+
+Offline: `B3 k = 3` tăng từ `146 FPS` (`proc0`) lên `266 FPS` (`proc1`); `B3 k = 6` tăng từ `110 FPS` lên `345 FPS`. Với `proc1`, mọi `k` từ 2 đến 6 chỉ còn rơi 0.10% (2 frame lúc khởi động), đạt mục tiêu `k = 2, HOTA ≈ 70` ở cả 3/3 lượt.
+
+*(Dưới đây là ghi chép lịch sử từ lượt A/B sơ bộ ngày 01/12/2026 trên `6083be3` trước khi chạy ma trận đầy đủ `683b3b7`.)*
+
+A/B realtime B3 k=3 ngày 01/12/2026 chạy ba lần proc0/proc1 trên commit `6083be3`, cùng MAXN và clocks khóa (CPU 2201 MHz, GPU 1300 MHz):
 
 | Chế độ | Drop trung bình | Throughput trung bình | HOTA trung bình | Batch detect |
 |---|---:|---:|---:|---|

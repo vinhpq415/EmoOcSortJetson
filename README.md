@@ -4,23 +4,29 @@ Bỏ qua detection có chủ đích kiểu **EMO** ([Ganesh et al., arXiv:2309.0
 cho **YOLOv5x (weights COCO gốc) + OC-SORT**, chạy **nhiều luồng video trên một GPU**. Đích triển khai:
 **Jetson Orin AGX** (TensorRT FP16).
 
-> **Trạng thái:** đã đo trên GPU T4 (PyTorch FP16 + CUDA Graph). **Chưa chạy trên Jetson thật**; phần TensorRT
-> (`tools/export_engines.py`, nhánh `.engine` của `emo_ocsort/detector.py`) chưa được kiểm tra trên thiết bị.
+> **Trạng thái:** đã đo trên **Jetson Orin AGX** (TensorRT FP16, MAXN, CPU 2201 MHz / GPU 1300 MHz khoá, 3 lượt xen kẽ) và GPU T4 (PyTorch FP16 + CUDA Graph). Với `proc1` (`--tracker_procs 1`), **B3 k = 2** đạt HOTA **70.00 ± 0.00**, rơi **0.10%**, p95 **39.8 ms**.
 
-## Kết quả tham chiếu (GPU T4, 4 luồng VNTraffic 1080p 30 FPS = 120 frame/s)
+## Kết quả tham chiếu (Jetson Orin AGX, TensorRT FP16, 4 luồng VNTraffic 1080p 30 FPS = 120 frame/s)
 
-| Cấu hình | Frame rơi | Độ trễ TB / p95 | HOTA |
-|---|---|---|---|
-| 1 luồng, detect mọi frame (đối chứng) | 1.2% | 24 / 26 ms | 73.57 |
-| 4 luồng, detect mọi frame | 79.2% | 150 / 228 ms | 15.36 |
-| **4 luồng, B3 k = 3 (cấu hình khuyến nghị)** | **0.5%** | **17 / 53 ms** | **68.18** |
+| Cấu hình | Frame rơi | p95 (ms) | HOTA |
+|---|---:|---:|---:|
+| B1 (detect mọi frame), proc0 → proc1 | 76.2% → 41.3% | 191 → 84 | 17.65 → 44.84 |
+| B3 k = 2, proc0 | 8.32 ± 0.92% | 75.7 | 64.47 ± 0.48 |
+| **B3 k = 2, proc1 (khuyến nghị Orin)** | **0.10%** | **39.8** | **70.00 ± 0.00** |
+| B3 k = 3, proc0 | 0.47 ± 0.19% | 51.1 | 68.46 ± 0.20 |
+| B3 k = 3, proc1 | 0.10% | 28.4 | 69.39 |
+| B3 k = 4, proc1 | 0.10% | 43.7 | 66.54 |
+| B3 k = 6, proc1 | 0.10% | 42.1 | 60.33 |
 
-Cấu hình khuyến nghị:
-- skip theo chu kỳ **k = 3** (detect 1 trong 4 frame) + dự đoán Kalman;
+Offline trên Orin: `B3 k = 3` đạt `146 FPS` (`proc0`) → `266 FPS` (`proc1`); `B3 k = 6` đạt `110 FPS` → `345 FPS`.
+
+Cấu hình khuyến nghị trên Orin:
+- skip theo chu kỳ **k = 2** (detect 1 trong 3 frame) + dự đoán Kalman;
+- chạy mỗi luồng một tracker process riêng: `--tracker_procs 1` (`proc1`);
 - OC-SORT xử lý frame skip kiểu **V1** với **ORU nhanh** (`--skip_oru False`);
 - vòng lặp **bất đồng bộ** (GPU và CPU chạy song song);
 - dịch chuyển tracker qua frame rơi **bằng một bước Kalman**;
-- forward bằng **CUDA Graph** (PyTorch) hoặc **TensorRT**.
+- forward bằng **TensorRT FP16** (hoặc **CUDA Graph** khi dùng PyTorch).
 
 Quyết định skip theo độ tương đồng ảnh (NCC) của paper không được khuyến nghị khi chạy real-time: trên T4 nó
 tốn khoảng 5 ms CPU mỗi frame và cho HOTA khoảng 33.
@@ -92,7 +98,10 @@ python tools/env_check.py                                   # kiểm tra môi tr
 python tools/export_engines.py --out ~/emo/engines          # engine FP16 batch 1..4 (build trên chính thiết bị)
 export EMO_WEIGHTS=~/emo/engines                            # từ đây mọi lệnh dùng TensorRT
 python tools/run_single.py --exp B1 --save_video            # 1 luồng, detect mọi frame, 2 video
-python tools/run_multi.py --exp B3k3 --policy periodic_est --k 3 --skip_oru False   # 4 luồng real-time
+python tools/run_multi.py --exp B3k2_proc1 --policy periodic_est --k 2 --skip_oru False --tracker_procs 1   # 4 luồng real-time (proc1)
+python tools/run_multi.py --exp GST_B3k2 --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 --source gst_file --verify_pts 1   # GStreamer NVDEC
+bash tools/rtsp_publish.sh ~/emo/Vehicle_Tracking_MOT/videos/VNTraffic.mp4 4 0.25 8554   # phát 4 luồng RTSP lệch 0.25s (terminal riêng)
+python tools/run_multi.py --exp RTSP_B3k2 --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 --source rtsp --duration_s 30
 python tools/run_phase4.py rt1 ksweep off7 --phase jetson   # ma trận thí nghiệm
 python tools/summarize_multi.py --phase jetson              # bảng tổng hợp -> outputs/jetson/summary.md
 python tools/run_multi.py --exp B3k3_mon --sysmon 1          # theo dõi hệ thống theo lần chạy
@@ -112,12 +121,13 @@ emo_ocsort/
   emo_policy.py    chính sách skip: none / reuse / periodic_est / ncc, AFD
   pipeline.py      vòng lặp 1 luồng
   multistream.py   N luồng, real-time / offline, đồng bộ / bất đồng bộ, dịch chuyển qua frame rơi
+  sources.py       nguồn video thật (GstFileSource / NVDEC, RtspSource, CvFileSource) và kiểm tra PTS
   sysmon.py        process lấy mẫu độc lập: tegrastats và /proc
   ocsort_tracker/  OC-SORT (MIT, noahcao/OC_SORT @ 8462e7e); EMO changes are marked with "# EMO:"
                    Per-track Kalman remains the default reference; vectorized=True enables batched predict/skip/advance
   dets_cache.py, video.py, vis.py
 tools/
-  env_check.py, export_engines.py, jetson_run.sh, jetson_orin_evaluation_suite.sh
+  env_check.py, export_engines.py, jetson_run.sh, jetson_orin_evaluation_suite.sh, rtsp_publish.sh
   run_single.py, run_multi.py, run_phase4.py, summarize_multi.py, summarize_sysmon.py, gpu_gap_bench.py
   run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py
 docs/JETSON.md, docs/SYSMON.md, docs/vectorized_kalman.md

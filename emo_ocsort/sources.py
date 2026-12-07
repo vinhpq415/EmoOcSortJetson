@@ -52,10 +52,10 @@ def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvd
         raise ValueError(f"unsupported RTSP protocol: {protocol}")
     codec_l = (codec or "h264").lower()
     if codec_l in ("h264", "avc"):
-        depay = "rtph264depay ! h264parse"
+        depay = "rtph264depay" if use_nvdec else "rtph264depay ! h264parse"
         dec = "nvv4l2decoder" if use_nvdec else "avdec_h264"
     elif codec_l in ("h265", "hevc"):
-        depay = "rtph265depay ! h265parse"
+        depay = "rtph265depay" if use_nvdec else "rtph265depay ! h265parse"
         dec = "nvv4l2decoder" if use_nvdec else "avdec_h265"
     else:
         raise ValueError(f"unsupported codec: {codec}")

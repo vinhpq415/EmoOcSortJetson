@@ -1,0 +1,3 @@
+| exp | mode | async | closed_form | drops_count | graph | swi_ms | streams | policy | k | sim | oru | drop% | skip%_of_processed | detect%_of_all | throughput_fps | demand_fps | ms_decision | ms_advance | ms_est | ms_det | ms_track | ms_tick | det_ms_b1 | det_ms_b4 | latency_ms | latency_p95_ms | HOTA | DetA | AssA | MOTA | IDF1 | IDSW | FN |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GST_B3k2_proc1 | realtime | 1 | 1 | 0 | 1 | 0.5 | 4 | periodic_est | 2 |  | fast | -1.9 | 66.6 | 34.0 | 113.9 | 120.0 | 0.0 | 0.001 | 1.662 | 5.454 | 3.014 | 0.058 | 17.64 | None | 18.3 | 57.4 | 69.99±0.69 | 70.07 | 70.18 | 80.88 | 83.72 | 22.5 | 2456.0 |

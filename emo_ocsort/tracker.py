@@ -1,4 +1,10 @@
 """Thin wrapper around the vendored OC-SORT (with the EMO skip additions)."""
+import os
+
+# EMO: keep tiny Kalman matrix operations from starting competing BLAS/OpenMP pools.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 import numpy as np
 
 from .ocsort_tracker import OCSort
@@ -9,7 +15,7 @@ from .ocsort_tracker import OCSort
 # count toward max_age, V2 they do (see OCSort.skip).
 DEFAULT_OCSORT = dict(det_thresh=0.3, max_age=30, min_hits=3, iou_threshold=0.3,
                       delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-                      skip_oru=True)  # skip_oru=False: Phase 4 fast path (see KalmanBoxTracker.predict_skip)
+                      skip_oru=True, vectorized=False)  # EMO: opt-in batched predict/skip pending target validation.
 
 
 class OCSortTracker:

@@ -11,6 +11,10 @@ metrics.json (TrackEval per stream + mean/std), raw/s<i>.txt, trackers/VEHICLE-t
 import argparse
 import contextlib
 import json
+import math
+import os
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -19,16 +23,44 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
+# EMO: avoid BLAS/OpenMP thread contention in per-track Kalman operations.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+try:
+    import cv2  # noqa: E402
+    cv2.setNumThreads(1)
+except ImportError:
+    pass
+
 import numpy as np  # noqa: E402
-import torch  # noqa: E402
 
 from emo_ocsort import paths  # noqa: E402
-from emo_ocsort.detector import COCO_VEHICLES, YoloV5Detector, auto_fp16  # noqa: E402
+from emo_ocsort import dets_cache  # noqa: E402
 from emo_ocsort.emo_policy import POLICIES  # noqa: E402
 from emo_ocsort.multistream import MultiStreamRunner, predecode  # noqa: E402
 from emo_ocsort.tracker import DEFAULT_OCSORT  # noqa: E402
 
 METRICS = ["HOTA", "DetA", "AssA", "LocA", "MOTA", "IDF1", "IDSW", "FP", "FN"]
+COCO_VEHICLES = (2, 3, 5, 7)
+
+
+class CachedMultiDetector:
+    """Replay frame detections using the same batch interface as YoloV5Detector."""
+
+    def __init__(self, frames, cached):
+        self.frame_ids = {id(frame): i + 1 for i, frame in enumerate(frames)}
+        self.cached = cached
+        self.last_timing = {"infer_ms": 0.0}
+
+    def __call__(self, frames):
+        result = []
+        for frame in frames:
+            fid = self.frame_ids[id(frame)]
+            if fid not in self.cached:
+                raise KeyError(f"detection cache has no frame {fid}")
+            result.append(self.cached[fid])
+        self.last_timing = {"infer_ms": 0.0, "batch": len(frames)}
+        return result
 
 
 def parse():
@@ -40,6 +72,8 @@ def parse():
     ap.add_argument("--offsets", type=float, nargs="+", default=[0.0, 0.25, 0.5, 0.75], help="start delay (s) per stream")
     ap.add_argument("--mode", choices=["offline", "realtime"], default="realtime")
     ap.add_argument("--max_frames", type=int, default=None, help="debug: first N frames only (no eval)")
+    ap.add_argument("--use_cache", action="store_true",
+                    help="replay the run_single detection cache instead of loading a detector")
     ap.add_argument("--precision", choices=["auto", "fp16", "fp32"], default="auto")
     ap.add_argument("--policy", choices=POLICIES, default="none")
     ap.add_argument("--k", type=int, default=4)
@@ -55,6 +89,30 @@ def parse():
                     help="O7: sys.setswitchinterval in seconds (Python default 0.005); 0 = leave the default")
     ap.add_argument("--closed_form", type=int, choices=[0, 1], default=1,
                     help="O3: one n-step Kalman prediction over n dropped frames (0 = n single steps)")
+    ap.add_argument("--tracker_procs", type=int, choices=[0, 1], default=0,
+                    help="run one spawned OC-SORT process per stream (requires --async_gpu 1)")
+    ap.add_argument("--sysmon", type=int, choices=[0, 1], default=0,
+                    help="sample system metrics in a separate process around runner.run()")
+    ap.add_argument("--sysmon_interval", type=float, default=0.5)
+    ap.add_argument("--long_window_s", type=float, default=60.0)
+    ap.add_argument("--temp_threshold_c", type=float, default=80.0)
+    ap.add_argument("--duration_s", type=float, default=None,
+                    help="repeat decoded frames to run a real-time experiment for this duration")
+    ap.add_argument("--skip_eval", action="store_true", help="skip TrackEval after writing runner outputs")
+    ap.add_argument("--pin_trackers", type=int, choices=[0, 1], default=0,
+                    help="pin tracker workers to distinct available CPU cores")
+    ap.add_argument("--source", choices=["predecode", "gst_file", "rtsp", "cv_file"], default="predecode",
+                    help="frame source: predecode (default virtual clock), gst_file (NVDEC), rtsp, or cv_file")
+    ap.add_argument("--codec", choices=["h264", "h265", "auto"], default="h264",
+                    help="video codec for GStreamer pipeline")
+    ap.add_argument("--rtsp_urls", nargs="+", default=None,
+                    help="explicit RTSP URLs (one per stream) for --source rtsp")
+    ap.add_argument("--rtsp_base", default="rtsp://127.0.0.1:8554/stream",
+                    help="base RTSP URL (<rtsp_base>0..N-1) when --rtsp_urls is omitted")
+    ap.add_argument("--rtsp_protocol", choices=["tcp", "udp"], default="tcp")
+    ap.add_argument("--rtsp_latency", type=int, default=0, help="rtspsrc latency in ms")
+    ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
+                    help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -63,12 +121,25 @@ def parse():
     return ap.parse_args()
 
 
-def main():
-    a = parse()
+def _command_state(argv):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=5)
+        return {"returncode": r.returncode, "stdout": r.stdout.strip(), "stderr": r.stderr.strip()}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"unavailable": str(exc)}
+
+
+def run_experiment(a, tracker_pool=None):
     if len(a.offsets) < a.streams:
         raise SystemExit("--offsets needs one value per stream")
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-    fp16 = auto_fp16(device) if a.precision == "auto" else a.precision == "fp16"
+    if a.use_cache and a.precision != "auto":
+        device = "cpu"
+        fp16 = a.precision == "fp16"
+    else:
+        import torch
+        from emo_ocsort.detector import auto_fp16
+        device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        fp16 = auto_fp16(device) if a.precision == "auto" else a.precision == "fp16"
     trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
     pol_cfg = {"name": a.policy, "k": a.k, "sim_thresh": a.sim_thresh, "afd": bool(a.afd),
                "drops_count": bool(a.drops_count)}
@@ -77,46 +148,198 @@ def main():
 
     if a.switch_interval > 0:
         sys.setswitchinterval(a.switch_interval)
-    frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
-    fps = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]["fps"]
-    det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph))
-    for b in range(1, a.streams + 1):  # warm up every batch size that can occur
-        det.warmup(b, 3)
+    seq_meta = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]
+    fps = seq_meta["fps"]
+    expected_seq_frames = seq_meta.get("seq_length")
+    sources = None
+    if a.source == "predecode":
+        frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
+        source_frames_count = len(frames)
+        if a.duration_s is not None:
+            if source_frames_count == 0:
+                raise RuntimeError("cannot build a duration run because the decoded source has no frames")
+            target_frames = max(1, math.ceil(a.duration_s * fps))
+            frames = [frames[i % source_frames_count] for i in range(target_frames)]
+    else:
+        if a.use_cache:
+            raise SystemExit("--use_cache is only supported with --source predecode")
+        from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource
+        frames, decode_ms = None, 0.0
+        source_frames_count = expected_seq_frames or 0
+        sample_indices = (0, 30, 120, 240) if a.verify_pts and a.source in ("gst_file", "cv_file") else None
+        if a.source == "gst_file":
+            vpath = paths.video_path(a.seq)
+            sources = [
+                GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                              codec=a.codec, expected_total=expected_seq_frames,
+                              sample_indices=sample_indices if i == 0 else None)
+                for i in range(a.streams)
+            ]
+        elif a.source == "cv_file":
+            vpath = paths.video_path(a.seq)
+            sources = [
+                CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                             expected_total=expected_seq_frames,
+                             sample_indices=sample_indices if i == 0 else None)
+                for i in range(a.streams)
+            ]
+        elif a.source == "rtsp":
+            urls = a.rtsp_urls if a.rtsp_urls else [f"{a.rtsp_base}{i}" for i in range(a.streams)]
+            if len(urls) < a.streams:
+                raise SystemExit("--rtsp_urls needs one URL per stream")
+            sources = [
+                RtspSource(urls[i], fps, offset_s=0.0, max_frames=a.max_frames,
+                           duration_s=a.duration_s, latency_ms=a.rtsp_latency,
+                           protocol=a.rtsp_protocol, codec=a.codec)
+                for i in range(a.streams)
+            ]
+    det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
+               "classes": list(COCO_VEHICLES), "agnostic_nms": True}
+    tag = dets_cache.cache_tag(det_cfg)
+    if a.use_cache:
+        det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
+    else:
+        from emo_ocsort.detector import YoloV5Detector
+        det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph))
+        for b in range(1, a.streams + 1):  # warm up every batch size that can occur
+            det.warmup(b, 3)
+    log_path = os.environ.get("EMO_TEGRASTATS_LOG")
+    initial_tegra = None
+    if log_path and Path(log_path).is_file():
+        try:
+            initial_tegra = Path(log_path).read_text(encoding="utf-8", errors="replace").splitlines()[-1]
+        except (OSError, IndexError):
+            pass
+    clock_status_file = os.environ.get("EMO_JETSON_CLOCKS_STATUS_FILE")
+    if clock_status_file and Path(clock_status_file).is_file():
+        jetson_clocks_status = {"source": "sudo jetson_clocks --show file",
+                                "path": clock_status_file,
+                                "stdout": Path(clock_status_file).read_text(encoding="utf-8", errors="replace").strip()}
+    else:
+        jetson_clocks_status = _command_state(["jetson_clocks", "--show"])
     config = {"exp": a.exp, "seq": a.seq, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
-              "fps": fps, "frames_per_stream": len(frames), "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
+              "source": a.source, "fps": fps,
+              "frames_per_stream": len(frames) if frames is not None else expected_seq_frames,
+              "source_frames_count": source_frames_count,
+              "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "switch_interval_s": sys.getswitchinterval(),
-              "device": torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu",
+              "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
+              "tracker_procs": bool(a.tracker_procs), "pin_trackers": bool(a.pin_trackers),
+              "use_cache": bool(a.use_cache), "dets_cache_tag": tag,
+              "nvpmodel_status": _command_state(["nvpmodel", "-q"]),
+              "jetson_clocks_status": jetson_clocks_status,
+              "git_commit": _command_state(["git", "rev-parse", "HEAD"]),
+              "git_status_porcelain": _command_state(["git", "status", "--porcelain"]),
+              "detector_warmup": {"batch_sizes": list(range(1, a.streams + 1)), "iterations_per_batch": 3,
+                                   "excluded_from_run_timer": True},
+              "temperature_initial_raw": initial_tegra,
+              "sysmon": {"enabled": bool(a.sysmon), "interval_s": a.sysmon_interval,
+                        "source": "log" if a.sysmon and log_path and Path(log_path).is_file() else
+                                  ("live" if a.sysmon else None),
+                        "log_path": log_path if a.sysmon and log_path and Path(log_path).is_file() else None,
+                        "tegrastats_pid": os.environ.get("EMO_TEGRASTATS_PID")},
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
-    print(f"[{a.exp}] {a.streams} x {a.seq} ({len(frames)} frames, {fps:g} FPS), mode={a.mode}, policy={pol_cfg}, "
+    n_frames_msg = len(frames) if frames is not None else (expected_seq_frames or "live")
+    print(f"[{a.exp}] {a.streams} x {a.seq} ({n_frames_msg} frames, {fps:g} FPS), mode={a.mode}, source={a.source}, policy={pol_cfg}, "
           f"skip_mode={a.skip_mode}, skip_oru={a.skip_oru}, fp16={fp16}, async_gpu={bool(a.async_gpu)}, "
+          f"tracker_procs={bool(a.tracker_procs)}, use_cache={bool(a.use_cache)}, "
           f"closed_form={bool(a.closed_form)}, cuda_graph={bool(a.cuda_graph)}, "
           f"switch_interval={sys.getswitchinterval()}")
 
     runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,
-                               async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form)).run()
+                               async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form),
+                               tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
+                               record_frame_events=bool(a.sysmon), sources=sources)
+    monitor = None
+    if a.sysmon:
+        source = "log" if log_path and Path(log_path).is_file() else "live"
+        stderr_path = out / "sysmon.stderr.log"
+        stderr_file = open(stderr_path, "w", encoding="utf-8")
+        capture_cmd = [sys.executable, "-m", "emo_ocsort.sysmon", "capture",
+                       "--out", str(out), "--pid", str(os.getpid()),
+                       "--interval", str(a.sysmon_interval), "--source", source]
+        if source == "log":
+            capture_cmd.extend(["--log", str(log_path)])
+        if getattr(a, "tracker_worker_pids", []):
+            capture_cmd.extend(["--tracker-pids", *map(str, a.tracker_worker_pids)])
+        tegrastats_pid = os.environ.get("EMO_TEGRASTATS_PID")
+        if source == "log" and tegrastats_pid:
+            capture_cmd.extend(["--tegrastats-pid", tegrastats_pid])
+        monitor = subprocess.Popen(capture_cmd,
+                                   cwd=ROOT, stdout=subprocess.DEVNULL, stderr=stderr_file)
+        ready = out / "sysmon.ready"
+        deadline = time.monotonic() + 10
+        while not ready.exists() and monitor.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not ready.exists():
+            monitor.terminate()
+            monitor.wait(timeout=5)
+            stderr_file.close()
+            raise RuntimeError(f"sysmon capture did not start; see {stderr_path}")
+    t_start_wall = time.time()
+    try:
+        runner.run()
+    finally:
+        t_end_wall = time.time()
+        if monitor is not None:
+            monitor.send_signal(signal.SIGTERM)
+            monitor_code = monitor.wait(timeout=10)
+            stderr_file.close()
+            if monitor_code != 0:
+                raise RuntimeError(f"sysmon capture exited with status {monitor_code}; see {stderr_path}")
     summ = runner.summary()
+    if "source_stats" in summ and summ["source_stats"]:
+        decode_ms = float(np.mean([st["decode_ms_mean"] for st in summ["source_stats"]]))
+    if a.verify_pts and sources is not None and a.source in ("gst_file", "cv_file"):
+        from emo_ocsort.sources import verify_pts_frame_mapping
+        pts_res = verify_pts_frame_mapping(paths.video_path(a.seq), sources[0].samples)
+        (out / "pts_check.json").write_text(json.dumps(pts_res, indent=2), newline="\n")
+        summ["pts_check"] = {"checked": pts_res["checked"], "matched": pts_res["matched"],
+                             "all_matched": pts_res["all_matched"]}
+        print(f"[{a.exp}] PTS check: {pts_res['matched']}/{pts_res['checked']} matched")
+    frame_events = summ.pop("frame_events", [])
+    if frame_events:
+        event_path = out / "frame_events.jsonl"
+        with open(event_path, "w", encoding="utf-8") as events_file:
+            for event in frame_events:
+                events_file.write(json.dumps(event, separators=(",", ":")) + "\n")
+        summ["frame_events_file"] = event_path.name
+        summ["frame_events_count"] = len(frame_events)
+    summ["t_start_wall"] = t_start_wall
+    summ["t_end_wall"] = t_end_wall
     summ["decode_ms_per_frame"] = round(decode_ms, 2)
+    summ["tracker_process_startup_s"] = getattr(a, "tracker_process_startup_s", None)
+    if getattr(a, "tracker_worker_pids", None):
+        summ["tracker_worker_pids"] = a.tracker_worker_pids
     (out / "summary.json").write_text(json.dumps(summ, indent=2), newline="\n")
+    if a.sysmon:
+        from emo_ocsort.sysmon import summarize_capture
+        summarize_capture(out, t_start_wall, t_end_wall, a.sysmon_interval, a.long_window_s,
+                          a.temp_threshold_c, log_path=log_path if log_path and Path(log_path).is_file() else None,
+                          runner_summary=summ, config=config, frame_events=frame_events)
     print(f"[{a.exp}] wall {summ['wall_s']} s | processed {summ['frames_processed']}/{summ['frames_total']} "
           f"(dropped {summ['drop_ratio']:.1%}) | skip {summ['skip_ratio_of_processed']:.1%} of processed | "
           f"throughput {summ['throughput_fps']} FPS (demand {summ['demand_fps']}) | batches {summ['batch_hist']}")
     print(f"[{a.exp}] ms per processed frame: {summ['ms_per_processed_frame']}")
     print(f"[{a.exp}] det ms per batch: {summ['det_ms_per_batch']} (forward {summ['det_infer_ms_per_batch']})")
+    print(f"[{a.exp}] detector pre/post ms per batch: {summ['det_pre_ms_per_batch']} / {summ['det_post_ms_per_batch']}")
     for s in summ["per_stream"]:
         print(f"[{a.exp}]   stream {s}")
-    if a.max_frames is not None:
-        print(f"[{a.exp}] --max_frames set: no evaluation")
+    for s in runner.streams:
+        raw = out / "raw" / f"s{s.sid}.txt"
+        raw.parent.mkdir(exist_ok=True)
+        raw.write_text("\n".join(s.rows) + ("\n" if s.rows else ""), newline="\n")
+    if a.max_frames is not None or a.skip_eval or a.duration_s is not None:
+        print(f"[{a.exp}] evaluation skipped (debug/long-window run)")
         return
 
     from filter_preds import filter_file
     trackers = []
     for s in runner.streams:
         raw = out / "raw" / f"s{s.sid}.txt"
-        raw.parent.mkdir(exist_ok=True)
-        raw.write_text("\n".join(s.rows) + ("\n" if s.rows else ""), newline="\n")
         name = f"{a.exp}_s{s.sid}"
         filter_file(raw, out / "trackers" / "VEHICLE-test" / name / "data" / f"{a.seq}.txt", a.seq)
         trackers.append(name)
@@ -128,6 +351,49 @@ def main():
                "std": round(float(np.std([per[t][m] for t in trackers])), 3)} for m in METRICS}
     (out / "metrics.json").write_text(json.dumps({"per_stream": per, "mean_std": agg}, indent=2), newline="\n")
     print(f"[{a.exp}] " + " | ".join(f"{m} {agg[m]['mean']:.2f}±{agg[m]['std']:.2f}" for m in METRICS))
+
+
+def main():
+    a = parse()
+    if a.sysmon_interval <= 0 or a.long_window_s <= 0:
+        raise SystemExit("--sysmon_interval and --long_window_s must be positive")
+    if a.temp_threshold_c < 0:
+        raise SystemExit("--temp_threshold_c must be non-negative")
+    if a.source != "predecode" and a.mode != "realtime":
+        raise SystemExit("--source gst_file/rtsp/cv_file requires --mode realtime")
+    if a.duration_s is not None and (a.duration_s <= 0 or a.mode != "realtime" or a.max_frames is not None):
+        raise SystemExit("--duration_s requires a positive duration, realtime mode, and no --max_frames")
+    if a.tracker_procs and not a.async_gpu:
+        raise SystemExit("--tracker_procs 1 requires --async_gpu 1")
+    if a.pin_trackers and not a.tracker_procs:
+        raise SystemExit("--pin_trackers 1 requires --tracker_procs 1")
+    if a.tracker_procs and a.policy == "ncc":
+        raise SystemExit("--tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
+    tracker_pool = None
+    pool_started = time.perf_counter()
+    if a.tracker_procs:
+        from emo_ocsort.tracker_proc import TrackerProcessPool
+        trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
+        tracker_pool = TrackerProcessPool(a.streams, trk_cfg, pin_trackers=bool(a.pin_trackers))
+        a.tracker_process_startup_s = time.perf_counter() - pool_started
+        a.tracker_worker_pids = [p.pid for p in tracker_pool.processes]
+    try:
+        run_experiment(a, tracker_pool)
+    finally:
+        if tracker_pool is not None:
+            tracker_pool.close()
+            exp_dir = paths.output_root() / a.phase / a.exp
+            summary_path = exp_dir / "summary.json"
+            if summary_path.exists():
+                data = json.loads(summary_path.read_text())
+                data["tracker_worker_exitcodes"] = [p.exitcode for p in tracker_pool.processes]
+                data["orphan_tracker_processes_after_close"] = sum(p.is_alive() for p in tracker_pool.processes)
+                summary_path.write_text(json.dumps(data, indent=2), newline="\n")
+                sysmon_path = exp_dir / "sysmon.json"
+                if sysmon_path.exists():
+                    sm = json.loads(sysmon_path.read_text())
+                    sm["runner_summary"] = {key: value for key, value in data.items() if key != "frame_events"}
+                    sysmon_path.write_text(json.dumps(sm, indent=2), newline="\n")
 
 
 if __name__ == "__main__":

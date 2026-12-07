@@ -1,13 +1,32 @@
 """One OC-SORT tracker process per stream for the async multi-stream runner."""
+import atexit
 import multiprocessing as mp
 import os
 import time
 import traceback
+import weakref
 import numpy as np
 
 
 class TrackerWorkerError(RuntimeError):
     """A tracker worker exited or reported an exception."""
+
+
+def _warmup_tracker(tracker_cfg, img_hw=(1080, 1920)):
+    """Exercise update/skip/advance once, then return a clean tracker instance."""
+    from .tracker import OCSortTracker
+
+    tracker = OCSortTracker(**tracker_cfg)
+    sample_dets = np.asarray(
+        [[100.0, 120.0, 180.0, 200.0, 0.9, 2.0], [320.0, 220.0, 410.0, 310.0, 0.85, 7.0]],
+        dtype=np.float32,
+    )
+    for step in range(3):
+        tracker.update(sample_dets + step * 2.0, img_hw)
+    tracker.update(np.empty((0, 6), dtype=np.float32), img_hw)
+    tracker.skip()
+    tracker.advance(1, True)
+    return OCSortTracker(**tracker_cfg)
 
 
 def _tracker_worker(conn, tracker_cfg, cpu_id):
@@ -25,6 +44,14 @@ def _tracker_worker(conn, tracker_cfg, cpu_id):
             if command == "stop":
                 conn.send(("stopped", request_id))
                 break
+            if command == "ping":
+                conn.send(("pong", request_id, os.getpid(), time.perf_counter()))
+                continue
+            if command == "warmup":
+                img_hw = tuple(map(int, args[0])) if args else (1080, 1920)
+                tracker = _warmup_tracker(tracker_cfg, img_hw)
+                conn.send(("warmed", request_id, os.getpid(), time.perf_counter()))
+                continue
 
             parts = {"track_ms": 0.0, "advance_ms": 0.0, "est_ms": 0.0}
             if command == "advance_skip":
@@ -164,9 +191,14 @@ class TrackerProcessPool:
         self.processes = []
         self.trackers = []
         self._closed = False
+        self.startup_s = 0.0
+        self.warmup_s = 0.0
+        self.ping_ms_per_worker = []
+        self._atexit_ref = None
         available = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
         if pin_trackers and not available:
             raise RuntimeError("--pin_trackers requires os.sched_getaffinity/os.sched_setaffinity support")
+        started = time.perf_counter()
         try:
             for sid in range(n_streams):
                 parent_conn, child_conn = self.ctx.Pipe(duplex=True)
@@ -190,14 +222,67 @@ class TrackerProcessPool:
                 if message[0] != "ready":
                     raise TrackerWorkerError(f"unexpected startup response from tracker worker {remote.sid}")
                 remote._ready = True
+            self.startup_s = time.perf_counter() - started
+            pool_ref = weakref.ref(self)
+            self._atexit_ref = lambda ref=pool_ref: ref() is not None and ref().close()
+            atexit.register(self._atexit_ref)
+            self.warmup(timeout=startup_timeout)
+            self.ping(timeout=startup_timeout)
         except BaseException:
             self.close()
             raise
+
+    def _control_roundtrip(self, command, expected_tag, args=(), timeout=30.0):
+        """Send a synchronous control command to every worker in parallel."""
+        if self._closed:
+            raise TrackerWorkerError("tracker worker pool is closed")
+        inflight = []
+        for remote in self.trackers:
+            sent_at = time.perf_counter()
+            req_id = remote._send(command, args)
+            inflight.append((remote, req_id, sent_at))
+        deadline = time.monotonic() + timeout
+        rtts_ms = []
+        for remote, req_id, sent_at in inflight:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not remote.conn.poll(remaining):
+                raise TimeoutError(f"tracker worker {remote.sid} timed out on {command}")
+            try:
+                message = remote.conn.recv()
+            except EOFError as exc:
+                raise TrackerWorkerError(f"tracker worker {remote.sid} closed its pipe") from exc
+            if message[0] == "fatal":
+                raise TrackerWorkerError(f"tracker worker {remote.sid} failed:\n{message[1]}")
+            if message[0] != expected_tag or message[1] != req_id:
+                raise TrackerWorkerError(
+                    f"unexpected {command} response from tracker worker {remote.sid}: {message[0]}"
+                )
+            remote._pending.pop(req_id, None)
+            rtts_ms.append((time.perf_counter() - sent_at) * 1e3)
+        return rtts_ms
+
+    def warmup(self, img_hw=(1080, 1920), timeout=30.0):
+        """Warm up tracker paths inside every worker and reset clean tracker state."""
+        started = time.perf_counter()
+        self._control_roundtrip("warmup", "warmed", (tuple(map(int, img_hw)),), timeout=timeout)
+        self.warmup_s = time.perf_counter() - started
+        return self.warmup_s
+
+    def ping(self, timeout=10.0):
+        """Verify every worker is awake and responsive; return per-worker RTT in ms."""
+        self.ping_ms_per_worker = self._control_roundtrip("ping", "pong", (), timeout=timeout)
+        return list(self.ping_ms_per_worker)
 
     def close(self):
         if self._closed:
             return
         self._closed = True
+        if self._atexit_ref is not None:
+            try:
+                atexit.unregister(self._atexit_ref)
+            except Exception:
+                pass
+            self._atexit_ref = None
         for remote in self.trackers:
             process = remote.process
             if process.is_alive():
@@ -211,6 +296,9 @@ class TrackerProcessPool:
             if process.is_alive():
                 process.terminate()
                 process.join(timeout=1.0)
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=0.5)
         for remote in self.trackers:
             try:
                 remote.conn.close()

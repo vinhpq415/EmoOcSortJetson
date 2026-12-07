@@ -18,14 +18,21 @@ Phase 6 nhằm đưa hệ thống **YOLOv5x (TensorRT FP16, 384×640) + OC-SORT*
 
 ### Môi trường & Quy tắc chung
 - **Phần cứng & OS:** Jetson Orin AGX, JetPack 6.x, Python 3.10, PyTorch 2.8, TensorRT 10.3, OpenCV 4.8 (có `CAP_GSTREAMER`), NumPy 1.26.
-- **Chế độ nguồn khi đo:** luôn bật `MAXN` và khoá xung nhịp trước khi chạy:
+- **Chế độ nguồn khi đo:** luôn bật `MAXN` và khoá xung nhịp trước khi build engine hoặc chạy đo:
   ```bash
   sudo nvpmodel -m 0
   sudo jetson_clocks
   ```
+  *(Lưu ý: `jetson_clocks` bị reset khi tắt/khởi động lại máy. Nếu chạy liền 3 account trong một phiên bật máy thì chỉ cần chạy 1 lần từ đầu; nếu tắt/reboot máy giữa các account thì cần chạy lại 2 lệnh trên trước mỗi account tiếp theo.)*
+- **Bước 0 — Build lại TensorRT engine (`b1..b5`) trên chính Orin (làm 1 lần từ đầu, sau khi khoá xung):**
+  ```bash
+  cd ~/emo/EmoOcSortJetson
+  python3 tools/export_engines.py --out ~/emo/engines --batches 1 2 3 4 5
+  ```
+  *(Bắt buộc build trên chính máy Orin để hết cảnh báo khác thiết bị và có đủ engine `yolov5x_b1..b5.engine` cho bài 5 luồng ở Account 1 & 2.)*
 - **Nhánh gốc cho cả 3 account:** `work/tracker-process-audit` (remote `origin` hoặc `vinhpq`).
 - **Quy tắc Git:** không commit output thô (`raw/`, `trackers/`, `trackeval/`, `frame_events.jsonl`, `sysmon.csv`, `*.log`); chỉ commit các file tổng hợp (`*.md`, `*.json`, `*.csv` tóm tắt, `env_info.txt`, `jetson_clocks_status.txt`).
-- **Thứ tự chạy trên Orin:** Build lại engine (A2) → `detect_breakdown` (A2) → Ma trận đo (A1) → Thử GPU pre/post (A2) → Thử GStreamer/RTSP (A3).
+- **Thứ tự chạy tuần tự khuyến nghị trên Orin:** Bước 0 (khoá xung + build engine `b1..b5`) → **Account 1** (push kết quả, check đạt) → **Account 2** (push kết quả, check đạt) → **Account 3** (push kết quả, check đạt).
 - **Thứ tự gộp nhánh (merge/rebase):** `Account 1` → `Account 2` → `Account 3` (A3 rebase sau cùng vì cùng sửa `tools/run_multi.py` và `emo_ocsort/multistream.py`).
 
 ---
@@ -83,10 +90,10 @@ Tất cả nằm trong `outputs/$PHASE/` và `outputs/${PHASE}_equivalence/`:
 cd ~/emo/EmoOcSortJetson
 git checkout -b results/orin-phase6-acc1
 
-# Chỉ add các file tổng hợp (tránh raw/, trackers/, trackeval/, sysmon.csv, *.log)
-git add "outputs/$PHASE"/*.md "outputs/$PHASE"/*.csv "outputs/$PHASE"/*.json "outputs/$PHASE"/*.txt
-git add "outputs/$PHASE"/*/{config.json,summary.json,metrics.json,sysmon.json} 2>/dev/null || true
-git add "outputs/${PHASE}_equivalence"/*.md "outputs/${PHASE}_equivalence"/*.json 2>/dev/null || true
+# Chỉ add các file tổng hợp (dùng -f vì outputs/ nằm trong .gitignore; tránh raw/, trackers/, trackeval/, sysmon.csv, *.log)
+git add -f "outputs/$PHASE"/*.md "outputs/$PHASE"/*.csv "outputs/$PHASE"/*.json "outputs/$PHASE"/*.txt
+git add -f "outputs/$PHASE"/*/{config.json,summary.json,metrics.json,sysmon.json} 2>/dev/null || true
+git add -f "outputs/${PHASE}_equivalence"/*.md "outputs/${PHASE}_equivalence"/*.json 2>/dev/null || true
 
 git commit -m "results(phase6-acc1): Orin proc1 validation matrix ($PHASE)"
 git push -u origin results/orin-phase6-acc1
@@ -129,12 +136,14 @@ git checkout perf/detector-gpu-prepost
 pytest -q tests/test_detector.py
 ```
 
-**2) Build lại TensorRT engine batch `1..5` trên Jetson Orin AGX:**
-*(Bắt buộc build trên chính Orin để hết cảnh báo khác thiết bị và hỗ trợ chạy 5 luồng)*
+**2) Build lại TensorRT engine batch `1..5` trên Jetson Orin AGX (bỏ qua nếu đã chạy ở Bước 0):**
+*(Bắt buộc chạy sau khi đã khoá xung trên chính Orin để hết cảnh báo khác thiết bị và hỗ trợ chạy 5 luồng)*
 ```bash
 cd ~/emo/EmoOcSortJetson
 git checkout perf/detector-gpu-prepost
-python3 tools/export_engines.py --out ~/emo/engines
+sudo nvpmodel -m 0
+sudo jetson_clocks
+python3 tools/export_engines.py --out ~/emo/engines --batches 1 2 3 4 5
 ```
 
 **3) Đo chi tiết từng bước & so sánh CPU vs GPU trên Jetson Orin AGX:**
@@ -163,7 +172,7 @@ python3 tools/detect_breakdown.py \
 ```bash
 cd ~/emo/EmoOcSortJetson
 git checkout -b results/orin-phase6-acc2
-git add outputs/phase6_acc2/detect_breakdown.json
+git add -f outputs/phase6_acc2/detect_breakdown.json
 git commit -m "results(phase6-acc2): Orin detector CPU vs GPU breakdown (batch 1..5)"
 git push -u origin results/orin-phase6-acc2
 ```
@@ -251,8 +260,8 @@ python3 tools/summarize_sysmon.py --phase phase6_acc3
 cd ~/emo/EmoOcSortJetson
 git checkout -b results/orin-phase6-acc3
 
-git add outputs/phase6_acc3/*.md outputs/phase6_acc3/*.csv outputs/phase6_acc3/*.json
-git add outputs/phase6_acc3/*/{config.json,summary.json,metrics.json,sysmon.json,pts_check.json} 2>/dev/null || true
+git add -f outputs/phase6_acc3/*.md outputs/phase6_acc3/*.csv outputs/phase6_acc3/*.json
+git add -f outputs/phase6_acc3/*/{config.json,summary.json,metrics.json,sysmon.json,pts_check.json} 2>/dev/null || true
 
 git commit -m "results(phase6-acc3): Orin GstFileSource and RTSP live-source runs"
 git push -u origin results/orin-phase6-acc3

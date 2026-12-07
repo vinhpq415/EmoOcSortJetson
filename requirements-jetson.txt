@@ -16,4 +16,5 @@ requests
 packaging
 ultralytics-thop
 onnx           # TensorRT export goes through ONNX
+pycocotools    # TrackEval imports BURST support during startup
 # opencv: prefer JetPack's system OpenCV (GStreamer, hardware decode); otherwise: opencv-python

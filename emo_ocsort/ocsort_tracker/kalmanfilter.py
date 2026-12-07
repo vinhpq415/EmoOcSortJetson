@@ -334,6 +334,7 @@ class KalmanFilterNew(object):
 
         self.attr_saved = None
         self.observed = False 
+        self._emo_fast_update = False  # EMO: enabled only by the opt-in OC-SORT batched path.
 
 
     def predict(self, u=None, B=None, F=None, Q=None):
@@ -523,6 +524,22 @@ class KalmanFilterNew(object):
         if H is None:
             z = reshape_z(z, self.dim_z, self.x.ndim)
             H = self.H
+
+        if (self._emo_fast_update and self.dim_x == 7 and self.dim_z == 4
+                and H is self.H and R is self.R):
+            # EMO: OC-SORT observes the first four state entries directly.
+            self.y = z - self.x[:4]
+            PHT = self.P[:, :4]
+            self.S = self.P[:4, :4] + R
+            self.SI = np.linalg.solve(self.S, np.eye(4))
+            self.K = np.linalg.solve(self.S.T, PHT.T).T
+            self.x = self.x + self.K @ self.y
+            I_KH = self._I - self.K @ H
+            self.P = I_KH @ self.P @ I_KH.T + (self.K @ R) @ self.K.T
+            self.z = z.copy()
+            self.x_post = self.x.copy()
+            self.P_post = self.P.copy()
+            return
 
         # y = z - Hx
         # error (residual) between measurement and prediction

@@ -1,0 +1,74 @@
+{
+  "exp": "B3_k3_proc1_realtime_full_20261201_094231",
+  "seq": "VNTraffic",
+  "streams": 4,
+  "offsets_s": [
+    0.0,
+    0.25,
+    0.5,
+    0.75
+  ],
+  "mode": "realtime",
+  "fps": 30.0,
+  "frames_per_stream": 510,
+  "source_frames_count": 510,
+  "requested_duration_s": null,
+  "policy": {
+    "name": "periodic_est",
+    "k": 3,
+    "sim_thresh": 0.75,
+    "afd": true,
+    "drops_count": false
+  },
+  "tracker": {
+    "det_thresh": 0.3,
+    "max_age": 30,
+    "min_hits": 3,
+    "iou_threshold": 0.3,
+    "delta_t": 3,
+    "asso_func": "iou",
+    "inertia": 0.2,
+    "use_byte": false,
+    "skip_mode": "V1",
+    "skip_oru": false,
+    "vectorized": false
+  },
+  "fp16": true,
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "cuda_graph": true,
+  "switch_interval_s": 0.0005,
+  "device": "Orin",
+  "decode_ms_per_frame_measured_separately": 5.61,
+  "paths": {
+    "code_root": "/home/orin/emo/EmoOcSortJetson",
+    "data_root": "/home/orin/emo/Vehicle_Tracking_MOT",
+    "weights": "/home/orin/emo/engines",
+    "yolov5_dir": "/home/orin/emo/yolov5",
+    "trackeval_dir": "/home/orin/emo/EmoOcSortJetson/third_party/TrackEval",
+    "output_root": "/home/orin/emo/EmoOcSortJetson/outputs"
+  },
+  "tracker_procs": true,
+  "pin_trackers": false,
+  "use_cache": false,
+  "dets_cache_tag": "yolov5x_384x640_fp16_conf0.1_iou0.45_agn_c2-3-5-7",
+  "nvpmodel_status": {
+    "returncode": 0,
+    "stdout": "NV Power Mode: MAXN\n0",
+    "stderr": ""
+  },
+  "jetson_clocks_status": {
+    "returncode": 1,
+    "stdout": "SOC family:tegra234  Machine:NVIDIA Jetson AGX Orin Developer Kit\nError: Run this script(/usr/bin/jetson_clocks) as a root user",
+    "stderr": ""
+  },
+  "temperature_initial_raw": null,
+  "sysmon": {
+    "enabled": true,
+    "interval_s": 0.5,
+    "source": "live",
+    "log_path": null,
+    "tegrastats_pid": null
+  },
+  "started": "2026-12-01 09:42:41"
+}

@@ -12,7 +12,7 @@ Mục tiêu: chạy lại trên Jetson Orin AGX cấu hình đã chốt khi đo 
 - [ ] JetPack 6.x (L4T 36.x): CUDA 12.x, cuDNN, TensorRT và Python 3.10 đi kèm. Kiểm tra bằng `cat /etc/nv_tegra_release` và `dpkg -l | grep -i tensorrt`.
 - [ ] `sudo nvpmodel -m 0` (MAXN) và `sudo jetson_clocks` (khoá xung nhịp tối đa).
   - Trên T4, việc GPU tự hạ xung nhịp khi rảnh làm forward chậm thêm 15–23%. Khoá xung nhịp loại bỏ hiện tượng này.
-- [ ] Theo dõi nhiệt độ và xung nhịp bằng `tegrastats --interval 500 --logfile ...`. Script `tools/jetson_run.sh` tự ghi file này. Chạy dài có thể bị giảm xung nhịp do nhiệt.
+- [ ] Theo dõi nhiệt độ và xung nhịp bằng `tegrastats --interval 500 --logfile ...`. Script `tools/jetson_run.sh` tự ghi file này. Để lưu thêm số liệu theo từng thí nghiệm, xem [docs/SYSMON.md](SYSMON.md); bật bằng `SYSMON=1`.
 - [ ] Bộ nhớ: Orin AGX dùng chung 32 hoặc 64 GB giữa CPU và GPU. Giải mã trước VNTraffic tốn khoảng 3.2 GB, các engine khoảng 4 × 170 MB.
 
 ## 2. Môi trường Python (không cài torch từ PyPI)
@@ -32,8 +32,8 @@ Mục tiêu: chạy lại trên Jetson Orin AGX cấu hình đã chốt khi đo 
 
 ```
 $HOME/emo/
-  emo-ocsort-jetson/    # repo này (git clone)
-  emo-ocsort-jetson/third_party/TrackEval   # git clone + checkout 12c8791
+  EmoOcSortJetson/    # repo này (git clone)
+  EmoOcSortJetson/third_party/TrackEval   # git clone + checkout 12c8791
   yolov5/               # git clone ultralytics/yolov5 + checkout af08ba156fd58ed5b0fe7e4e58a22c72c3cdd0ce
   Vehicle_Tracking_MOT/ # dữ liệu đã chuyển đổi (không nằm trong repo)
   yolov5x.pt            # weights COCO v7.0, SHA-256 9f27a794fa0308e2606f90565164571d6f0a0ba18a3ce2e5e5d323b71c157859
@@ -42,9 +42,20 @@ $HOME/emo/
 ## 4. Chạy
 
 ```
-cd $HOME/emo/emo-ocsort-jetson
+cd $HOME/emo/EmoOcSortJetson
 bash tools/jetson_run.sh          # các bước 0-6, xem bảng dưới
 ```
+
+Để chạy cả đánh giá tracker process 0/1, đo overhead sysmon bật/tắt xen kẽ và bài theo dõi liên tục 30 phút, dùng lệnh đầy đủ:
+
+```bash
+OUTPUT_DIR=${EMO_OUTPUT_ROOT:-$PWD/outputs/jetson_full}
+mkdir -p "$OUTPUT_DIR"
+set -o pipefail
+bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
+```
+
+`2>&1` chuyển stderr vào cùng luồng stdout; `tee` ghi luồng đó vào file và vẫn hiện trên terminal. Thư mục log được tạo trước vì `tee` mở file trước khi script chạy. `set -o pipefail` giữ mã lỗi của script qua pipeline. Script lưu artifacts thí nghiệm dưới `outputs/jetson_full/`; bản tổng quan sau khi chạy xong là `outputs/jetson_full/full_run_summary.md`. Có thể chỉnh bằng `REPEAT`, `LONG_DURATION_S`, `OFFLINE_FRAMES` và `EMO_OUTPUT_ROOT`. Bài 30 phút lặp các frame đã giải mã theo FPS của sequence, tắt TrackEval cho lượt dài và vẫn lưu `summary.json`, `sysmon.json`, `sysmon.csv` cùng sự kiện frame.
 
 | Bước | Nội dung | Đạt khi |
 |---|---|---|

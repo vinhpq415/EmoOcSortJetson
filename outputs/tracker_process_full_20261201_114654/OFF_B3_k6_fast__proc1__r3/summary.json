@@ -1,0 +1,114 @@
+{
+  "mode": "offline",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 4,
+  "wall_s": 5.9,
+  "ticks": 2250,
+  "frames_total": 2040,
+  "frames_processed": 2040,
+  "frames_dropped": 0,
+  "drop_ratio": 0.0,
+  "skip_ratio_of_processed": 0.8569,
+  "detect_ratio_of_all": 0.1431,
+  "throughput_fps": 345.9,
+  "demand_fps": 120.0,
+  "det_busy_ratio": 0.8426,
+  "batch_hist": {
+    "1": 258,
+    "2": 17
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.0,
+    "est": 4.298,
+    "det": 2.436,
+    "track": 3.011,
+    "ipc": 0.071,
+    "tick": 0.044
+  },
+  "det_ms_per_batch": {
+    "1": 17.32,
+    "2": 29.44
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.54,
+    "2": 14.32
+  },
+  "det_pre_ms_per_batch": {
+    "1": 4.09,
+    "2": 7.53
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.64,
+    "2": 7.54
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 510,
+      "dropped": 0,
+      "skipped": 437,
+      "latency_ms_mean": null,
+      "latency_ms_p95": null,
+      "latency_ms_p99": null,
+      "latency_ms_max": null
+    },
+    {
+      "sid": 1,
+      "offset_s": 0.25,
+      "processed": 510,
+      "dropped": 0,
+      "skipped": 437,
+      "latency_ms_mean": null,
+      "latency_ms_p95": null,
+      "latency_ms_p99": null,
+      "latency_ms_max": null
+    },
+    {
+      "sid": 2,
+      "offset_s": 0.5,
+      "processed": 510,
+      "dropped": 0,
+      "skipped": 437,
+      "latency_ms_mean": null,
+      "latency_ms_p95": null,
+      "latency_ms_p99": null,
+      "latency_ms_max": null
+    },
+    {
+      "sid": 3,
+      "offset_s": 0.75,
+      "processed": 510,
+      "dropped": 0,
+      "skipped": 437,
+      "latency_ms_mean": null,
+      "latency_ms_p95": null,
+      "latency_ms_p99": null,
+      "latency_ms_max": null
+    }
+  ],
+  "latency_ms_mean": null,
+  "latency_ms_p95": null,
+  "latency_ms_p99": null,
+  "latency_ms_max": null,
+  "t_start_wall": 1796102634.8634005,
+  "t_end_wall": 1796102640.7611349,
+  "decode_ms_per_frame": 5.6,
+  "tracker_process_startup_s": 0.5684399449983175,
+  "tracker_worker_pids": [
+    7850,
+    7851,
+    7852,
+    7853
+  ],
+  "tracker_worker_exitcodes": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

@@ -1,0 +1,600 @@
+NV Power Mode: MAXN
+0
+SOC family:tegra234  Machine:NVIDIA Jetson AGX Orin Developer Kit
+Online CPUs: 0-11
+cpu0:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu1:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu2:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu3:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu4:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu5:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu6:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu7:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu8:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu9:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu10: Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+cpu11: Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 
+GPU MinFreq=1300500000 MaxFreq=1300500000 CurrentFreq=1300500000
+Active GPU TPCs: 8
+EMC MinFreq=204000000 MaxFreq=3199000000 CurrentFreq=3199000000 FreqOverride=1
+DLA0_CORE:   Online=1 MinFreq=0 MaxFreq=1600000000 CurrentFreq=1600000000
+DLA0_FALCON: Online=1 MinFreq=0 MaxFreq=844800000 CurrentFreq=844800000
+DLA1_CORE:   Online=1 MinFreq=0 MaxFreq=1600000000 CurrentFreq=1600000000
+DLA1_FALCON: Online=1 MinFreq=0 MaxFreq=844800000 CurrentFreq=844800000
+PVA0_VPS0: Online=1 MinFreq=0 MaxFreq=1369600000 CurrentFreq=1369600000
+PVA0_AXI:  Online=1 MinFreq=0 MaxFreq=985600000 CurrentFreq=985600000
+FAN Dynamic Speed Control=nvfancontrol hwmon0_pwm1=57
+NV Power Mode: MAXN
+Results phase: tracker_process_full_20261201_114654
+Jetson Orin AGX MAXN A/B matrix; see docs/JETSON.md for the required TensorRT setup.
+[run ] RT1_B1__proc0__r1: --streams 1 --offsets 0
+[RT1_B1__proc0__r1] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc0__r1] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.205, 'track': 6.329, 'ipc': 0.0, 'tick': 6.5}
+[RT1_B1__proc0__r1] det ms per batch: {'1': 16.2} (forward {'1': 8.4})
+[RT1_B1__proc0__r1] detector pre/post ms per batch: {'1': 3.93} / {'1': 3.83}
+[RT1_B1__proc0__r1] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT1_B1__proc1__r1: --streams 1 --offsets 0
+[RT1_B1__proc1__r1] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc1__r1] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.281, 'track': 6.599, 'ipc': 0.181, 'tick': 0.016}
+[RT1_B1__proc1__r1] det ms per batch: {'1': 16.28} (forward {'1': 8.44})
+[RT1_B1__proc1__r1] detector pre/post ms per batch: {'1': 3.96} / {'1': 3.84}
+[RT1_B1__proc1__r1] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT_B1__proc0__r1: 
+[RT_B1__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc0__r1] wall 17.74 s | processed 486/2040 (dropped 76.2%) | skip 0.0% of processed | throughput 27.4 FPS (demand 120.0) | batches {'1': 15, '2': 8, '3': 5, '4': 110}
+[RT_B1__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 4.5, 'est': 0.0, 'det': 13.618, 'track': 18.042, 'ipc': 0.0, 'tick': 22.711}
+[RT_B1__proc0__r1] det ms per batch: {'1': 22.97, '2': 28.54, '3': 40.58, '4': 53.11} (forward {'1': 8.46, '2': 14.28, '3': 19.79, '4': 25.82})
+[RT_B1__proc0__r1] detector pre/post ms per batch: {'1': 4.03, '2': 7.41, '3': 10.88, '4': 14.25} / {'1': 10.42, '2': 6.8, '3': 9.86, '4': 12.98}
+[RT_B1__proc0__r1] HOTA 17.68±0.88 | DetA 17.65±0.73 | AssA 17.75±1.03 | LocA 90.14±0.13 | MOTA 18.98±0.81 | IDF1 30.51±1.29 | IDSW 17.25±2.77 | FP 96.50±18.04 | FN 12847.50±136.68
+[run ] RT_B1__proc1__r1: 
+[RT_B1__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc1__r1] wall 17.74 s | processed 1199/2040 (dropped 41.2%) | skip 0.0% of processed | throughput 67.6 FPS (demand 120.0) | batches {'1': 53, '2': 573}
+[RT_B1__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 2.03, 'est': 0.0, 'det': 14.392, 'track': 11.233, 'ipc': 0.207, 'tick': 0.063}
+[RT_B1__proc1__r1] det ms per batch: {'1': 18.06, '2': 28.45} (forward {'1': 8.49, '2': 14.31})
+[RT_B1__proc1__r1] detector pre/post ms per batch: {'1': 3.98, '2': 7.48} / {'1': 5.54, '2': 6.6}
+[RT_B1__proc1__r1] HOTA 44.82±0.28 | DetA 45.54±0.21 | AssA 44.22±0.34 | LocA 90.03±0.01 | MOTA 50.17±0.26 | IDF1 62.57±0.25 | IDSW 24.75±3.27 | FP 300.50±6.10 | FN 7647.00±45.57
+[run ] RT_B3_k2_fast__proc0__r1: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc0__r1] wall 17.72 s | processed 1877/2040 (dropped 8.0%) | skip 66.6% of processed | throughput 105.9 FPS (demand 120.0) | batches {'1': 45, '2': 291}
+[RT_B3_k2_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.186, 'est': 1.749, 'det': 4.969, 'track': 3.015, 'ipc': 0.0, 'tick': 5.096}
+[RT_B3_k2_fast__proc0__r1] det ms per batch: {'1': 18.83, '2': 29.14} (forward {'1': 8.51, '2': 14.3})
+[RT_B3_k2_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.0, '2': 7.56} / {'1': 6.26, '2': 7.22}
+[RT_B3_k2_fast__proc0__r1] HOTA 64.81±0.21 | DetA 64.74±0.12 | AssA 65.07±0.53 | LocA 88.48±0.10 | MOTA 73.97±0.16 | IDF1 80.14±0.38 | IDSW 21.75±1.30 | FP 581.50±15.44 | FN 3561.50±28.06
+[run ] RT_B3_k2_fast__proc1__r1: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc1__r1] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 66.6% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 350, '2': 165}
+[RT_B3_k2_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.514, 'det': 5.153, 'track': 2.818, 'ipc': 0.098, 'tick': 0.048}
+[RT_B3_k2_fast__proc1__r1] det ms per batch: {'1': 16.6, '2': 28.44} (forward {'1': 8.52, '2': 14.35})
+[RT_B3_k2_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.02, '2': 7.34} / {'1': 4.01, '2': 6.7}
+[RT_B3_k2_fast__proc1__r1] HOTA 70.00±0.76 | DetA 70.18±0.74 | AssA 70.09±0.68 | LocA 88.33±0.69 | MOTA 80.96±0.09 | IDF1 83.45±0.43 | IDSW 22.00±0.00 | FP 589.25±3.70 | FN 2434.75±10.69
+[run ] RT_B3_k3_fast__proc0__r1: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc0__r1] wall 17.72 s | processed 2033/2040 (dropped 0.3%) | skip 74.9% of processed | throughput 114.7 FPS (demand 120.0) | batches {'1': 416, '2': 47}
+[RT_B3_k3_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.006, 'est': 2.188, 'det': 4.221, 'track': 2.47, 'ipc': 0.0, 'tick': 4.807}
+[RT_B3_k3_fast__proc0__r1] det ms per batch: {'1': 17.35, '2': 29.02} (forward {'1': 8.48, '2': 14.42})
+[RT_B3_k3_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.05, '2': 7.35} / {'1': 4.76, '2': 7.2}
+[RT_B3_k3_fast__proc0__r1] HOTA 68.65±0.86 | DetA 68.29±0.60 | AssA 69.21±1.31 | LocA 88.41±0.29 | MOTA 78.16±0.57 | IDF1 82.71±1.26 | IDSW 22.75±3.56 | FP 643.25±20.07 | FN 2828.50±80.23
+[run ] RT_B3_k3_fast__proc1__r1: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc1__r1] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 74.9% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 511}
+[RT_B3_k3_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.836, 'det': 4.135, 'track': 2.338, 'ipc': 0.087, 'tick': 0.047}
+[RT_B3_k3_fast__proc1__r1] det ms per batch: {'1': 16.49} (forward {'1': 8.44})
+[RT_B3_k3_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.0} / {'1': 3.99}
+[RT_B3_k3_fast__proc1__r1] HOTA 69.39±0.86 | DetA 69.05±0.38 | AssA 69.90±1.34 | LocA 88.66±0.06 | MOTA 78.79±0.57 | IDF1 83.24±1.21 | IDSW 21.25±3.90 | FP 631.50±6.06 | FN 2740.50±80.54
+[run ] RT_B3_k4_fast__proc0__r1: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc0__r1] wall 17.75 s | processed 1944/2040 (dropped 4.7%) | skip 79.9% of processed | throughput 109.5 FPS (demand 120.0) | batches {'1': 201, '2': 95}
+[RT_B3_k4_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.173, 'est': 3.213, 'det': 3.387, 'track': 2.805, 'ipc': 0.0, 'tick': 6.322}
+[RT_B3_k4_fast__proc0__r1] det ms per batch: {'1': 18.66, '2': 29.82} (forward {'1': 8.58, '2': 14.45})
+[RT_B3_k4_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.19, '2': 7.38} / {'1': 5.82, '2': 7.94}
+[RT_B3_k4_fast__proc0__r1] HOTA 61.53±0.94 | DetA 60.50±0.62 | AssA 62.73±1.40 | LocA 88.33±0.16 | MOTA 68.14±0.93 | IDF1 75.94±1.62 | IDSW 20.75±2.17 | FP 689.25±18.47 | FN 4386.50±154.00
+[run ] RT_B3_k4_fast__proc1__r1: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc1__r1] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 80.0% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 210, '2': 99}
+[RT_B3_k4_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 2.65, 'det': 3.151, 'track': 2.489, 'ipc': 0.086, 'tick': 0.048}
+[RT_B3_k4_fast__proc1__r1] det ms per batch: {'1': 17.12, '2': 28.55} (forward {'1': 8.55, '2': 14.35})
+[RT_B3_k4_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.23, '2': 7.44} / {'1': 4.27, '2': 6.72}
+[RT_B3_k4_fast__proc1__r1] HOTA 66.54±0.82 | DetA 64.56±0.53 | AssA 68.74±1.12 | LocA 88.25±0.06 | MOTA 73.32±0.88 | IDF1 80.83±1.42 | IDSW 18.75±4.76 | FP 698.25±9.09 | FN 3551.25±127.47
+[run ] RT_B3_k5_fast__proc0__r1: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc0__r1] wall 17.72 s | processed 1728/2040 (dropped 15.3%) | skip 83.2% of processed | throughput 97.5 FPS (demand 120.0) | batches {'1': 250, '2': 20}
+[RT_B3_k5_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.653, 'est': 4.223, 'det': 3.1, 'track': 3.179, 'ipc': 0.0, 'tick': 8.181}
+[RT_B3_k5_fast__proc0__r1] det ms per batch: {'1': 18.96, '2': 30.88} (forward {'1': 8.54, '2': 14.49})
+[RT_B3_k5_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.2, '2': 7.69} / {'1': 6.13, '2': 8.61}
+[RT_B3_k5_fast__proc0__r1] HOTA 52.93±0.48 | DetA 49.59±0.22 | AssA 56.57±0.82 | LocA 88.30±0.10 | MOTA 54.87±0.21 | IDF1 68.29±0.65 | IDSW 14.25±2.95 | FP 591.50±66.53 | FN 6614.75±78.26
+[run ] RT_B3_k5_fast__proc1__r1: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc1__r1] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 83.3% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 340}
+[RT_B3_k5_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 3.603, 'det': 2.779, 'track': 2.81, 'ipc': 0.075, 'tick': 0.05}
+[RT_B3_k5_fast__proc1__r1] det ms per batch: {'1': 16.66} (forward {'1': 8.45})
+[RT_B3_k5_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.04} / {'1': 4.1}
+[RT_B3_k5_fast__proc1__r1] HOTA 64.20±0.55 | DetA 61.08±0.38 | AssA 67.61±0.70 | LocA 88.93±0.48 | MOTA 68.24±0.04 | IDF1 77.09±0.68 | IDSW 16.25±0.43 | FP 621.75±9.96 | FN 4442.75±16.02
+[run ] RT_B3_k6_fast__proc0__r1: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc0__r1] wall 17.72 s | processed 1485/2040 (dropped 27.2%) | skip 85.7% of processed | throughput 83.8 FPS (demand 120.0) | batches {'1': 207, '2': 3}
+[RT_B3_k6_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 1.822, 'est': 4.791, 'det': 2.898, 'track': 3.372, 'ipc': 0.0, 'tick': 10.107}
+[RT_B3_k6_fast__proc0__r1] det ms per batch: {'1': 20.35, '2': 30.01} (forward {'1': 8.66, '2': 14.38})
+[RT_B3_k6_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.52, '2': 7.78} / {'1': 7.08, '2': 7.79}
+[RT_B3_k6_fast__proc0__r1] HOTA 43.49±0.15 | DetA 38.96±0.13 | AssA 48.61±0.33 | LocA 87.95±0.09 | MOTA 42.27±0.10 | IDF1 58.68±0.20 | IDSW 14.50±1.12 | FP 529.75±28.40 | FN 8691.25±45.37
+[run ] RT_B3_k6_fast__proc1__r1: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc1__r1] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 85.7% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 292}
+[RT_B3_k6_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 4.293, 'det': 2.413, 'track': 2.929, 'ipc': 0.076, 'tick': 0.05}
+[RT_B3_k6_fast__proc1__r1] det ms per batch: {'1': 16.84} (forward {'1': 8.47})
+[RT_B3_k6_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.06} / {'1': 4.24}
+[RT_B3_k6_fast__proc1__r1] HOTA 60.33±0.20 | DetA 56.41±0.09 | AssA 64.61±0.33 | LocA 88.72±0.03 | MOTA 62.30±0.10 | IDF1 72.64±0.06 | IDSW 18.50±0.87 | FP 662.75±20.35 | FN 5350.75±35.07
+[run ] RT_NCC0.75_k4_fast__proc0__r1: --policy ncc --k 4 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k4_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k4_fast__proc0__r1] wall 17.75 s | processed 1015/2040 (dropped 50.2%) | skip 65.8% of processed | throughput 57.2 FPS (demand 120.0) | batches {'1': 72, '2': 70, '3': 25, '4': 15}
+[RT_NCC0.75_k4_fast__proc0__r1] ms per processed frame: {'decision': 5.184, 'advance': 1.755, 'est': 3.029, 'det': 5.506, 'track': 4.794, 'ipc': 0.0, 'tick': 14.942}
+[RT_NCC0.75_k4_fast__proc0__r1] det ms per batch: {'1': 20.74, '2': 31.84, '3': 42.62, '4': 53.44} (forward {'1': 8.89, '2': 14.39, '3': 19.89, '4': 25.76})
+[RT_NCC0.75_k4_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.49, '2': 8.07, '3': 11.32, '4': 14.71} / {'1': 7.26, '2': 9.25, '3': 11.34, '4': 12.9}
+[RT_NCC0.75_k4_fast__proc0__r1] HOTA 33.44±0.66 | DetA 32.14±0.67 | AssA 34.85±1.00 | LocA 88.10±0.10 | MOTA 35.16±0.85 | IDF1 50.63±0.96 | IDSW 16.75±3.83 | FP 352.25±10.43 | FN 10003.50±128.16
+[skip] RT_NCC0.75_k4_fast tracker_procs=1 is unsupported
+[run ] RT_NCC0.75_k6_fast__proc0__r1: --policy ncc --k 6 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k6_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k6_fast__proc0__r1] wall 17.76 s | processed 1009/2040 (dropped 50.5%) | skip 71.6% of processed | throughput 56.8 FPS (demand 120.0) | batches {'1': 73, '2': 40, '3': 22, '4': 17}
+[RT_NCC0.75_k6_fast__proc0__r1] ms per processed frame: {'decision': 5.229, 'advance': 2.291, 'est': 3.412, 'det': 4.738, 'track': 4.29, 'ipc': 0.0, 'tick': 15.398}
+[RT_NCC0.75_k6_fast__proc0__r1] det ms per batch: {'1': 22.08, '2': 33.27, '3': 42.38, '4': 53.29} (forward {'1': 8.87, '2': 14.53, '3': 19.84, '4': 25.77})
+[RT_NCC0.75_k6_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.63, '2': 8.4, '3': 11.48, '4': 14.28} / {'1': 8.49, '2': 10.23, '3': 10.97, '4': 13.17}
+[RT_NCC0.75_k6_fast__proc0__r1] HOTA 32.47±0.88 | DetA 30.17±1.15 | AssA 35.01±0.62 | LocA 87.50±0.22 | MOTA 32.65±1.51 | IDF1 48.99±1.39 | IDSW 13.25±2.49 | FP 411.75±17.02 | FN 10349.00±239.81
+[skip] RT_NCC0.75_k6_fast tracker_procs=1 is unsupported
+[run ] OFF_B1__proc0__r1: --mode offline
+[OFF_B1__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc0__r1] wall 41.04 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 49.7 FPS (demand 120.0) | batches {'1': 15, '2': 14, '3': 15, '4': 488}
+[OFF_B1__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 13.162, 'track': 6.742, 'ipc': 0.0, 'tick': 6.889}
+[OFF_B1__proc0__r1] det ms per batch: {'1': 22.86, '2': 28.13, '3': 40.11, '4': 52.28} (forward {'1': 8.45, '2': 14.23, '3': 19.76, '4': 25.81})
+[OFF_B1__proc0__r1] detector pre/post ms per batch: {'1': 4.01, '2': 7.36, '3': 10.89, '4': 14.14} / {'1': 10.34, '2': 6.5, '3': 9.41, '4': 12.27}
+[OFF_B1__proc0__r1] HOTA 75.55±0.00 | DetA 77.15±0.01 | AssA 74.20±0.00 | LocA 90.00±0.00 | MOTA 87.26±0.01 | IDF1 84.89±0.01 | IDSW 43.00±0.00 | FP 565.00±0.00 | FN 1429.50±1.50
+[run ] OFF_B1__proc1__r1: --mode offline
+[OFF_B1__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc1__r1] wall 29.77 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 68.5 FPS (demand 120.0) | batches {'1': 542, '2': 17, '3': 488}
+[OFF_B1__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 14.254, 'track': 6.791, 'ipc': 0.169, 'tick': 0.009}
+[OFF_B1__proc1__r1] det ms per batch: {'1': 16.52, '2': 28.45, '3': 40.24} (forward {'1': 8.61, '2': 14.32, '3': 19.79})
+[OFF_B1__proc1__r1] detector pre/post ms per batch: {'1': 4.01, '2': 7.47, '3': 10.78} / {'1': 3.86, '2': 6.61, '3': 9.62}
+[OFF_B1__proc1__r1] HOTA 75.49±0.07 | DetA 77.15±0.01 | AssA 74.08±0.14 | LocA 90.01±0.01 | MOTA 87.27±0.02 | IDF1 84.83±0.10 | IDSW 43.25±0.43 | FP 562.25±0.43 | FN 1431.25±3.27
+[run ] OFF_B3_k3_fast__proc0__r1: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc0__r1] wall 13.98 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 145.9 FPS (demand 120.0) | batches {'1': 16, '2': 248}
+[OFF_B3_k3_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.945, 'det': 3.71, 'track': 2.405, 'ipc': 0.0, 'tick': 4.476}
+[OFF_B3_k3_fast__proc0__r1] det ms per batch: {'1': 22.94, '2': 29.04} (forward {'1': 8.49, '2': 14.3})
+[OFF_B3_k3_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.24, '2': 7.87} / {'1': 10.16, '2': 6.82}
+[OFF_B3_k3_fast__proc0__r1] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k3_fast__proc1__r1: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc1__r1] wall 7.67 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 266.0 FPS (demand 120.0) | batches {'1': 21, '2': 235, '3': 7}
+[OFF_B3_k3_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.705, 'det': 3.652, 'track': 2.322, 'ipc': 0.086, 'tick': 0.036}
+[OFF_B3_k3_fast__proc1__r1] det ms per batch: {'1': 21.69, '2': 28.56, '3': 40.67} (forward {'1': 8.58, '2': 14.32, '3': 19.89})
+[OFF_B3_k3_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.13, '2': 7.44, '3': 11.15} / {'1': 8.93, '2': 6.75, '3': 9.58}
+[OFF_B3_k3_fast__proc1__r1] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k6_fast__proc0__r1: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc0__r1] wall 18.6 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 109.7 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.677, 'det': 2.251, 'track': 3.05, 'ipc': 0.0, 'tick': 7.834}
+[OFF_B3_k6_fast__proc0__r1] det ms per batch: {'1': 21.85, '2': 29.15, '3': 40.77} (forward {'1': 8.7, '2': 14.35, '3': 19.8})
+[OFF_B3_k6_fast__proc0__r1] detector pre/post ms per batch: {'1': 4.45, '2': 7.98, '3': 11.14} / {'1': 8.59, '2': 6.76, '3': 9.77}
+[OFF_B3_k6_fast__proc0__r1] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] OFF_B3_k6_fast__proc1__r1: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc1__r1] wall 5.92 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 344.6 FPS (demand 120.0) | batches {'1': 254, '2': 19}
+[OFF_B3_k6_fast__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.318, 'det': 2.426, 'track': 2.989, 'ipc': 0.07, 'tick': 0.044}
+[OFF_B3_k6_fast__proc1__r1] det ms per batch: {'1': 17.29, '2': 29.31} (forward {'1': 8.52, '2': 14.35})
+[OFF_B3_k6_fast__proc1__r1] detector pre/post ms per batch: {'1': 4.1, '2': 7.51} / {'1': 4.61, '2': 7.4}
+[OFF_B3_k6_fast__proc1__r1] HOTA 60.59±0.22 | DetA 56.39±0.02 | AssA 65.19±0.45 | LocA 88.74±0.00 | MOTA 62.28±0.02 | IDF1 73.54±0.54 | IDSW 18.25±0.43 | FP 651.00±0.00 | FN 5365.75±3.03
+[run ] OFF_B3_k6_fast_noO7__proc0__r1: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc0__r1] wall 18.53 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 110.1 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_noO7__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.662, 'det': 2.241, 'track': 3.038, 'ipc': 0.0, 'tick': 7.808}
+[OFF_B3_k6_fast_noO7__proc0__r1] det ms per batch: {'1': 21.8, '2': 28.8, '3': 40.55} (forward {'1': 8.69, '2': 14.33, '3': 19.77})
+[OFF_B3_k6_fast_noO7__proc0__r1] detector pre/post ms per batch: {'1': 4.41, '2': 7.93, '3': 11.23} / {'1': 8.57, '2': 6.48, '3': 9.49}
+[OFF_B3_k6_fast_noO7__proc0__r1] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] OFF_B3_k6_fast_noO7__proc1__r1: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc1__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc1__r1] wall 5.99 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 340.7 FPS (demand 120.0) | batches {'1': 250, '2': 21}
+[OFF_B3_k6_fast_noO7__proc1__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.288, 'det': 2.421, 'track': 3.003, 'ipc': 0.069, 'tick': 0.043}
+[OFF_B3_k6_fast_noO7__proc1__r1] det ms per batch: {'1': 17.3, '2': 29.28} (forward {'1': 8.53, '2': 14.33})
+[OFF_B3_k6_fast_noO7__proc1__r1] detector pre/post ms per batch: {'1': 4.1, '2': 7.52} / {'1': 4.62, '2': 7.37}
+[OFF_B3_k6_fast_noO7__proc1__r1] HOTA 60.34±0.22 | DetA 56.37±0.02 | AssA 64.67±0.45 | LocA 88.74±0.00 | MOTA 62.25±0.02 | IDF1 72.92±0.54 | IDSW 18.75±0.43 | FP 651.00±0.00 | FN 5369.25±3.03
+[run ] OFF_B3_k6_fast_sync__proc0__r1: --mode offline --policy periodic_est --k 6 --skip_oru False --async_gpu 0
+[OFF_B3_k6_fast_sync__proc0__r1] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=False, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast_sync__proc0__r1] wall 19.87 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 102.7 FPS (demand 120.0) | batches {'0': 384, '1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_sync__proc0__r1] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.452, 'det': 2.112, 'track': 3.068, 'ipc': 0.0, 'tick': 9.735}
+[OFF_B3_k6_fast_sync__proc0__r1] det ms per batch: {'1': 17.88, '2': 29.12, '3': 40.96} (forward {'1': 8.59, '2': 14.37, '3': 19.82})
+[OFF_B3_k6_fast_sync__proc0__r1] detector pre/post ms per batch: {'1': 4.13, '2': 7.66, '3': 10.99} / {'1': 5.07, '2': 7.02, '3': 10.08}
+[OFF_B3_k6_fast_sync__proc0__r1] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[skip] OFF_B3_k6_fast_sync tracker_procs=1 is unsupported
+[run ] RT1_B1__proc1__r2: --streams 1 --offsets 0
+[RT1_B1__proc1__r2] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc1__r2] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.279, 'track': 6.64, 'ipc': 0.179, 'tick': 0.015}
+[RT1_B1__proc1__r2] det ms per batch: {'1': 16.28} (forward {'1': 8.42})
+[RT1_B1__proc1__r2] detector pre/post ms per batch: {'1': 3.95} / {'1': 3.86}
+[RT1_B1__proc1__r2] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT1_B1__proc0__r2: --streams 1 --offsets 0
+[RT1_B1__proc0__r2] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc0__r2] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.081, 'track': 6.362, 'ipc': 0.0, 'tick': 6.531}
+[RT1_B1__proc0__r2] det ms per batch: {'1': 16.08} (forward {'1': 8.4})
+[RT1_B1__proc0__r2] detector pre/post ms per batch: {'1': 3.95} / {'1': 3.69}
+[RT1_B1__proc0__r2] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT_B1__proc1__r2: 
+[RT_B1__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc1__r2] wall 17.74 s | processed 1195/2040 (dropped 41.4%) | skip 0.0% of processed | throughput 67.4 FPS (demand 120.0) | batches {'1': 53, '2': 571}
+[RT_B1__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 2.059, 'est': 0.0, 'det': 14.46, 'track': 11.279, 'ipc': 0.217, 'tick': 0.063}
+[RT_B1__proc1__r2] det ms per batch: {'1': 18.12, '2': 28.58} (forward {'1': 8.51, '2': 14.36})
+[RT_B1__proc1__r2] detector pre/post ms per batch: {'1': 3.98, '2': 7.51} / {'1': 5.58, '2': 6.66}
+[RT_B1__proc1__r2] HOTA 44.78±0.28 | DetA 45.39±0.24 | AssA 44.28±0.33 | LocA 90.04±0.02 | MOTA 49.98±0.26 | IDF1 62.63±0.47 | IDSW 24.50±1.12 | FP 296.00±6.16 | FN 7681.00±41.91
+[run ] RT_B1__proc0__r2: 
+[RT_B1__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc0__r2] wall 17.74 s | processed 483/2040 (dropped 76.3%) | skip 0.0% of processed | throughput 27.2 FPS (demand 120.0) | batches {'1': 15, '2': 8, '3': 4, '4': 110}
+[RT_B1__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 4.551, 'est': 0.0, 'det': 13.687, 'track': 18.177, 'ipc': 0.0, 'tick': 22.893}
+[RT_B1__proc0__r2] det ms per batch: {'1': 23.2, '2': 28.63, '3': 40.8, '4': 53.37} (forward {'1': 8.47, '2': 14.27, '3': 19.76, '4': 25.86})
+[RT_B1__proc0__r2] detector pre/post ms per batch: {'1': 4.02, '2': 7.4, '3': 10.98, '4': 14.21} / {'1': 10.66, '2': 6.91, '3': 10.0, '4': 13.22}
+[RT_B1__proc0__r2] HOTA 17.58±0.88 | DetA 17.50±0.76 | AssA 17.68±1.01 | LocA 90.14±0.15 | MOTA 18.80±0.85 | IDF1 30.35±1.31 | IDSW 16.25±1.78 | FP 98.75±13.94 | FN 12875.50±144.56
+[run ] RT_B3_k2_fast__proc1__r2: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc1__r2] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 66.6% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 350, '2': 165}
+[RT_B3_k2_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.516, 'det': 5.147, 'track': 2.803, 'ipc': 0.099, 'tick': 0.049}
+[RT_B3_k2_fast__proc1__r2] det ms per batch: {'1': 16.57, '2': 28.42} (forward {'1': 8.52, '2': 14.36})
+[RT_B3_k2_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.02, '2': 7.39} / {'1': 3.98, '2': 6.61}
+[RT_B3_k2_fast__proc1__r2] HOTA 70.00±0.76 | DetA 70.18±0.74 | AssA 70.09±0.68 | LocA 88.33±0.69 | MOTA 80.96±0.09 | IDF1 83.45±0.43 | IDSW 22.00±0.00 | FP 589.25±3.70 | FN 2434.75±10.69
+[run ] RT_B3_k2_fast__proc0__r2: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc0__r2] wall 17.74 s | processed 1849/2040 (dropped 9.4%) | skip 66.5% of processed | throughput 104.2 FPS (demand 120.0) | batches {'1': 39, '2': 290}
+[RT_B3_k2_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.228, 'est': 1.782, 'det': 5.025, 'track': 3.08, 'ipc': 0.0, 'tick': 5.236}
+[RT_B3_k2_fast__proc0__r2] det ms per batch: {'1': 19.35, '2': 29.44} (forward {'1': 8.48, '2': 14.28})
+[RT_B3_k2_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.02, '2': 7.56} / {'1': 6.79, '2': 7.55}
+[RT_B3_k2_fast__proc0__r2] HOTA 63.92±0.45 | DetA 63.67±0.17 | AssA 64.34±0.77 | LocA 88.49±0.07 | MOTA 72.68±0.35 | IDF1 79.53±0.81 | IDSW 21.00±3.39 | FP 570.50±16.56 | FN 3779.50±53.06
+[run ] RT_B3_k3_fast__proc1__r2: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc1__r2] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 74.9% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 511}
+[RT_B3_k3_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.83, 'det': 4.114, 'track': 2.33, 'ipc': 0.085, 'tick': 0.047}
+[RT_B3_k3_fast__proc1__r2] det ms per batch: {'1': 16.41} (forward {'1': 8.44})
+[RT_B3_k3_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.01} / {'1': 3.91}
+[RT_B3_k3_fast__proc1__r2] HOTA 69.39±0.86 | DetA 69.05±0.38 | AssA 69.90±1.34 | LocA 88.66±0.06 | MOTA 78.79±0.57 | IDF1 83.24±1.21 | IDSW 21.25±3.90 | FP 631.50±6.06 | FN 2740.50±80.54
+[run ] RT_B3_k3_fast__proc0__r2: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc0__r2] wall 17.72 s | processed 2026/2040 (dropped 0.7%) | skip 74.9% of processed | throughput 114.3 FPS (demand 120.0) | batches {'1': 490, '2': 9}
+[RT_B3_k3_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.015, 'est': 2.164, 'det': 4.289, 'track': 2.477, 'ipc': 0.0, 'tick': 4.801}
+[RT_B3_k3_fast__proc0__r2] det ms per batch: {'1': 17.17, '2': 30.56} (forward {'1': 8.45, '2': 14.32})
+[RT_B3_k3_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.05, '2': 7.51} / {'1': 4.62, '2': 8.68}
+[RT_B3_k3_fast__proc0__r2] HOTA 68.24±0.99 | DetA 67.92±0.48 | AssA 68.77±1.65 | LocA 88.37±0.22 | MOTA 77.78±0.54 | IDF1 82.41±1.54 | IDSW 22.25±3.49 | FP 639.00±28.57 | FN 2893.75±59.12
+[run ] RT_B3_k4_fast__proc1__r2: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc1__r2] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 80.0% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 210, '2': 99}
+[RT_B3_k4_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 2.637, 'det': 3.134, 'track': 2.478, 'ipc': 0.085, 'tick': 0.048}
+[RT_B3_k4_fast__proc1__r2] det ms per batch: {'1': 17.0, '2': 28.45} (forward {'1': 8.52, '2': 14.33})
+[RT_B3_k4_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.17, '2': 7.35} / {'1': 4.24, '2': 6.73}
+[RT_B3_k4_fast__proc1__r2] HOTA 66.54±0.82 | DetA 64.56±0.53 | AssA 68.74±1.12 | LocA 88.25±0.06 | MOTA 73.32±0.88 | IDF1 80.83±1.42 | IDSW 18.75±4.76 | FP 698.25±9.09 | FN 3551.25±127.47
+[run ] RT_B3_k4_fast__proc0__r2: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc0__r2] wall 17.72 s | processed 1943/2040 (dropped 4.8%) | skip 79.9% of processed | throughput 109.6 FPS (demand 120.0) | batches {'1': 200, '2': 95}
+[RT_B3_k4_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.171, 'est': 3.234, 'det': 3.405, 'track': 2.808, 'ipc': 0.0, 'tick': 6.346}
+[RT_B3_k4_fast__proc0__r2] det ms per batch: {'1': 18.87, '2': 29.92} (forward {'1': 8.57, '2': 14.42})
+[RT_B3_k4_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.21, '2': 7.5} / {'1': 6.0, '2': 7.94}
+[RT_B3_k4_fast__proc0__r2] HOTA 61.84±0.83 | DetA 60.46±0.51 | AssA 63.41±1.27 | LocA 88.34±0.17 | MOTA 68.08±0.89 | IDF1 76.36±1.47 | IDSW 20.25±1.48 | FP 683.00±12.51 | FN 4403.00±136.88
+[run ] RT_B3_k5_fast__proc1__r2: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc1__r2] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 83.3% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 340}
+[RT_B3_k5_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 3.611, 'det': 2.782, 'track': 2.82, 'ipc': 0.078, 'tick': 0.05}
+[RT_B3_k5_fast__proc1__r2] det ms per batch: {'1': 16.68} (forward {'1': 8.47})
+[RT_B3_k5_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.05} / {'1': 4.09}
+[RT_B3_k5_fast__proc1__r2] HOTA 64.20±0.55 | DetA 61.08±0.38 | AssA 67.61±0.70 | LocA 88.93±0.48 | MOTA 68.24±0.04 | IDF1 77.09±0.68 | IDSW 16.25±0.43 | FP 621.75±9.96 | FN 4442.75±16.02
+[run ] RT_B3_k5_fast__proc0__r2: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc0__r2] wall 17.75 s | processed 1748/2040 (dropped 14.3%) | skip 83.2% of processed | throughput 98.5 FPS (demand 120.0) | batches {'1': 257, '2': 18}
+[RT_B3_k5_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.595, 'est': 4.226, 'det': 3.094, 'track': 3.118, 'ipc': 0.0, 'tick': 8.066}
+[RT_B3_k5_fast__proc0__r2] det ms per batch: {'1': 18.89, '2': 30.75} (forward {'1': 8.51, '2': 14.36})
+[RT_B3_k5_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.21, '2': 7.68} / {'1': 6.08, '2': 8.53}
+[RT_B3_k5_fast__proc0__r2] HOTA 53.35±0.50 | DetA 50.09±0.38 | AssA 56.91±0.70 | LocA 88.33±0.10 | MOTA 55.52±0.45 | IDF1 68.77±0.46 | IDSW 15.50±2.18 | FP 577.00±24.34 | FN 6522.75±73.86
+[run ] RT_B3_k6_fast__proc1__r2: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc1__r2] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 85.7% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 292}
+[RT_B3_k6_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 4.293, 'det': 2.418, 'track': 2.956, 'ipc': 0.075, 'tick': 0.05}
+[RT_B3_k6_fast__proc1__r2] det ms per batch: {'1': 16.88} (forward {'1': 8.48})
+[RT_B3_k6_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.05} / {'1': 4.29}
+[RT_B3_k6_fast__proc1__r2] HOTA 60.33±0.20 | DetA 56.41±0.09 | AssA 64.61±0.33 | LocA 88.72±0.03 | MOTA 62.30±0.10 | IDF1 72.64±0.06 | IDSW 18.50±0.87 | FP 662.75±20.35 | FN 5350.75±35.07
+[run ] RT_B3_k6_fast__proc0__r2: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc0__r2] wall 17.72 s | processed 1477/2040 (dropped 27.6%) | skip 85.6% of processed | throughput 83.3 FPS (demand 120.0) | batches {'1': 207, '2': 3}
+[RT_B3_k6_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 1.803, 'est': 4.868, 'det': 2.975, 'track': 3.384, 'ipc': 0.0, 'tick': 10.176}
+[RT_B3_k6_fast__proc0__r2] det ms per batch: {'1': 20.8, '2': 29.37} (forward {'1': 8.66, '2': 14.32})
+[RT_B3_k6_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.59, '2': 7.56} / {'1': 7.45, '2': 7.43}
+[RT_B3_k6_fast__proc0__r2] HOTA 42.95±0.22 | DetA 38.45±0.23 | AssA 48.03±0.34 | LocA 87.93±0.06 | MOTA 41.65±0.17 | IDF1 57.81±0.20 | IDSW 16.25±2.59 | FP 525.25±28.37 | FN 8793.25±49.49
+[skip] RT_NCC0.75_k4_fast tracker_procs=1 is unsupported
+[run ] RT_NCC0.75_k4_fast__proc0__r2: --policy ncc --k 4 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k4_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k4_fast__proc0__r2] wall 17.75 s | processed 924/2040 (dropped 54.7%) | skip 66.1% of processed | throughput 52.0 FPS (demand 120.0) | batches {'1': 58, '2': 31, '3': 47, '4': 13}
+[RT_NCC0.75_k4_fast__proc0__r2] ms per processed frame: {'decision': 4.969, 'advance': 2.437, 'est': 3.331, 'det': 5.412, 'track': 5.363, 'ipc': 0.0, 'tick': 16.273}
+[RT_NCC0.75_k4_fast__proc0__r2] det ms per batch: {'1': 22.03, '2': 33.65, '3': 42.35, '4': 52.97} (forward {'1': 8.96, '2': 14.52, '3': 19.79, '4': 25.78})
+[RT_NCC0.75_k4_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.72, '2': 8.9, '3': 11.43, '4': 14.56} / {'1': 8.26, '2': 10.13, '3': 11.05, '4': 12.55}
+[RT_NCC0.75_k4_fast__proc0__r2] HOTA 30.20±0.90 | DetA 27.91±0.65 | AssA 32.73±1.25 | LocA 88.31±0.10 | MOTA 30.18±0.88 | IDF1 45.88±1.32 | IDSW 11.25±1.92 | FP 309.50±11.15 | FN 10848.50±136.44
+[skip] RT_NCC0.75_k6_fast tracker_procs=1 is unsupported
+[run ] RT_NCC0.75_k6_fast__proc0__r2: --policy ncc --k 6 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k6_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k6_fast__proc0__r2] wall 17.77 s | processed 996/2040 (dropped 51.2%) | skip 72.5% of processed | throughput 56.1 FPS (demand 120.0) | batches {'1': 70, '2': 51, '3': 10, '4': 18}
+[RT_NCC0.75_k6_fast__proc0__r2] ms per processed frame: {'decision': 5.068, 'advance': 2.556, 'est': 3.692, 'det': 4.7, 'track': 4.394, 'ipc': 0.0, 'tick': 15.88}
+[RT_NCC0.75_k6_fast__proc0__r2] det ms per batch: {'1': 22.16, '2': 34.01, '3': 43.46, '4': 53.35} (forward {'1': 8.76, '2': 14.55, '3': 19.8, '4': 25.78})
+[RT_NCC0.75_k6_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.89, '2': 8.64, '3': 12.08, '4': 14.35} / {'1': 8.42, '2': 10.7, '3': 11.51, '4': 13.14}
+[RT_NCC0.75_k6_fast__proc0__r2] HOTA 31.64±0.89 | DetA 28.77±0.77 | AssA 34.84±1.16 | LocA 87.77±0.10 | MOTA 30.94±0.97 | IDF1 47.19±0.93 | IDSW 12.00±1.23 | FP 396.00±18.96 | FN 10640.25±157.85
+[run ] OFF_B1__proc1__r2: --mode offline
+[OFF_B1__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc1__r2] wall 29.68 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 68.7 FPS (demand 120.0) | batches {'1': 544, '2': 16, '3': 488}
+[OFF_B1__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 14.213, 'track': 6.834, 'ipc': 0.167, 'tick': 0.009}
+[OFF_B1__proc1__r2] det ms per batch: {'1': 16.49, '2': 28.41, '3': 40.1} (forward {'1': 8.61, '2': 14.33, '3': 19.79})
+[OFF_B1__proc1__r2] detector pre/post ms per batch: {'1': 4.02, '2': 7.51, '3': 10.78} / {'1': 3.81, '2': 6.53, '3': 9.48}
+[OFF_B1__proc1__r2] HOTA 75.49±0.07 | DetA 77.15±0.01 | AssA 74.08±0.14 | LocA 90.01±0.01 | MOTA 87.27±0.02 | IDF1 84.83±0.10 | IDSW 43.25±0.43 | FP 562.25±0.43 | FN 1431.25±3.27
+[run ] OFF_B1__proc0__r2: --mode offline
+[OFF_B1__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc0__r2] wall 41.62 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 49.0 FPS (demand 120.0) | batches {'1': 15, '2': 14, '3': 15, '4': 488}
+[OFF_B1__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 13.276, 'track': 6.909, 'ipc': 0.0, 'tick': 7.057}
+[OFF_B1__proc0__r2] det ms per batch: {'1': 23.08, '2': 28.32, '3': 40.68, '4': 52.73} (forward {'1': 8.48, '2': 14.27, '3': 19.86, '4': 25.98})
+[OFF_B1__proc0__r2] detector pre/post ms per batch: {'1': 4.02, '2': 7.39, '3': 11.19, '4': 14.16} / {'1': 10.53, '2': 6.61, '3': 9.57, '4': 12.52}
+[OFF_B1__proc0__r2] HOTA 75.55±0.00 | DetA 77.15±0.01 | AssA 74.20±0.00 | LocA 90.00±0.00 | MOTA 87.26±0.01 | IDF1 84.89±0.01 | IDSW 43.00±0.00 | FP 565.00±0.00 | FN 1429.50±1.50
+[run ] OFF_B3_k3_fast__proc1__r2: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc1__r2] wall 7.67 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 265.9 FPS (demand 120.0) | batches {'1': 21, '2': 235, '3': 7}
+[OFF_B3_k3_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.713, 'det': 3.646, 'track': 2.336, 'ipc': 0.081, 'tick': 0.035}
+[OFF_B3_k3_fast__proc1__r2] det ms per batch: {'1': 21.72, '2': 28.5, '3': 40.89} (forward {'1': 8.61, '2': 14.31, '3': 19.97})
+[OFF_B3_k3_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.09, '2': 7.44, '3': 11.23} / {'1': 8.96, '2': 6.7, '3': 9.64}
+[OFF_B3_k3_fast__proc1__r2] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k3_fast__proc0__r2: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc0__r2] wall 13.92 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 146.5 FPS (demand 120.0) | batches {'1': 16, '2': 248}
+[OFF_B3_k3_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.936, 'det': 3.692, 'track': 2.399, 'ipc': 0.0, 'tick': 4.461}
+[OFF_B3_k3_fast__proc0__r2] det ms per batch: {'1': 22.84, '2': 28.9} (forward {'1': 8.49, '2': 14.32})
+[OFF_B3_k3_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.26, '2': 7.92} / {'1': 10.04, '2': 6.6}
+[OFF_B3_k3_fast__proc0__r2] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k6_fast__proc1__r2: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc1__r2] wall 5.92 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 344.6 FPS (demand 120.0) | batches {'1': 250, '2': 21}
+[OFF_B3_k6_fast__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.254, 'det': 2.431, 'track': 3.011, 'ipc': 0.068, 'tick': 0.041}
+[OFF_B3_k6_fast__proc1__r2] det ms per batch: {'1': 17.37, '2': 29.3} (forward {'1': 8.56, '2': 14.38})
+[OFF_B3_k6_fast__proc1__r2] detector pre/post ms per batch: {'1': 4.1, '2': 7.54} / {'1': 4.66, '2': 7.33}
+[OFF_B3_k6_fast__proc1__r2] HOTA 60.46±0.25 | DetA 56.38±0.02 | AssA 64.93±0.51 | LocA 88.74±0.00 | MOTA 62.26±0.03 | IDF1 73.23±0.62 | IDSW 18.50±0.50 | FP 651.00±0.00 | FN 5367.50±3.50
+[run ] OFF_B3_k6_fast__proc0__r2: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc0__r2] wall 18.5 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 110.3 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.649, 'det': 2.261, 'track': 3.026, 'ipc': 0.0, 'tick': 7.783}
+[OFF_B3_k6_fast__proc0__r2] det ms per batch: {'1': 22.02, '2': 29.17, '3': 40.88} (forward {'1': 8.77, '2': 14.39, '3': 19.87})
+[OFF_B3_k6_fast__proc0__r2] detector pre/post ms per batch: {'1': 4.45, '2': 7.94, '3': 11.18} / {'1': 8.67, '2': 6.77, '3': 9.77}
+[OFF_B3_k6_fast__proc0__r2] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] OFF_B3_k6_fast_noO7__proc1__r2: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc1__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc1__r2] wall 5.92 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 344.5 FPS (demand 120.0) | batches {'1': 254, '2': 19}
+[OFF_B3_k6_fast_noO7__proc1__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.245, 'det': 2.429, 'track': 2.993, 'ipc': 0.074, 'tick': 0.046}
+[OFF_B3_k6_fast_noO7__proc1__r2] det ms per batch: {'1': 17.3, '2': 29.5} (forward {'1': 8.53, '2': 14.35})
+[OFF_B3_k6_fast_noO7__proc1__r2] detector pre/post ms per batch: {'1': 4.06, '2': 7.5} / {'1': 4.66, '2': 7.61}
+[OFF_B3_k6_fast_noO7__proc1__r2] HOTA 60.34±0.22 | DetA 56.37±0.02 | AssA 64.67±0.45 | LocA 88.74±0.00 | MOTA 62.25±0.02 | IDF1 72.92±0.54 | IDSW 18.75±0.43 | FP 651.00±0.00 | FN 5369.25±3.03
+[run ] OFF_B3_k6_fast_noO7__proc0__r2: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc0__r2] wall 18.45 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 110.6 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_noO7__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.649, 'det': 2.233, 'track': 3.016, 'ipc': 0.0, 'tick': 7.772}
+[OFF_B3_k6_fast_noO7__proc0__r2] det ms per batch: {'1': 21.66, '2': 28.8, '3': 40.46} (forward {'1': 8.67, '2': 14.29, '3': 19.73})
+[OFF_B3_k6_fast_noO7__proc0__r2] detector pre/post ms per batch: {'1': 4.37, '2': 7.83, '3': 11.07} / {'1': 8.5, '2': 6.64, '3': 9.6}
+[OFF_B3_k6_fast_noO7__proc0__r2] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[skip] OFF_B3_k6_fast_sync tracker_procs=1 is unsupported
+[run ] OFF_B3_k6_fast_sync__proc0__r2: --mode offline --policy periodic_est --k 6 --skip_oru False --async_gpu 0
+[OFF_B3_k6_fast_sync__proc0__r2] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=False, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast_sync__proc0__r2] wall 20.0 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 102.0 FPS (demand 120.0) | batches {'0': 384, '1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_sync__proc0__r2] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.471, 'det': 2.134, 'track': 3.087, 'ipc': 0.0, 'tick': 9.796}
+[OFF_B3_k6_fast_sync__proc0__r2] det ms per batch: {'1': 18.3, '2': 29.24, '3': 41.16} (forward {'1': 8.62, '2': 14.35, '3': 19.83})
+[OFF_B3_k6_fast_sync__proc0__r2] detector pre/post ms per batch: {'1': 4.16, '2': 7.71, '3': 11.07} / {'1': 5.43, '2': 7.11, '3': 10.19}
+[OFF_B3_k6_fast_sync__proc0__r2] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] RT1_B1__proc0__r3: --streams 1 --offsets 0
+[RT1_B1__proc0__r3] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc0__r3] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.18, 'track': 6.401, 'ipc': 0.0, 'tick': 6.574}
+[RT1_B1__proc0__r3] det ms per batch: {'1': 16.18} (forward {'1': 8.41})
+[RT1_B1__proc0__r3] detector pre/post ms per batch: {'1': 3.93} / {'1': 3.79}
+[RT1_B1__proc0__r3] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT1_B1__proc1__r3: --streams 1 --offsets 0
+[RT1_B1__proc1__r3] 1 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT1_B1__proc1__r3] wall 16.99 s | processed 508/510 (dropped 0.4%) | skip 0.0% of processed | throughput 29.9 FPS (demand 30.0) | batches {'1': 508}
+[RT1_B1__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.003, 'est': 0.0, 'det': 16.304, 'track': 6.447, 'ipc': 0.181, 'tick': 0.016}
+[RT1_B1__proc1__r3] det ms per batch: {'1': 16.3} (forward {'1': 8.45})
+[RT1_B1__proc1__r3] detector pre/post ms per batch: {'1': 3.95} / {'1': 3.86}
+[RT1_B1__proc1__r3] HOTA 74.87±0.00 | DetA 76.57±0.00 | AssA 73.42±0.00 | LocA 90.01±0.00 | MOTA 86.58±0.00 | IDF1 84.39±0.00 | IDSW 44.00±0.00 | FP 552.00±0.00 | FN 1551.00±0.00
+[run ] RT_B1__proc0__r3: 
+[RT_B1__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc0__r3] wall 17.74 s | processed 485/2040 (dropped 76.2%) | skip 0.0% of processed | throughput 27.3 FPS (demand 120.0) | batches {'1': 15, '2': 8, '3': 6, '4': 109}
+[RT_B1__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 4.527, 'est': 0.0, 'det': 13.596, 'track': 18.137, 'ipc': 0.0, 'tick': 22.832}
+[RT_B1__proc0__r3] det ms per batch: {'1': 23.12, '2': 28.55, '3': 40.48, '4': 52.99} (forward {'1': 8.48, '2': 14.28, '3': 19.77, '4': 25.81})
+[RT_B1__proc0__r3] detector pre/post ms per batch: {'1': 4.04, '2': 7.45, '3': 10.91, '4': 14.29} / {'1': 10.55, '2': 6.77, '3': 9.73, '4': 12.81}
+[RT_B1__proc0__r3] HOTA 17.70±0.84 | DetA 17.62±0.72 | AssA 17.80±0.95 | LocA 90.22±0.14 | MOTA 18.88±0.81 | IDF1 30.59±1.14 | IDSW 17.50±1.12 | FP 104.75±7.33 | FN 12856.00±132.68
+[run ] RT_B1__proc1__r3: 
+[RT_B1__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B1__proc1__r3] wall 17.74 s | processed 1200/2040 (dropped 41.2%) | skip 0.0% of processed | throughput 67.6 FPS (demand 120.0) | batches {'1': 52, '2': 574}
+[RT_B1__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 2.049, 'est': 0.0, 'det': 14.382, 'track': 11.207, 'ipc': 0.226, 'tick': 0.066}
+[RT_B1__proc1__r3] det ms per batch: {'1': 18.02, '2': 28.43} (forward {'1': 8.46, '2': 14.33})
+[RT_B1__proc1__r3] detector pre/post ms per batch: {'1': 3.97, '2': 7.46} / {'1': 5.55, '2': 6.6}
+[RT_B1__proc1__r3] HOTA 44.90±0.37 | DetA 45.51±0.25 | AssA 44.41±0.50 | LocA 90.00±0.02 | MOTA 50.17±0.30 | IDF1 62.77±0.54 | IDSW 24.00±2.00 | FP 298.50±10.06 | FN 7648.50±45.20
+[run ] RT_B3_k2_fast__proc0__r3: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc0__r3] wall 17.74 s | processed 1885/2040 (dropped 7.6%) | skip 66.5% of processed | throughput 106.3 FPS (demand 120.0) | batches {'1': 41, '2': 295}
+[RT_B3_k2_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.178, 'est': 1.728, 'det': 4.963, 'track': 3.022, 'ipc': 0.0, 'tick': 5.075}
+[RT_B3_k2_fast__proc0__r3] det ms per batch: {'1': 19.16, '2': 29.05} (forward {'1': 8.5, '2': 14.27})
+[RT_B3_k2_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.07, '2': 7.55} / {'1': 6.53, '2': 7.17}
+[RT_B3_k2_fast__proc0__r3] HOTA 64.68±0.32 | DetA 64.87±0.01 | AssA 64.69±0.63 | LocA 88.44±0.09 | MOTA 74.16±0.18 | IDF1 79.64±0.71 | IDSW 23.75±2.86 | FP 571.75±8.11 | FN 3537.75±30.44
+[run ] RT_B3_k2_fast__proc1__r3: --policy periodic_est --k 2 --skip_oru False
+[RT_B3_k2_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 2, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k2_fast__proc1__r3] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 66.6% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 350, '2': 165}
+[RT_B3_k2_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.529, 'det': 5.182, 'track': 2.865, 'ipc': 0.103, 'tick': 0.05}
+[RT_B3_k2_fast__proc1__r3] det ms per batch: {'1': 16.76, '2': 28.45} (forward {'1': 8.55, '2': 14.34})
+[RT_B3_k2_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.05, '2': 7.39} / {'1': 4.1, '2': 6.67}
+[RT_B3_k2_fast__proc1__r3] HOTA 70.00±0.76 | DetA 70.18±0.74 | AssA 70.09±0.68 | LocA 88.33±0.69 | MOTA 80.96±0.09 | IDF1 83.45±0.43 | IDSW 22.00±0.00 | FP 589.25±3.70 | FN 2434.75±10.69
+[run ] RT_B3_k3_fast__proc0__r3: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc0__r3] wall 17.74 s | processed 2032/2040 (dropped 0.4%) | skip 75.0% of processed | throughput 114.5 FPS (demand 120.0) | batches {'1': 497, '2': 6}
+[RT_B3_k3_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.008, 'est': 2.17, 'det': 4.271, 'track': 2.447, 'ipc': 0.0, 'tick': 4.768}
+[RT_B3_k3_fast__proc0__r3] det ms per batch: {'1': 17.1, '2': 30.09} (forward {'1': 8.42, '2': 14.32})
+[RT_B3_k3_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.06, '2': 7.44} / {'1': 4.57, '2': 8.27}
+[RT_B3_k3_fast__proc0__r3] HOTA 68.48±0.66 | DetA 68.17±0.39 | AssA 68.99±1.29 | LocA 88.39±0.12 | MOTA 78.03±0.38 | IDF1 82.60±1.28 | IDSW 21.75±3.11 | FP 639.75±15.61 | FN 2853.50±52.13
+[run ] RT_B3_k3_fast__proc1__r3: --policy periodic_est --k 3 --skip_oru False
+[RT_B3_k3_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k3_fast__proc1__r3] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 74.9% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 511}
+[RT_B3_k3_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 1.856, 'det': 4.129, 'track': 2.355, 'ipc': 0.087, 'tick': 0.046}
+[RT_B3_k3_fast__proc1__r3] det ms per batch: {'1': 16.47} (forward {'1': 8.45})
+[RT_B3_k3_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.03} / {'1': 3.93}
+[RT_B3_k3_fast__proc1__r3] HOTA 69.39±0.86 | DetA 69.05±0.38 | AssA 69.90±1.34 | LocA 88.66±0.06 | MOTA 78.79±0.57 | IDF1 83.24±1.21 | IDSW 21.25±3.90 | FP 631.50±6.06 | FN 2740.50±80.54
+[run ] RT_B3_k4_fast__proc0__r3: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc0__r3] wall 17.72 s | processed 1940/2040 (dropped 4.9%) | skip 80.0% of processed | throughput 109.5 FPS (demand 120.0) | batches {'1': 201, '2': 94}
+[RT_B3_k4_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.178, 'est': 3.194, 'det': 3.406, 'track': 2.799, 'ipc': 0.0, 'tick': 6.305}
+[RT_B3_k4_fast__proc0__r3] det ms per batch: {'1': 18.76, '2': 30.18} (forward {'1': 8.56, '2': 14.47})
+[RT_B3_k4_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.18, '2': 7.42} / {'1': 5.94, '2': 8.23}
+[RT_B3_k4_fast__proc0__r3] HOTA 61.36±0.85 | DetA 60.38±0.59 | AssA 62.51±1.24 | LocA 88.31±0.16 | MOTA 68.03±0.90 | IDF1 75.80±1.53 | IDSW 20.75±1.09 | FP 686.75±18.51 | FN 4406.75±153.52
+[run ] RT_B3_k4_fast__proc1__r3: --policy periodic_est --k 4 --skip_oru False
+[RT_B3_k4_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k4_fast__proc1__r3] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 80.0% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 210, '2': 99}
+[RT_B3_k4_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 2.649, 'det': 3.146, 'track': 2.49, 'ipc': 0.08, 'tick': 0.047}
+[RT_B3_k4_fast__proc1__r3] det ms per batch: {'1': 17.11, '2': 28.48} (forward {'1': 8.55, '2': 14.37})
+[RT_B3_k4_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.23, '2': 7.39} / {'1': 4.26, '2': 6.67}
+[RT_B3_k4_fast__proc1__r3] HOTA 66.54±0.82 | DetA 64.56±0.53 | AssA 68.74±1.12 | LocA 88.25±0.06 | MOTA 73.32±0.88 | IDF1 80.83±1.42 | IDSW 18.75±4.76 | FP 698.25±9.09 | FN 3551.25±127.47
+[run ] RT_B3_k5_fast__proc0__r3: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc0__r3] wall 17.72 s | processed 1672/2040 (dropped 18.0%) | skip 83.2% of processed | throughput 94.3 FPS (demand 120.0) | batches {'1': 226, '2': 27}
+[RT_B3_k5_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.819, 'est': 4.366, 'det': 3.145, 'track': 3.27, 'ipc': 0.0, 'tick': 8.583}
+[RT_B3_k5_fast__proc0__r3] det ms per batch: {'1': 19.44, '2': 32.02} (forward {'1': 8.58, '2': 14.41})
+[RT_B3_k5_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.29, '2': 7.95} / {'1': 6.49, '2': 9.55}
+[RT_B3_k5_fast__proc0__r3] HOTA 51.08±0.26 | DetA 47.59±0.33 | AssA 54.92±0.53 | LocA 88.21±0.14 | MOTA 52.59±0.34 | IDF1 66.69±0.47 | IDSW 15.00±1.23 | FP 572.25±17.71 | FN 6997.25±68.49
+[run ] RT_B3_k5_fast__proc1__r3: --policy periodic_est --k 5 --skip_oru False
+[RT_B3_k5_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 5, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k5_fast__proc1__r3] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 83.3% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 340}
+[RT_B3_k5_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 3.596, 'det': 2.796, 'track': 2.809, 'ipc': 0.076, 'tick': 0.05}
+[RT_B3_k5_fast__proc1__r3] det ms per batch: {'1': 16.76} (forward {'1': 8.47})
+[RT_B3_k5_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.07} / {'1': 4.16}
+[RT_B3_k5_fast__proc1__r3] HOTA 64.20±0.55 | DetA 61.08±0.38 | AssA 67.61±0.70 | LocA 88.93±0.48 | MOTA 68.24±0.04 | IDF1 77.09±0.68 | IDSW 16.25±0.43 | FP 621.75±9.96 | FN 4442.75±16.02
+[run ] RT_B3_k6_fast__proc0__r3: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc0__r3] wall 17.72 s | processed 1482/2040 (dropped 27.4%) | skip 85.6% of processed | throughput 83.6 FPS (demand 120.0) | batches {'1': 207, '2': 3}
+[RT_B3_k6_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 1.839, 'est': 4.777, 'det': 2.893, 'track': 3.39, 'ipc': 0.0, 'tick': 10.126}
+[RT_B3_k6_fast__proc0__r3] det ms per batch: {'1': 20.29, '2': 29.62} (forward {'1': 8.57, '2': 14.34})
+[RT_B3_k6_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.43, '2': 7.66} / {'1': 7.15, '2': 7.53}
+[RT_B3_k6_fast__proc0__r3] HOTA 43.38±0.45 | DetA 38.79±0.20 | AssA 48.59±0.84 | LocA 88.00±0.05 | MOTA 42.03±0.24 | IDF1 58.37±0.53 | IDSW 16.25±2.17 | FP 519.50±19.63 | FN 8737.75±52.48
+[run ] RT_B3_k6_fast__proc1__r3: --policy periodic_est --k 6 --skip_oru False
+[RT_B3_k6_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_B3_k6_fast__proc1__r3] wall 17.72 s | processed 2038/2040 (dropped 0.1%) | skip 85.7% of processed | throughput 115.0 FPS (demand 120.0) | batches {'1': 292}
+[RT_B3_k6_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.001, 'est': 4.336, 'det': 2.419, 'track': 2.951, 'ipc': 0.077, 'tick': 0.05}
+[RT_B3_k6_fast__proc1__r3] det ms per batch: {'1': 16.89} (forward {'1': 8.47})
+[RT_B3_k6_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.05} / {'1': 4.3}
+[RT_B3_k6_fast__proc1__r3] HOTA 60.33±0.20 | DetA 56.41±0.09 | AssA 64.61±0.33 | LocA 88.72±0.03 | MOTA 62.30±0.10 | IDF1 72.64±0.06 | IDSW 18.50±0.87 | FP 662.75±20.35 | FN 5350.75±35.07
+[run ] RT_NCC0.75_k4_fast__proc0__r3: --policy ncc --k 4 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k4_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k4_fast__proc0__r3] wall 17.76 s | processed 988/2040 (dropped 51.6%) | skip 66.1% of processed | throughput 55.6 FPS (demand 120.0) | batches {'1': 67, '2': 71, '3': 26, '4': 12}
+[RT_NCC0.75_k4_fast__proc0__r3] ms per processed frame: {'decision': 5.117, 'advance': 1.965, 'est': 3.182, 'det': 5.541, 'track': 5.109, 'ipc': 0.0, 'tick': 15.553}
+[RT_NCC0.75_k4_fast__proc0__r3] det ms per batch: {'1': 21.63, '2': 32.3, '3': 42.03, '4': 53.31} (forward {'1': 8.9, '2': 14.49, '3': 19.81, '4': 25.81})
+[RT_NCC0.75_k4_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.67, '2': 8.25, '3': 11.53, '4': 14.69} / {'1': 7.96, '2': 9.47, '3': 10.62, '4': 12.74}
+[RT_NCC0.75_k4_fast__proc0__r3] HOTA 32.78±0.83 | DetA 30.87±0.69 | AssA 34.87±1.02 | LocA 88.31±0.10 | MOTA 33.55±0.90 | IDF1 49.54±1.31 | IDSW 14.25±2.86 | FP 337.50±18.57 | FN 10279.00±148.16
+[skip] RT_NCC0.75_k4_fast tracker_procs=1 is unsupported
+[run ] RT_NCC0.75_k6_fast__proc0__r3: --policy ncc --k 6 --sim_thresh 0.75 --skip_oru False
+[RT_NCC0.75_k6_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=realtime, policy={'name': 'ncc', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[RT_NCC0.75_k6_fast__proc0__r3] wall 17.76 s | processed 999/2040 (dropped 51.0%) | skip 74.5% of processed | throughput 56.2 FPS (demand 120.0) | batches {'1': 74, '2': 44, '3': 11, '4': 15}
+[RT_NCC0.75_k6_fast__proc0__r3] ms per processed frame: {'decision': 4.989, 'advance': 2.649, 'est': 3.896, 'det': 4.446, 'track': 4.34, 'ipc': 0.0, 'tick': 16.04}
+[RT_NCC0.75_k6_fast__proc0__r3] det ms per batch: {'1': 22.81, '2': 33.61, '3': 43.1, '4': 53.43} (forward {'1': 8.92, '2': 14.52, '3': 19.8, '4': 25.78})
+[RT_NCC0.75_k6_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.86, '2': 8.18, '3': 11.92, '4': 14.4} / {'1': 8.93, '2': 10.77, '3': 11.31, '4': 13.18}
+[RT_NCC0.75_k6_fast__proc0__r3] HOTA 31.58±0.89 | DetA 28.37±0.72 | AssA 35.20±1.09 | LocA 87.70±0.08 | MOTA 30.52±0.95 | IDF1 46.76±1.31 | IDSW 11.50±1.12 | FP 382.50±8.85 | FN 10721.50±147.51
+[skip] RT_NCC0.75_k6_fast tracker_procs=1 is unsupported
+[run ] OFF_B1__proc0__r3: --mode offline
+[OFF_B1__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc0__r3] wall 41.55 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 49.1 FPS (demand 120.0) | batches {'1': 15, '2': 14, '3': 15, '4': 488}
+[OFF_B1__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 13.39, 'track': 6.766, 'ipc': 0.0, 'tick': 6.912}
+[OFF_B1__proc0__r3] det ms per batch: {'1': 23.46, '2': 28.64, '3': 40.84, '4': 53.18} (forward {'1': 8.49, '2': 14.34, '3': 19.86, '4': 25.97})
+[OFF_B1__proc0__r3] detector pre/post ms per batch: {'1': 4.03, '2': 7.39, '3': 10.98, '4': 14.16} / {'1': 10.88, '2': 6.87, '3': 9.93, '4': 12.99}
+[OFF_B1__proc0__r3] HOTA 75.55±0.00 | DetA 77.15±0.01 | AssA 74.20±0.00 | LocA 90.00±0.00 | MOTA 87.26±0.01 | IDF1 84.89±0.01 | IDSW 43.00±0.00 | FP 565.00±0.00 | FN 1429.50±1.50
+[run ] OFF_B1__proc1__r3: --mode offline
+[OFF_B1__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'none', 'k': 4, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=True, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B1__proc1__r3] wall 29.83 s | processed 2040/2040 (dropped 0.0%) | skip 0.0% of processed | throughput 68.4 FPS (demand 120.0) | batches {'1': 544, '2': 16, '3': 488}
+[OFF_B1__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 0.0, 'det': 14.277, 'track': 6.844, 'ipc': 0.178, 'tick': 0.009}
+[OFF_B1__proc1__r3] det ms per batch: {'1': 16.55, '2': 28.59, '3': 40.3} (forward {'1': 8.61, '2': 14.31, '3': 19.8})
+[OFF_B1__proc1__r3] detector pre/post ms per batch: {'1': 4.03, '2': 7.56, '3': 10.78} / {'1': 3.86, '2': 6.68, '3': 9.66}
+[OFF_B1__proc1__r3] HOTA 75.49±0.07 | DetA 77.15±0.01 | AssA 74.08±0.14 | LocA 90.01±0.01 | MOTA 87.27±0.02 | IDF1 84.83±0.10 | IDSW 43.25±0.43 | FP 562.25±0.43 | FN 1431.25±3.27
+[run ] OFF_B3_k3_fast__proc0__r3: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc0__r3] wall 14.06 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 145.1 FPS (demand 120.0) | batches {'1': 16, '2': 248}
+[OFF_B3_k3_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.962, 'det': 3.736, 'track': 2.413, 'ipc': 0.0, 'tick': 4.506}
+[OFF_B3_k3_fast__proc0__r3] det ms per batch: {'1': 23.19, '2': 29.23} (forward {'1': 8.51, '2': 14.33})
+[OFF_B3_k3_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.28, '2': 7.93} / {'1': 10.34, '2': 6.92}
+[OFF_B3_k3_fast__proc0__r3] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k3_fast__proc1__r3: --mode offline --policy periodic_est --k 3 --skip_oru False
+[OFF_B3_k3_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 3, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k3_fast__proc1__r3] wall 7.68 s | processed 2040/2040 (dropped 0.0%) | skip 74.9% of processed | throughput 265.7 FPS (demand 120.0) | batches {'1': 21, '2': 235, '3': 7}
+[OFF_B3_k3_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 1.738, 'det': 3.651, 'track': 2.35, 'ipc': 0.078, 'tick': 0.034}
+[OFF_B3_k3_fast__proc1__r3] det ms per batch: {'1': 21.64, '2': 28.54, '3': 40.86} (forward {'1': 8.59, '2': 14.3, '3': 20.0})
+[OFF_B3_k3_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.07, '2': 7.41, '3': 11.11} / {'1': 8.91, '2': 6.79, '3': 9.69}
+[OFF_B3_k3_fast__proc1__r3] HOTA 69.86±0.00 | DetA 69.24±0.00 | AssA 70.66±0.00 | LocA 88.64±0.00 | MOTA 79.05±0.00 | IDF1 83.91±0.00 | IDSW 19.00±0.00 | FP 637.00±0.00 | FN 2695.00±0.00
+[run ] OFF_B3_k6_fast__proc0__r3: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc0__r3] wall 18.62 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 109.6 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.686, 'det': 2.245, 'track': 3.05, 'ipc': 0.0, 'tick': 7.843}
+[OFF_B3_k6_fast__proc0__r3] det ms per batch: {'1': 21.73, '2': 28.99, '3': 40.74} (forward {'1': 8.69, '2': 14.31, '3': 19.82})
+[OFF_B3_k6_fast__proc0__r3] detector pre/post ms per batch: {'1': 4.39, '2': 7.93, '3': 11.1} / {'1': 8.53, '2': 6.7, '3': 9.77}
+[OFF_B3_k6_fast__proc0__r3] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] OFF_B3_k6_fast__proc1__r3: --mode offline --policy periodic_est --k 6 --skip_oru False
+[OFF_B3_k6_fast__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast__proc1__r3] wall 5.9 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 345.9 FPS (demand 120.0) | batches {'1': 258, '2': 17}
+[OFF_B3_k6_fast__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.298, 'det': 2.436, 'track': 3.011, 'ipc': 0.071, 'tick': 0.044}
+[OFF_B3_k6_fast__proc1__r3] det ms per batch: {'1': 17.32, '2': 29.44} (forward {'1': 8.54, '2': 14.32})
+[OFF_B3_k6_fast__proc1__r3] detector pre/post ms per batch: {'1': 4.09, '2': 7.53} / {'1': 4.64, '2': 7.54}
+[OFF_B3_k6_fast__proc1__r3] HOTA 60.34±0.22 | DetA 56.37±0.02 | AssA 64.67±0.45 | LocA 88.74±0.00 | MOTA 62.25±0.02 | IDF1 72.92±0.54 | IDSW 18.75±0.43 | FP 651.00±0.00 | FN 5369.25±3.03
+[run ] OFF_B3_k6_fast_noO7__proc0__r3: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc0__r3] wall 18.58 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 109.8 FPS (demand 120.0) | batches {'1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_noO7__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.653, 'det': 2.26, 'track': 3.053, 'ipc': 0.0, 'tick': 7.813}
+[OFF_B3_k6_fast_noO7__proc0__r3] det ms per batch: {'1': 21.85, '2': 29.17, '3': 41.04} (forward {'1': 8.71, '2': 14.35, '3': 19.79})
+[OFF_B3_k6_fast_noO7__proc0__r3] detector pre/post ms per batch: {'1': 4.43, '2': 7.89, '3': 11.26} / {'1': 8.57, '2': 6.87, '3': 9.93}
+[OFF_B3_k6_fast_noO7__proc0__r3] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[run ] OFF_B3_k6_fast_noO7__proc1__r3: --mode offline --policy periodic_est --k 6 --skip_oru False --cuda_graph 0 --switch_interval 0
+[OFF_B3_k6_fast_noO7__proc1__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=True, tracker_procs=True, use_cache=False, closed_form=True, cuda_graph=False, switch_interval=0.005
+[OFF_B3_k6_fast_noO7__proc1__r3] wall 5.89 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 346.2 FPS (demand 120.0) | batches {'1': 254, '2': 19}
+[OFF_B3_k6_fast_noO7__proc1__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.252, 'det': 2.424, 'track': 2.995, 'ipc': 0.07, 'tick': 0.045}
+[OFF_B3_k6_fast_noO7__proc1__r3] det ms per batch: {'1': 17.27, '2': 29.31} (forward {'1': 8.53, '2': 14.39})
+[OFF_B3_k6_fast_noO7__proc1__r3] detector pre/post ms per batch: {'1': 4.1, '2': 7.54} / {'1': 4.58, '2': 7.32}
+[OFF_B3_k6_fast_noO7__proc1__r3] HOTA 60.34±0.22 | DetA 56.37±0.02 | AssA 64.67±0.45 | LocA 88.74±0.00 | MOTA 62.25±0.02 | IDF1 72.92±0.54 | IDSW 18.75±0.43 | FP 651.00±0.00 | FN 5369.25±3.03
+[run ] OFF_B3_k6_fast_sync__proc0__r3: --mode offline --policy periodic_est --k 6 --skip_oru False --async_gpu 0
+[OFF_B3_k6_fast_sync__proc0__r3] 4 x VNTraffic (510 frames, 30 FPS), mode=offline, policy={'name': 'periodic_est', 'k': 6, 'sim_thresh': 0.75, 'afd': True, 'drops_count': False}, skip_mode=V1, skip_oru=False, fp16=True, async_gpu=False, tracker_procs=False, use_cache=False, closed_form=True, cuda_graph=True, switch_interval=0.0005
+[OFF_B3_k6_fast_sync__proc0__r3] wall 19.86 s | processed 2040/2040 (dropped 0.0%) | skip 85.7% of processed | throughput 102.7 FPS (demand 120.0) | batches {'0': 384, '1': 75, '2': 2, '3': 71}
+[OFF_B3_k6_fast_sync__proc0__r3] ms per processed frame: {'decision': 0.0, 'advance': 0.0, 'est': 4.443, 'det': 2.115, 'track': 3.067, 'ipc': 0.0, 'tick': 9.727}
+[OFF_B3_k6_fast_sync__proc0__r3] det ms per batch: {'1': 18.18, '2': 29.04, '3': 40.76} (forward {'1': 8.64, '2': 14.33, '3': 19.86})
+[OFF_B3_k6_fast_sync__proc0__r3] detector pre/post ms per batch: {'1': 4.16, '2': 7.69, '3': 10.98} / {'1': 5.31, '2': 6.94, '3': 9.84}
+[OFF_B3_k6_fast_sync__proc0__r3] HOTA 60.50±0.17 | DetA 56.34±0.01 | AssA 65.05±0.36 | LocA 88.75±0.01 | MOTA 62.21±0.02 | IDF1 73.50±0.52 | IDSW 17.50±0.87 | FP 651.75±0.43 | FN 5377.00±3.46
+[skip] OFF_B3_k6_fast_sync tracker_procs=1 is unsupported
+/usr/lib/python3/dist-packages/scipy/__init__.py:146: UserWarning: A NumPy version >=1.17.3 and <1.25.0 is required for this version of SciPy (detected version 1.26.4
+  warnings.warn(f"A NumPy version >={np_minversion} and <{np_maxversion}"
+Loading /home/orin/emo/engines/yolov5x_b1.engine for TensorRT inference...
+[12/01/2026-12:25:36] [TRT] [I] Loaded engine size: 168 MiB
+[12/01/2026-12:25:36] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-12:25:36] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +25, now: CPU 1, GPU 190 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b2.engine for TensorRT inference...
+[12/01/2026-12:25:36] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-12:25:37] [TRT] [I] Loaded engine size: 167 MiB
+[12/01/2026-12:25:37] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-12:25:37] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +50, now: CPU 2, GPU 405 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b3.engine for TensorRT inference...
+[12/01/2026-12:25:37] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-12:25:37] [TRT] [I] Loaded engine size: 168 MiB
+[12/01/2026-12:25:37] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-12:25:37] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +74, now: CPU 3, GPU 644 (MiB)
+Loading /home/orin/emo/engines/yolov5x_b4.engine for TensorRT inference...
+[12/01/2026-12:25:37] [TRT] [I] The logger passed into createInferRuntime differs from one already provided for an existing builder, runtime, or refitter. Uses of the global logger, returned by nvinfer1::getLogger(), will return the existing value.
+[12/01/2026-12:25:37] [TRT] [I] Loaded engine size: 167 MiB
+[12/01/2026-12:25:37] [TRT] [W] Using an engine plan file across different models of devices is not recommended and is likely to affect performance or even cause errors.
+[12/01/2026-12:25:37] [TRT] [I] [MemUsageChange] TensorRT-managed allocation in IExecutionContext creation: CPU +1, GPU +99, now: CPU 4, GPU 908 (MiB)
+Traceback (most recent call last):
+  File "/home/orin/emo/EmoOcSortJetson/tools/run_multi.py", line 337, in <module>
+    main()
+  File "/home/orin/emo/EmoOcSortJetson/tools/run_multi.py", line 318, in main
+    run_experiment(a, tracker_pool)
+  File "/home/orin/emo/EmoOcSortJetson/tools/run_multi.py", line 156, in run_experiment
+    det.warmup(b, 3)
+  File "/home/orin/emo/EmoOcSortJetson/emo_ocsort/detector.py", line 157, in warmup
+    self(dummy)
+  File "/home/orin/emo/tracking/lib/python3.10/site-packages/torch/utils/_contextlib.py", line 120, in decorate_context
+    return func(*args, **kwargs)
+  File "/home/orin/emo/EmoOcSortJetson/emo_ocsort/detector.py", line 138, in __call__
+    pred = self._forward(x)
+  File "/home/orin/emo/EmoOcSortJetson/emo_ocsort/detector.py", line 107, in _forward
+    raise ValueError(f"no TensorRT engine for batch {x.shape[0]} (have {sorted(self.engines)})")
+ValueError: no TensorRT engine for batch 5 (have [1, 2, 3, 4])

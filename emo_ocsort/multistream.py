@@ -37,10 +37,10 @@ def predecode(path, max_frames=None):
 
 
 class Stream:
-    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg):
+    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg, tracker=None):
         self.sid, self.frames, self.fps, self.offset_s = sid, frames, fps, offset_s
         self.n = len(frames)
-        self.tracker = OCSortTracker(**tracker_cfg)
+        self.tracker = tracker if tracker is not None else OCSortTracker(**tracker_cfg)
         self.policy = SkipPolicy(fps=fps, **(policy_cfg or {"name": "none"}))
         self.last = -1            # index of the last processed frame (0-based)
         self.rows = []            # MOT rows (frame ids 1-based)
@@ -59,23 +59,57 @@ class Stream:
 
 class MultiStreamRunner:
     def __init__(self, frames, fps, n_streams, offsets_s, detector, tracker_cfg, policy_cfg, mode="realtime",
-                 async_gpu=False, closed_form_advance=True):
+                 async_gpu=False, closed_form_advance=True, tracker_procs=False, remote_trackers=None,
+                 record_frame_events=False):
         if mode not in ("offline", "realtime"):
             raise ValueError("mode must be offline or realtime")
+        if tracker_procs and not async_gpu:
+            raise ValueError("tracker_procs requires async_gpu=True")
+        if tracker_procs and (policy_cfg or {}).get("name", "none") == "ncc":
+            raise ValueError("tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
         self.mode, self.detector, self.fps = mode, detector, fps
         self.async_gpu, self.closed_form = async_gpu, closed_form_advance
-        self.streams = [Stream(i, frames, fps, offsets_s[i], tracker_cfg, policy_cfg) for i in range(n_streams)]
+        self.tracker_procs = bool(tracker_procs)
+        self.record_frame_events = bool(record_frame_events)
+        self._tracker_pool = None
+        self._owns_tracker_pool = False
+        if self.tracker_procs and remote_trackers is None:
+            from .tracker_proc import TrackerProcessPool
+            self._tracker_pool = TrackerProcessPool(n_streams, tracker_cfg)
+            self._owns_tracker_pool = True
+            remote_trackers = self._tracker_pool.trackers
+        elif self.tracker_procs and hasattr(remote_trackers, "trackers"):
+            self._tracker_pool = remote_trackers
+            remote_trackers = remote_trackers.trackers
+        if self.tracker_procs and len(remote_trackers) != n_streams:
+            raise ValueError("remote_trackers must contain one worker per stream")
+        self.streams = [Stream(i, frames, fps, offsets_s[i], tracker_cfg, policy_cfg,
+                               tracker=remote_trackers[i] if self.tracker_procs else None)
+                        for i in range(n_streams)]
         self.ticks = []
+        self.frame_events = []
+
+    def _record_drops(self, s, idx, gap, now_fn):
+        if not gap or not self.record_frame_events:
+            return
+        dropped_at = now_fn()
+        for frame_idx in range(idx - gap, idx):
+            arrival = s.offset_s + frame_idx / s.fps
+            self.frame_events.append({"type": "dropped", "sid": s.sid, "frame": frame_idx + 1,
+                                      "arrival_s": arrival, "event_s": dropped_at})
 
     # ------------------------------------------------------------------ one tick
     def process(self, items, now_fn):
         """items: list of (stream, idx, n_dropped_before). Returns the tick record."""
         t0 = time.perf_counter()
         rec = {"n_streams": len(items), "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
-               "est_ms": 0.0, "det_ms": 0.0, "det_infer_ms": 0.0, "track_ms": 0.0, "batch": 0}
+               "est_ms": 0.0, "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
+               "det_post_ms": 0.0, "track_ms": 0.0,
+               "ipc_ms": 0.0, "batch": 0}
         to_detect, to_skip = [], []
         for s, idx, gap in items:
             if gap:
+                self._record_drops(s, idx, gap, now_fn)
                 ta = time.perf_counter()
                 s.tracker.advance(gap, self.closed_form)
                 s.policy.note_dropped(gap)
@@ -97,7 +131,9 @@ class MultiStreamRunner:
             td = time.perf_counter()
             dets = self.detector([s.frames[idx] for s, idx, _ in to_detect])
             rec["det_ms"] = 1e3 * (time.perf_counter() - td)
-            rec["det_infer_ms"] = self.detector.last_timing["infer_ms"]
+            rec["det_pre_ms"] = self.detector.last_timing.get("pre_ms", 0.0)
+            rec["det_infer_ms"] = self.detector.last_timing.get("infer_ms", 0.0)
+            rec["det_post_ms"] = self.detector.last_timing.get("post_ms", 0.0)
             rec["batch"] = len(to_detect)
             for (s, idx, info), d in zip(to_detect, dets):
                 tt = time.perf_counter()
@@ -112,8 +148,16 @@ class MultiStreamRunner:
         s.last = idx
         s.emit(idx, tracks)
         arrival = s.offset_s + idx / s.fps
-        s.log.append({"frame": idx + 1, "skipped": skipped, "sim": info["sim"],
-                      "latency_ms": 1e3 * (now_fn() - arrival) if self.mode == "realtime" else None})
+        completed = now_fn()
+        latency = 1e3 * (completed - arrival) if self.mode == "realtime" else None
+        log_row = {"frame": idx + 1, "skipped": skipped, "sim": info["sim"], "latency_ms": latency}
+        if self.record_frame_events and self.mode == "realtime":
+            log_row.update({"arrival_s": arrival, "completed_s": completed})
+        s.log.append(log_row)
+        if self.mode == "realtime" and self.record_frame_events:
+            self.frame_events.append({"type": "processed", "sid": s.sid, "frame": idx + 1,
+                                      "arrival_s": arrival, "event_s": completed,
+                                      "latency_ms": latency})
 
     # ------------------------------------------------------------------ asynchronous loop (O4)
     def _next_item(self, s, t, start_frame):
@@ -133,6 +177,9 @@ class MultiStreamRunner:
         trackers and policies. A stream waiting for its detection is busy: frames arriving meanwhile are dropped
         (real-time) or wait (offline). While the GPU works on one batch, this thread handles skipped frames,
         tracker updates of the previous batch and the decisions that form the next batch."""
+        if self.tracker_procs:
+            return self._run_async_tracker_procs(now)
+
         from concurrent.futures import ThreadPoolExecutor, wait
 
         pool = ThreadPoolExecutor(max_workers=1)
@@ -142,16 +189,19 @@ class MultiStreamRunner:
         def det_job(frames):
             t = time.perf_counter()
             d = self.detector(frames)
-            return d, 1e3 * (time.perf_counter() - t), self.detector.last_timing["infer_ms"]
+            return d, 1e3 * (time.perf_counter() - t), dict(self.detector.last_timing)
 
         while True:
             worked = False
             # 1. finished detection batch -> tracker updates (CPU)
             if inflight is not None and inflight[0].done():
-                dets, det_ms, infer_ms = inflight[0].result()
+                dets, det_ms, det_timing = inflight[0].result()
                 rec = {"n_streams": len(inflight[1]), "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
-                       "est_ms": 0.0, "det_ms": det_ms, "det_infer_ms": infer_ms, "track_ms": 0.0,
-                       "batch": len(inflight[1])}
+                       "est_ms": 0.0, "det_ms": det_ms,
+                       "det_pre_ms": det_timing.get("pre_ms", 0.0),
+                       "det_infer_ms": det_timing.get("infer_ms", 0.0),
+                       "det_post_ms": det_timing.get("post_ms", 0.0), "track_ms": 0.0,
+                       "ipc_ms": 0.0, "batch": len(inflight[1])}
                 t0 = time.perf_counter()
                 for (s, idx, info), d in zip(inflight[1], dets):
                     tt = time.perf_counter()
@@ -165,7 +215,8 @@ class MultiStreamRunner:
             # 2. free streams with a new frame -> decision; skipped frames are finished right away
             t = now()
             rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0, "est_ms": 0.0,
-                   "det_ms": 0.0, "det_infer_ms": 0.0, "track_ms": 0.0, "batch": 0}
+                   "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
+                   "det_post_ms": 0.0, "track_ms": 0.0, "ipc_ms": 0.0, "batch": 0}
             t0 = time.perf_counter()
             for s in self.streams:
                 if s.sid in busy:
@@ -176,6 +227,7 @@ class MultiStreamRunner:
                 idx, gap = nxt
                 rec["n_streams"] += 1
                 if gap:
+                    self._record_drops(s, idx, gap, now)
                     ta = time.perf_counter()
                     s.tracker.advance(gap, self.closed_form)
                     s.policy.note_dropped(gap)
@@ -215,6 +267,158 @@ class MultiStreamRunner:
                 elif self.mode == "realtime":
                     time.sleep(timeout)
         pool.shutdown()
+
+    def _run_async_tracker_procs(self, now):
+        """Overlap batched detection with one ordered tracker worker per stream."""
+        from concurrent.futures import ThreadPoolExecutor
+        import multiprocessing as mp
+        from multiprocessing.connection import wait as wait_connections
+
+        from .tracker_proc import TrackerWorkerError
+
+        executor = ThreadPoolExecutor(max_workers=1)
+        ctx = mp.get_context("spawn")
+        notify_read, notify_write = ctx.Pipe(duplex=False)
+        trackers = [s.tracker for s in self.streams]
+        start = {s.sid: round(s.offset_s * s.fps) for s in self.streams}
+        busy, active = set(), {}
+        pending_detect = []
+        inflight = None
+
+        def det_job(frames):
+            started = time.perf_counter()
+            dets = self.detector(frames)
+            return dets, 1e3 * (time.perf_counter() - started), dict(self.detector.last_timing)
+
+        def signal_done(_future):
+            try:
+                notify_write.send_bytes(b"d")
+            except (BrokenPipeError, EOFError, OSError):
+                pass
+
+        try:
+            while True:
+                worked = False
+
+                # A completed detect batch queues ordered tracker updates. Any preceding
+                # advance command remains ahead of update in that stream's pipe.
+                if inflight is not None and inflight[0].done():
+                    future, states = inflight
+                    dets, det_ms, det_timing = future.result()
+                    det_rec = {"n_streams": len(states), "dropped": 0, "decision_ms": 0.0,
+                               "advance_ms": 0.0, "est_ms": 0.0, "det_ms": det_ms,
+                               "det_pre_ms": det_timing.get("pre_ms", 0.0),
+                               "det_infer_ms": det_timing.get("infer_ms", 0.0),
+                               "det_post_ms": det_timing.get("post_ms", 0.0),
+                               "track_ms": 0.0, "ipc_ms": 0.0,
+                               "batch": len(states), "tick_ms": 0.0}
+                    self.ticks.append(det_rec)
+                    for state, det in zip(states, dets):
+                        state["det_rec"] = det_rec
+                        req_id = state["stream"].tracker.send_update(
+                            det, state["stream"].frames[state["idx"]].shape[:2], self.t0
+                        )
+                        state["commands"][req_id] = "update"
+                    inflight, worked = None, True
+
+                # Consume tracker acknowledgements without blocking the event loop.
+                for s in self.streams:
+                    for req_id, command, tracks, parts, ipc_ms, completed_s in s.tracker.poll_results():
+                        state = active.get(s.sid)
+                        if state is None or req_id not in state["commands"]:
+                            raise TrackerWorkerError(f"unexpected tracker result for stream {s.sid}")
+                        expected = state["commands"].pop(req_id)
+                        if command != expected:
+                            raise TrackerWorkerError(f"unexpected {command} response for stream {s.sid}")
+                        rec = state["det_rec"] if command == "update" else state["rec"]
+                        for key, value in parts.items():
+                            rec[key] += value
+                        rec["ipc_ms"] += ipc_ms
+                        worked = True
+                        if command in ("update", "skip", "advance_skip"):
+                            completed_now = (lambda value=completed_s: value) if completed_s is not None else now
+                            self._finish(s, state["idx"], tracks, state["skipped"],
+                                         state["info"], rec, completed_now)
+                            active.pop(s.sid)
+                            busy.discard(s.sid)
+
+                # Each stream keeps ordered commands in its own pipe. A busy worker
+                # blocks only that stream; other streams can continue and form a new batch.
+                t = now()
+                rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
+                       "est_ms": 0.0, "det_ms": 0.0, "det_pre_ms": 0.0,
+                       "det_infer_ms": 0.0, "det_post_ms": 0.0, "track_ms": 0.0,
+                       "ipc_ms": 0.0, "batch": 0}
+                t0 = time.perf_counter()
+                detect_states = []
+                for s in self.streams:
+                    if s.sid in busy:
+                        continue
+                    nxt = self._next_item(s, t, start[s.sid])
+                    if nxt is None:
+                        continue
+                    idx, gap = nxt
+                    rec["n_streams"] += 1
+                    if gap:
+                        self._record_drops(s, idx, gap, now)
+                        s.policy.note_dropped(gap)
+                        s.dropped += gap
+                        rec["dropped"] += gap
+                    skip, info = s.policy.decide(s.frames[idx], idx + 1, s.tracker)
+                    rec["decision_ms"] += info["decision_ms"]
+                    state = {"stream": s, "idx": idx, "gap": gap, "skipped": skip,
+                             "info": info, "rec": rec, "commands": {}}
+                    active[s.sid] = state
+                    busy.add(s.sid)
+                    if skip:
+                        req_id = (s.tracker.send_advance_skip(gap, self.closed_form, self.t0)
+                                  if gap else s.tracker.send_skip(self.t0))
+                        state["commands"][req_id] = "advance_skip" if gap else "skip"
+                    else:
+                        if gap:
+                            req_id = s.tracker.send_advance(gap, self.closed_form, self.t0)
+                            state["commands"][req_id] = "advance"
+                        detect_states.append(state)
+
+                rec["batch"] = 0
+                if rec["n_streams"]:
+                    rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
+                    self.ticks.append(rec)
+                    worked = True
+                pending_detect.extend(detect_states)
+
+                if inflight is None and pending_detect:
+                    states = pending_detect
+                    pending_detect = []
+                    future = executor.submit(
+                        det_job,
+                        [state["stream"].frames[state["idx"]] for state in states],
+                    )
+                    future.add_done_callback(signal_done)
+                    inflight = (future, states)
+                    worked = True
+
+                if all(s.done for s in self.streams) and inflight is None and not active:
+                    break
+
+                if not worked:
+                    handles = [notify_read] + [tracker.conn for tracker in trackers]
+                    timeout = None
+                    if self.mode == "realtime":
+                        next_arrivals = [s.offset_s + (s.last + 1) / s.fps
+                                         for s in self.streams
+                                         if not s.done and s.sid not in busy]
+                        if next_arrivals:
+                            timeout = max(0.0, min(next_arrivals) - now())
+                    wait_connections(handles, timeout=timeout)
+                    if notify_read.poll():
+                        notify_read.recv_bytes()
+        finally:
+            executor.shutdown(wait=True, cancel_futures=True)
+            notify_read.close()
+            notify_write.close()
+            if self._owns_tracker_pool and self._tracker_pool is not None:
+                self._tracker_pool.close()
 
     # ------------------------------------------------------------------ main loops
     def run(self):
@@ -256,9 +460,10 @@ class MultiStreamRunner:
         n_skip = sum(r["skipped"] for s in self.streams for r in s.log)
         # async: CPU events have batch 0 and are not detection ticks; keep only real batches in the histogram
         batches = [r["batch"] for r in T if not (self.async_gpu and r["batch"] == 0)]
-        sm = lambda k: round(float(np.sum([r[k] for r in T])) / max(n_proc, 1), 3)  # noqa: E731  ms per processed frame
+        sm = lambda k: round(float(np.sum([r.get(k, 0.0) for r in T])) / max(n_proc, 1), 3)  # noqa: E731
         out = {
             "mode": self.mode, "async_gpu": self.async_gpu, "closed_form_advance": self.closed_form,
+            "tracker_procs": self.tracker_procs,
             # async: "tick" = main-thread CPU time only (the detection runs in the worker thread)
             "streams": len(self.streams), "wall_s": round(self.wall_s, 2), "ticks": len(T),
             "frames_total": n_total, "frames_processed": n_proc, "frames_dropped": n_total - n_proc,
@@ -267,20 +472,38 @@ class MultiStreamRunner:
             "detect_ratio_of_all": round((n_proc - n_skip) / n_total, 4),
             "throughput_fps": round(n_proc / self.wall_s, 1),
             "demand_fps": round(sum(s.fps for s in self.streams), 1),
+            "det_busy_ratio": round(float(np.sum([r.get("det_ms", 0.0) for r in T])) /
+                                     max(self.wall_s * 1e3, 1e-9), 4),
             "batch_hist": {str(b): batches.count(b) for b in sorted(set(batches))},
             "ms_per_processed_frame": {k.replace("_ms", ""): sm(k) for k in
-                                       ("decision_ms", "advance_ms", "est_ms", "det_ms", "track_ms", "tick_ms")},
+                                       ("decision_ms", "advance_ms", "est_ms", "det_ms", "track_ms", "ipc_ms", "tick_ms")},
             "det_ms_per_batch": {str(b): round(float(np.mean([r["det_ms"] for r in T if r["batch"] == b])), 2)
                                  for b in sorted(set(batches)) if b > 0},
             "det_infer_ms_per_batch": {str(b): round(float(np.mean([r["det_infer_ms"] for r in T if r["batch"] == b])), 2)
                                        for b in sorted(set(batches)) if b > 0},
+            "det_pre_ms_per_batch": {str(b): round(float(np.mean([r.get("det_pre_ms", 0.0) for r in T
+                                                                     if r["batch"] == b])), 2)
+                                     for b in sorted(set(batches)) if b > 0},
+            "det_post_ms_per_batch": {str(b): round(float(np.mean([r.get("det_post_ms", 0.0) for r in T
+                                                                      if r["batch"] == b])), 2)
+                                      for b in sorted(set(batches)) if b > 0},
             "per_stream": [],
         }
+        all_latency = []
         for s in self.streams:
             lat = [r["latency_ms"] for r in s.log if r["latency_ms"] is not None]
+            all_latency.extend(lat)
             out["per_stream"].append({
                 "sid": s.sid, "offset_s": s.offset_s, "processed": len(s.log), "dropped": s.dropped,
                 "skipped": sum(r["skipped"] for r in s.log),
                 "latency_ms_mean": round(float(np.mean(lat)), 1) if lat else None,
-                "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None})
+                "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None,
+                "latency_ms_p99": round(float(np.percentile(lat, 99)), 1) if lat else None,
+                "latency_ms_max": round(float(np.max(lat)), 1) if lat else None})
+        out["latency_ms_mean"] = round(float(np.mean(all_latency)), 1) if all_latency else None
+        out["latency_ms_p95"] = round(float(np.percentile(all_latency, 95)), 1) if all_latency else None
+        out["latency_ms_p99"] = round(float(np.percentile(all_latency, 99)), 1) if all_latency else None
+        out["latency_ms_max"] = round(float(np.max(all_latency)), 1) if all_latency else None
+        if self.record_frame_events and self.mode == "realtime":
+            out["frame_events"] = self.frame_events
         return out

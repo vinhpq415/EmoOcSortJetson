@@ -364,6 +364,7 @@ def main():
     ap.add_argument("--frames", type=int, default=200)
     ap.add_argument("--video", default="VNTraffic", help="tên sequence hoặc đường dẫn video")
     ap.add_argument("--weights", default=None, help="override EMO_WEIGHTS")
+    ap.add_argument("--imgsz", type=int, nargs=2, default=[384, 640], help="detector input H W (multiple of 32)")
     ap.add_argument("--compare_accuracy", type=int, default=1, help="so box CPU vs GPU khi --mode both")
     ap.add_argument("--output", type=Path,
                     default=paths.output_root() / "phase6" / "detect_breakdown.json")
@@ -376,6 +377,7 @@ def main():
 
     report = {
         "source": str(video_p),
+        "input_hw": list(args.imgsz),
         "batches": args.batches,
         "warmup_frames": args.warmup,
         "measured_frames": len(frames),
@@ -385,7 +387,8 @@ def main():
     det_cpu = None
     det_gpu = None
     if args.mode in ("cpu", "both"):
-        det_cpu = YoloV5Detector(weights=args.weights, gpu_preprocess=False, gpu_postprocess=False)
+        det_cpu = YoloV5Detector(weights=args.weights, input_hw=tuple(args.imgsz),
+                                 gpu_preprocess=False, gpu_postprocess=False)
         report["weights"] = str(det_cpu.weights)
         report["backend"] = det_cpu.backend
         report["device"] = str(det_cpu.device)
@@ -394,7 +397,8 @@ def main():
         print_mode_table("cpu", report["modes"]["cpu"], CPU_STAGES)
 
     if args.mode in ("gpu", "both"):
-        det_gpu = YoloV5Detector(weights=args.weights, gpu_preprocess=True, gpu_postprocess=True)
+        det_gpu = YoloV5Detector(weights=args.weights, input_hw=tuple(args.imgsz),
+                                 gpu_preprocess=True, gpu_postprocess=True)
         report.setdefault("weights", str(det_gpu.weights))
         report.setdefault("backend", det_gpu.backend)
         report.setdefault("device", str(det_gpu.device))

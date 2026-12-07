@@ -89,6 +89,10 @@ def parse():
                     help="upload uint8 frames once and run letterbox/resize/pad/norm on GPU (0 = legacy CPU)")
     ap.add_argument("--gpu_postprocess", type=int, choices=[0, 1], default=0,
                     help="run batched GPU NMS and box rescale on GPU (0 = legacy CPU)")
+    ap.add_argument("--imgsz", type=int, nargs=2, default=[384, 640],
+                    help="detector input H W (must be multiple of 32; default 384 640)")
+    ap.add_argument("--weights", default=None,
+                    help="override EMO_WEIGHTS / default weights path or engine directory")
     ap.add_argument("--switch_interval", type=float, default=0.0005,
                     help="O7: sys.setswitchinterval in seconds (Python default 0.005); 0 = leave the default")
     ap.add_argument("--closed_form", type=int, choices=[0, 1], default=1,
@@ -197,7 +201,7 @@ def run_experiment(a, tracker_pool=None):
                            protocol=a.rtsp_protocol, codec=a.codec)
                 for i in range(a.streams)
             ]
-    det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
+    det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
     warmup_hw = None
@@ -209,7 +213,8 @@ def run_experiment(a, tracker_pool=None):
         det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
     else:
         from emo_ocsort.detector import YoloV5Detector
-        det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph),
+        det = YoloV5Detector(weights=a.weights, device=device, fp16=fp16,
+                             input_hw=tuple(a.imgsz), cuda_graph=bool(a.cuda_graph),
                              gpu_preprocess=bool(a.gpu_preprocess),
                              gpu_postprocess=bool(a.gpu_postprocess))
         for b in range(1, a.streams + 1):  # warm up every batch size that can occur
@@ -235,7 +240,8 @@ def run_experiment(a, tracker_pool=None):
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
-              "gpu_postprocess": bool(a.gpu_postprocess), "switch_interval_s": sys.getswitchinterval(),
+              "gpu_postprocess": bool(a.gpu_postprocess), "input_hw": list(a.imgsz),
+              "weights_override": a.weights, "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
               "tracker_procs": bool(a.tracker_procs), "pin_trackers": bool(a.pin_trackers),

@@ -418,7 +418,7 @@ class CvFileSource(ThreadedCaptureSource):
 def _mean_abs_diff(a, b):
     try:
         import numpy as np
-        return float(np.mean(np.abs(a.astype(np.int16) - b.astype(np.int16))))
+        return float(np.mean(np.abs(np.asarray(a, dtype=np.int16) - np.asarray(b, dtype=np.int16))))
     except ImportError:
         # Pure-Python fallback for small synthetic lists/arrays in unit tests
         if isinstance(a, list) and isinstance(b, list):

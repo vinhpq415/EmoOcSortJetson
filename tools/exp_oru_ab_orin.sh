@@ -35,6 +35,11 @@ export EMO_JETSON_CLOCKS_STATUS_FILE="$ROOT/$OUT_DIR/jetson_clocks_status.txt"
 
 # Giai đoạn 1: Offline trên cùng detection cache (loại nhiễu detector)
 if [ "$SKIP_CACHE" != "1" ]; then
+  CACHE_DIR="outputs/dets_cache/yolov5x_384x640_fp16_conf0.1_iou0.45_agn_c2-3-5-7"
+  if [ ! -f "$CACHE_DIR/VNTraffic.npz" ] || [ ! -f "$CACHE_DIR/AICC22-Custom.npz" ]; then
+    echo ">>> Tạo detection cache (VNTraffic, AICC22-Custom) qua run_single.py"
+    python3 tools/run_single.py --phase "$PHASE" --exp CACHE_BUILD --seqs VNTraffic AICC22-Custom
+  fi
   echo ">>> Giai đoạn 1: Offline A/B trên cùng detection cache (k=1,2,3,4,6)"
   for seq in VNTraffic AICC22-Custom; do
     for k in 1 2 3 4 6; do

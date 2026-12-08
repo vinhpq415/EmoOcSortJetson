@@ -164,7 +164,7 @@ class TestMultiStreamSourceAdapter(unittest.TestCase):
                 return [np.empty((0, 6), dtype=np.float32) for _ in frames]
 
         frames = [np.full((64, 64, 3), i, dtype=np.uint8) for i in range(6)]
-        trk_cfg = {"det_thresh": 0.3, "skip_mode": "v1", "skip_oru": False}
+        trk_cfg = {"det_thresh": 0.3, "skip_mode": "V1", "skip_oru": False}
         pol_cfg = {"name": "periodic_est", "k": 2}
 
         r_default = MultiStreamRunner(

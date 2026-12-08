@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 17.1,
+  "ticks": 438,
+  "frames_total": 510,
+  "frames_processed": 219,
+  "frames_dropped": 291,
+  "drop_ratio": 0.5706,
+  "skip_ratio_of_processed": 0.0,
+  "detect_ratio_of_all": 0.4294,
+  "throughput_fps": 12.8,
+  "demand_fps": 30.0,
+  "det_busy_ratio": 0.769,
+  "batch_hist": {
+    "1": 219
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 4.566,
+    "est": 0.0,
+    "det": 60.041,
+    "track": 16.997,
+    "ipc": 0.267,
+    "tick": 0.088
+  },
+  "det_ms_per_batch": {
+    "1": 60.04
+  },
+  "det_infer_ms_per_batch": {
+    "1": 50.58
+  },
+  "det_pre_ms_per_batch": {
+    "1": 5.18
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.23
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 219,
+      "dropped": 291,
+      "skipped": 0,
+      "latency_ms_mean": 94.9,
+      "latency_ms_p95": 108.8,
+      "latency_ms_p99": 112.6,
+      "latency_ms_max": 155.8
+    }
+  ],
+  "latency_ms_mean": 94.9,
+  "latency_ms_p95": 108.8,
+  "latency_ms_p99": 112.6,
+  "latency_ms_max": 155.8,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 510,
+  "t_start_wall": 1796723260.4881113,
+  "t_end_wall": 1796723277.587368,
+  "decode_ms_per_frame": 5.6,
+  "tracker_process_startup_s": 0.5490917940001054,
+  "tracker_worker_warmup_s": 0.0043618639999749576,
+  "tracker_worker_ping_ms": {
+    "mean": 0.302,
+    "max": 0.302,
+    "per_stream": [
+      0.302
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      155.78
+    ],
+    "first_frame_latency_ms_max": 155.78,
+    "startup_dropped_first_5_per_stream": [
+      6
+    ],
+    "startup_dropped_first_5_total": 6
+  },
+  "tracker_worker_pids": [
+    4168
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

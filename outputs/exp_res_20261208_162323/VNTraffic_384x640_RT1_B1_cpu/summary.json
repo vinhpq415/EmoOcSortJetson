@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 16.99,
+  "ticks": 1016,
+  "frames_total": 510,
+  "frames_processed": 508,
+  "frames_dropped": 2,
+  "drop_ratio": 0.0039,
+  "skip_ratio_of_processed": 0.0,
+  "detect_ratio_of_all": 0.9961,
+  "throughput_fps": 29.9,
+  "demand_fps": 30.0,
+  "det_busy_ratio": 0.4938,
+  "batch_hist": {
+    "1": 508
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.003,
+    "est": 0.0,
+    "det": 16.518,
+    "track": 6.695,
+    "ipc": 0.195,
+    "tick": 0.016
+  },
+  "det_ms_per_batch": {
+    "1": 16.52
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.58
+  },
+  "det_pre_ms_per_batch": {
+    "1": 3.97
+  },
+  "det_post_ms_per_batch": {
+    "1": 3.93
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 508,
+      "dropped": 2,
+      "skipped": 0,
+      "latency_ms_mean": 24.4,
+      "latency_ms_p95": 25.4,
+      "latency_ms_p99": 26.4,
+      "latency_ms_max": 121.8
+    }
+  ],
+  "latency_ms_mean": 24.4,
+  "latency_ms_p95": 25.4,
+  "latency_ms_p99": 26.4,
+  "latency_ms_max": 121.8,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 510,
+  "t_start_wall": 1796723098.3070834,
+  "t_end_wall": 1796723115.299425,
+  "decode_ms_per_frame": 5.61,
+  "tracker_process_startup_s": 0.550247453999873,
+  "tracker_worker_warmup_s": 0.0042164650001268456,
+  "tracker_worker_ping_ms": {
+    "mean": 0.32,
+    "max": 0.32,
+    "per_stream": [
+      0.32
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      121.83
+    ],
+    "first_frame_latency_ms_max": 121.83,
+    "startup_dropped_first_5_per_stream": [
+      2
+    ],
+    "startup_dropped_first_5_total": 2
+  },
+  "tracker_worker_pids": [
+    4030
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

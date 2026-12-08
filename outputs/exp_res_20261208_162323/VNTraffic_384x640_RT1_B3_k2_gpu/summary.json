@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 16.99,
+  "ticks": 678,
+  "frames_total": 510,
+  "frames_processed": 508,
+  "frames_dropped": 2,
+  "drop_ratio": 0.0039,
+  "skip_ratio_of_processed": 0.6654,
+  "detect_ratio_of_all": 0.3333,
+  "throughput_fps": 29.9,
+  "demand_fps": 30.0,
+  "det_busy_ratio": 0.1476,
+  "batch_hist": {
+    "1": 170
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.002,
+    "est": 1.463,
+    "det": 4.935,
+    "track": 2.763,
+    "ipc": 0.09,
+    "tick": 0.04
+  },
+  "det_ms_per_batch": {
+    "1": 14.75
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.59
+  },
+  "det_pre_ms_per_batch": {
+    "1": 1.7
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.42
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 508,
+      "dropped": 2,
+      "skipped": 338,
+      "latency_ms_mean": 10.0,
+      "latency_ms_p95": 24.9,
+      "latency_ms_p99": 26.9,
+      "latency_ms_max": 122.3
+    }
+  ],
+  "latency_ms_mean": 10.0,
+  "latency_ms_p95": 24.9,
+  "latency_ms_p99": 26.9,
+  "latency_ms_max": 122.3,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 510,
+  "t_start_wall": 1796723184.9669325,
+  "t_end_wall": 1796723201.955595,
+  "decode_ms_per_frame": 5.61,
+  "tracker_process_startup_s": 0.5495267650001097,
+  "tracker_worker_warmup_s": 0.004317704999948546,
+  "tracker_worker_ping_ms": {
+    "mean": 0.365,
+    "max": 0.365,
+    "per_stream": [
+      0.365
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      122.32
+    ],
+    "first_frame_latency_ms_max": 122.32,
+    "startup_dropped_first_5_per_stream": [
+      2
+    ],
+    "startup_dropped_first_5_total": 2
+  },
+  "tracker_worker_pids": [
+    4113
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

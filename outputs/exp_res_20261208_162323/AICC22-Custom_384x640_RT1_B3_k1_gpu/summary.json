@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 19.9,
+  "ticks": 300,
+  "frames_total": 200,
+  "frames_processed": 200,
+  "frames_dropped": 0,
+  "drop_ratio": 0.0,
+  "skip_ratio_of_processed": 0.5,
+  "detect_ratio_of_all": 0.5,
+  "throughput_fps": 10.0,
+  "demand_fps": 10.0,
+  "det_busy_ratio": 0.0714,
+  "batch_hist": {
+    "1": 100
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.0,
+    "est": 0.412,
+    "det": 7.105,
+    "track": 1.773,
+    "ipc": 0.119,
+    "tick": 0.041
+  },
+  "det_ms_per_batch": {
+    "1": 14.21
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.55
+  },
+  "det_pre_ms_per_batch": {
+    "1": 1.05
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.57
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 200,
+      "dropped": 0,
+      "skipped": 100,
+      "latency_ms_mean": 10.2,
+      "latency_ms_p95": 19.2,
+      "latency_ms_p99": 20.7,
+      "latency_ms_max": 98.6
+    }
+  ],
+  "latency_ms_mean": 10.2,
+  "latency_ms_p95": 19.2,
+  "latency_ms_p99": 20.7,
+  "latency_ms_max": 98.6,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 200,
+  "t_start_wall": 1796723442.6631198,
+  "t_end_wall": 1796723462.5655828,
+  "decode_ms_per_frame": 2.91,
+  "tracker_process_startup_s": 0.5523325740000473,
+  "tracker_worker_warmup_s": 0.0043567699999584875,
+  "tracker_worker_ping_ms": {
+    "mean": 0.356,
+    "max": 0.356,
+    "per_stream": [
+      0.356
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      98.64
+    ],
+    "first_frame_latency_ms_max": 98.64,
+    "startup_dropped_first_5_per_stream": [
+      0
+    ],
+    "startup_dropped_first_5_total": 0
+  },
+  "tracker_worker_pids": [
+    4360
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

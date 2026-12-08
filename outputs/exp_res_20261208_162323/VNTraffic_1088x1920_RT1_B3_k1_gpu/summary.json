@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 17.0,
+  "ticks": 519,
+  "frames_total": 510,
+  "frames_processed": 346,
+  "frames_dropped": 164,
+  "drop_ratio": 0.3216,
+  "skip_ratio_of_processed": 0.5,
+  "detect_ratio_of_all": 0.3392,
+  "throughput_fps": 20.3,
+  "demand_fps": 30.0,
+  "det_busy_ratio": 0.5806,
+  "batch_hist": {
+    "1": 173
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 1.267,
+    "est": 1.525,
+    "det": 28.534,
+    "track": 5.43,
+    "ipc": 0.118,
+    "tick": 0.045
+  },
+  "det_ms_per_batch": {
+    "1": 57.07
+  },
+  "det_infer_ms_per_batch": {
+    "1": 50.52
+  },
+  "det_pre_ms_per_batch": {
+    "1": 2.11
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.39
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 346,
+      "dropped": 164,
+      "skipped": 173,
+      "latency_ms_mean": 39.7,
+      "latency_ms_p95": 71.0,
+      "latency_ms_p99": 74.0,
+      "latency_ms_max": 157.8
+    }
+  ],
+  "latency_ms_mean": 39.7,
+  "latency_ms_p95": 71.0,
+  "latency_ms_p99": 74.0,
+  "latency_ms_max": 157.8,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 510,
+  "t_start_wall": 1796723316.8028517,
+  "t_end_wall": 1796723333.806977,
+  "decode_ms_per_frame": 5.6,
+  "tracker_process_startup_s": 0.5522857469998144,
+  "tracker_worker_warmup_s": 0.004300545999967653,
+  "tracker_worker_ping_ms": {
+    "mean": 0.329,
+    "max": 0.329,
+    "per_stream": [
+      0.329
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      157.77
+    ],
+    "first_frame_latency_ms_max": 157.77,
+    "startup_dropped_first_5_per_stream": [
+      4
+    ],
+    "startup_dropped_first_5_total": 4
+  },
+  "tracker_worker_pids": [
+    4223
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

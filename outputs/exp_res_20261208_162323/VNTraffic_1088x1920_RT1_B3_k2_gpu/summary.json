@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 16.97,
+  "ticks": 512,
+  "frames_total": 510,
+  "frames_processed": 384,
+  "frames_dropped": 126,
+  "drop_ratio": 0.2471,
+  "skip_ratio_of_processed": 0.6667,
+  "detect_ratio_of_all": 0.251,
+  "throughput_fps": 22.6,
+  "demand_fps": 30.0,
+  "det_busy_ratio": 0.4322,
+  "batch_hist": {
+    "1": 128
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.963,
+    "est": 2.201,
+    "det": 19.101,
+    "track": 4.041,
+    "ipc": 0.101,
+    "tick": 0.049
+  },
+  "det_ms_per_batch": {
+    "1": 57.3
+  },
+  "det_infer_ms_per_batch": {
+    "1": 50.52
+  },
+  "det_pre_ms_per_batch": {
+    "1": 2.14
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.6
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 384,
+      "dropped": 126,
+      "skipped": 256,
+      "latency_ms_mean": 28.5,
+      "latency_ms_p95": 72.5,
+      "latency_ms_p99": 74.7,
+      "latency_ms_max": 157.2
+    }
+  ],
+  "latency_ms_mean": 28.5,
+  "latency_ms_p95": 72.5,
+  "latency_ms_p99": 74.7,
+  "latency_ms_max": 157.2,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 510,
+  "t_start_wall": 1796723345.0562549,
+  "t_end_wall": 1796723362.0275295,
+  "decode_ms_per_frame": 5.63,
+  "tracker_process_startup_s": 0.5521661549998953,
+  "tracker_worker_warmup_s": 0.004267907999974341,
+  "tracker_worker_ping_ms": {
+    "mean": 0.355,
+    "max": 0.355,
+    "per_stream": [
+      0.355
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      157.16
+    ],
+    "first_frame_latency_ms_max": 157.16,
+    "startup_dropped_first_5_per_stream": [
+      4
+    ],
+    "startup_dropped_first_5_total": 4
+  },
+  "tracker_worker_pids": [
+    4250
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

@@ -1,0 +1,93 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 1,
+  "wall_s": 19.9,
+  "ticks": 267,
+  "frames_total": 200,
+  "frames_processed": 200,
+  "frames_dropped": 0,
+  "drop_ratio": 0.0,
+  "skip_ratio_of_processed": 0.665,
+  "detect_ratio_of_all": 0.335,
+  "throughput_fps": 10.0,
+  "demand_fps": 10.0,
+  "det_busy_ratio": 0.0507,
+  "batch_hist": {
+    "1": 67
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.0,
+    "est": 0.601,
+    "det": 5.04,
+    "track": 1.321,
+    "ipc": 0.106,
+    "tick": 0.053
+  },
+  "det_ms_per_batch": {
+    "1": 15.05
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.58
+  },
+  "det_pre_ms_per_batch": {
+    "1": 1.13
+  },
+  "det_post_ms_per_batch": {
+    "1": 5.29
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 200,
+      "dropped": 0,
+      "skipped": 133,
+      "latency_ms_mean": 8.0,
+      "latency_ms_p95": 19.7,
+      "latency_ms_p99": 21.6,
+      "latency_ms_max": 113.9
+    }
+  ],
+  "latency_ms_mean": 8.0,
+  "latency_ms_p95": 19.7,
+  "latency_ms_p99": 21.6,
+  "latency_ms_max": 113.9,
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 200,
+  "t_start_wall": 1796723471.8044255,
+  "t_end_wall": 1796723491.7064726,
+  "decode_ms_per_frame": 2.91,
+  "tracker_process_startup_s": 0.5518565770003079,
+  "tracker_worker_warmup_s": 0.004358189999948081,
+  "tracker_worker_ping_ms": {
+    "mean": 0.361,
+    "max": 0.361,
+    "per_stream": [
+      0.361
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      113.86
+    ],
+    "first_frame_latency_ms_max": 113.86,
+    "startup_dropped_first_5_per_stream": [
+      0
+    ],
+    "startup_dropped_first_5_total": 0
+  },
+  "tracker_worker_pids": [
+    4387
+  ],
+  "tracker_worker_exitcodes": [
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

@@ -109,6 +109,44 @@ python3 tools/run_multi.py --exp prod_mon --sysmon 1        # theo dõi hệ th�
 python3 tools/summarize_sysmon.py --phase jetson            # tổng hợp sysmon -> CSV/Markdown
 ```
 
+### Chạy thực tế với N camera IP thật (RTSP)
+
+Mẫu lệnh tổng quát khi nối `N` camera IP thật vào Jetson Orin AGX (`--skip_eval` vì không có GT):
+
+```bash
+export EMO_WEIGHTS=~/emo/engines
+python3 tools/run_multi.py \
+  --exp rtsp_Ncam_live \
+  --source rtsp \
+  --streams <N> \
+  --rtsp_urls \
+    "rtsp://<user>:<pass>@<ip_cam0>:554/<path>" \
+    "rtsp://<user>:<pass>@<ip_cam1>:554/<path>" \
+    ... \
+    "rtsp://<user>:<pass>@<ip_camN-1>:554/<path>" \
+  --codec h264 --rtsp_protocol tcp --rtsp_latency 0 \
+  --duration_s 60 --skip_eval --sysmon 1
+```
+
+Ví dụ chạy thực tế với **3 camera IP thật (`--streams 3`)**:
+
+```bash
+export EMO_WEIGHTS=~/emo/engines
+python3 tools/run_multi.py \
+  --exp rtsp_3cam_live \
+  --source rtsp \
+  --streams 3 \
+  --rtsp_urls \
+    "rtsp://admin:123456@192.168.1.101:554/stream1" \
+    "rtsp://admin:123456@192.168.1.102:554/stream1" \
+    "rtsp://admin:123456@192.168.1.103:554/stream1" \
+  --codec h264 --rtsp_protocol tcp --rtsp_latency 0 \
+  --duration_s 60 --skip_eval --sysmon 1
+```
+
+- Khi `N >= 5`, truyền thêm `--offsets` đủ `N` phần tử `0` (ví dụ `--offsets 0 0 0 0 0` với 5 camera); khi `N > 5`, build thêm TensorRT engine qua `python3 tools/export_engines.py --out ~/emo/engines --batches 1 2 ... <N>`.
+- Xem hướng dẫn chi tiết (đổi `--codec h265`, chạy liên tục không giới hạn `--duration_s`, cấu trúc output `raw/s0..s2.txt`) tại **[docs/JETSON.md](docs/JETSON.md)**.
+
 **Chọn lại k trên thiết bị:** chọn k nhỏ nhất sao cho 4 luồng real-time rơi ≤ 1–2% frame và độ trễ p95
 ≤ khoảng 100 ms. Trên T4, đó là k = 3.
 

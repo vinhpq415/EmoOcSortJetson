@@ -126,6 +126,65 @@ export EMO_WEIGHTS=~/emo/engines
 python3 tools/run_multi.py --exp RTSP_prod --source rtsp --rtsp_protocol tcp --rtsp_latency 0 --duration_s 30 --sysmon 1
 ```
 
+### Mức 3: Chạy thực tế với N camera IP thật (`--source rtsp --rtsp_urls`)
+
+#### 1. Mẫu lệnh tổng quát cho `N` camera IP thật
+
+```bash
+export EMO_WEIGHTS=~/emo/engines
+python3 tools/run_multi.py \
+  --exp rtsp_Ncam_live \
+  --source rtsp \
+  --streams <N> \
+  --rtsp_urls \
+    "rtsp://<user>:<pass>@<ip_cam0>:554/<path>" \
+    "rtsp://<user>:<pass>@<ip_cam1>:554/<path>" \
+    ... \
+    "rtsp://<user>:<pass>@<ip_camN-1>:554/<path>" \
+  --codec h264 \
+  --rtsp_protocol tcp \
+  --rtsp_latency 0 \
+  --duration_s 60 \
+  --skip_eval \
+  --sysmon 1
+```
+
+> Lưu ý: đổi `--codec h265` nếu camera phát H.265/HEVC; bỏ `--duration_s` để chạy liên tục cho đến khi dừng hoặc ngắt luồng.
+
+#### 2. Ví dụ cụ thể với 3 camera IP thật (`N = 3`)
+
+```bash
+export EMO_WEIGHTS=~/emo/engines
+python3 tools/run_multi.py \
+  --exp rtsp_3cam_live \
+  --source rtsp \
+  --streams 3 \
+  --rtsp_urls \
+    "rtsp://admin:123456@192.168.1.101:554/stream1" \
+    "rtsp://admin:123456@192.168.1.102:554/stream1" \
+    "rtsp://admin:123456@192.168.1.103:554/stream1" \
+  --codec h264 \
+  --rtsp_protocol tcp \
+  --rtsp_latency 0 \
+  --duration_s 60 \
+  --skip_eval \
+  --sysmon 1
+```
+
+Output lưu tại `outputs/phase4/rtsp_3cam_live/`:
+- `raw/s0.txt`, `raw/s1.txt`, `raw/s2.txt`: toạ độ bounding box + track ID realtime của từng camera (`frame,id,x,y,w,h,...`).
+- `summary.json`, `config.json`, `sysmon.json`: thống kê độ trễ, tỷ lệ rơi frame và trạng thái hệ thống.
+
+#### 3. Lưu ý cấu hình theo số lượng camera `N`
+
+- **`N = 1..4`**: dùng ngay bộ engine mặc định `b1..b5`, không cần truyền `--offsets`.
+- **`N = 5`**: dùng bộ engine mặc định `b1..b5`, nhưng **bắt buộc truyền thêm `--offsets 0 0 0 0 0`** (đủ 5 giá trị vì `run_multi.py` kiểm tra `len(offsets) >= streams`; khi dùng `--source rtsp`, mọi camera đều chạy ngay tại `offset_s = 0.0`).
+- **`N > 5`**: build thêm engine TensorRT tới batch `N`:
+  `python3 tools/export_engines.py --out ~/emo/engines --batches 1 2 3 4 5 ... <N>`
+  đồng thời truyền đủ `N` số `0` cho `--offsets` và cân nhắc tăng `--k 3` nếu độ trễ `p95` hoặc tỷ lệ rơi frame tăng.
+- **`--skip_eval`**: bắt buộc bật khi chạy camera thật vì không có Ground Truth (`gt.txt`).
+- **Tham chiếu FPS**: mặc định lấy từ `--seq VNTraffic` (`30 FPS`, warmup `1080×1920`).
+
 ### Chính sách lưu output trong Git
 
 `.gitignore` chặn các output thô (`raw/`, `trackers/`, `trackeval/`, `frame_events.jsonl`, `sysmon.csv`, `*.log`). Chỉ commit bảng tổng hợp (`config.json`, `summary.json`, `metrics.json`, `sysmon.json`, `*.md`); các gói output thô nặng nén thành `.zip` và đưa lên GitHub Release nếu cần lưu trữ.

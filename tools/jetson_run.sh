@@ -36,8 +36,8 @@ trap 'kill $TPID 2>/dev/null || true' EXIT
 echo "== 1. environment check with the PyTorch weights (FP16 is automatic on Orin)"
 EMO_WEIGHTS=$PT $PY tools/env_check.py --precision both
 
-echo "== 2. TensorRT FP16 engines, batch 1..4 (built on THIS device; ~minutes each)"
-if [ ! -f "$ENG/yolov5x_b4.engine" ]; then
+echo "== 2. TensorRT FP16 engines, batch 1..5 (built on THIS device; ~minutes each)"
+if [ ! -f "$ENG/yolov5x_b5.engine" ]; then
   $PY tools/export_engines.py --weights "$PT" --out "$ENG"
 fi
 
@@ -66,31 +66,33 @@ if [ "$FULL_RUN" = "1" ]; then
   $PY tools/summarize_sysmon.py --phase jetson_trt
   $PY tools/summarize_sysmon.py --phase jetson_pt
   $PY tools/summarize_sysmon.py --phase jetson_trt \
-    --compare RT_B3_k3_fast__proc0 RT_B3_k3_fast__proc1 \
+    --compare RT_B3_k2_fast__proc0 RT_B3_k2_fast__proc1 \
     > "$EMO_OUTPUT_ROOT/jetson_trt/tracker_proc_compare.md"
   $PY tools/summarize_sysmon.py --phase jetson_pt \
-    --compare RT_B3_k3_fast__proc0 RT_B3_k3_fast__proc1 \
+    --compare RT_B3_k2_fast__proc0 RT_B3_k2_fast__proc1 \
     > "$EMO_OUTPUT_ROOT/jetson_pt/tracker_proc_compare.md"
 
   echo "== 8. offline sysmon-overhead A/B (tracker process, alternating 0/1 monitor)"
   for ((r=1; r<=REPEAT; r++)); do
     for mon in 0 1; do
-      exp="OFF_B3_k3_tracker1_sysmon${mon}__r${r}"
+      exp="OFF_B3_k2_tracker1_sysmon${mon}__r${r}"
       EMO_WEIGHTS=$ENG $PY tools/run_multi.py --phase jetson_full_overhead --exp "$exp" \
         --mode offline --max_frames "$OFFLINE_FRAMES" --skip_eval \
-        --policy periodic_est --k 3 --skip_oru False --tracker_procs 1 \
+        --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 \
+        --gpu_preprocess 1 --gpu_postprocess 1 \
         --sysmon "$mon" --sysmon_interval "$SYSMON_INTERVAL" \
         --long_window_s "$LONG_WINDOW_S"
     done
   done
   $PY tools/summarize_sysmon.py --phase jetson_full_overhead \
-    --compare OFF_B3_k3_tracker1_sysmon0__proc1 OFF_B3_k3_tracker1_sysmon1__proc1 \
+    --compare OFF_B3_k2_tracker1_sysmon0__proc1 OFF_B3_k2_tracker1_sysmon1__proc1 \
     > "$EMO_OUTPUT_ROOT/jetson_full_overhead/sysmon_compare.md"
 
-  echo "== 9. continuous 30-minute B3 k=3 run with per-minute system windows"
-  exp="ORIN_B3_k3_tracker1_${LONG_DURATION_S}s"
+  echo "== 9. continuous 30-minute B3 k=2 run with per-minute system windows"
+  exp="ORIN_B3_k2_tracker1_${LONG_DURATION_S}s"
   EMO_WEIGHTS=$ENG $PY tools/run_multi.py --phase jetson_full_long --exp "$exp" \
-    --mode realtime --policy periodic_est --k 3 --skip_oru False --tracker_procs 1 \
+    --mode realtime --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 \
+    --gpu_preprocess 1 --gpu_postprocess 1 \
     --sysmon 1 --sysmon_interval "$SYSMON_INTERVAL" --long_window_s "$LONG_WINDOW_S" \
     --duration_s "$LONG_DURATION_S" --skip_eval
   $PY tools/summarize_sysmon.py --phase jetson_full_long

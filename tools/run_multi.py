@@ -1,9 +1,13 @@
-"""Phase 4: N copies of one video tracked on one GPU, EMO skipping per stream, batched detection.
+"""Phase 4+: N copies of one video tracked on one GPU, EMO skipping per stream, batched detection.
 
-    python tools/run_multi.py --exp RT_B1 --mode realtime
+Production defaults (Phase 6–8): --policy periodic_est --k 2 --skip_oru False --tracker_procs 1
+--gpu_preprocess 1 --gpu_postprocess 1 --imgsz 384 640 --async_gpu 1 --closed_form 1.
+
+    python tools/run_multi.py --exp prod_4ch
+    python tools/run_multi.py --exp RT_B1 --mode realtime --policy none
     python tools/run_multi.py --exp RT_B3k6 --mode realtime --policy periodic_est --k 6
-    python tools/run_multi.py --exp RT_NCCk6 --mode realtime --policy ncc --k 6 --sim_thresh 0.75 --skip_oru False
-    python tools/run_multi.py --exp OFF_B1 --mode offline
+    python tools/run_multi.py --exp RT_NCCk6 --mode realtime --policy ncc --k 6 --sim_thresh 0.75
+    python tools/run_multi.py --exp OFF_B1 --mode offline --policy none
 
 Output <output_root>/phase4/<exp>/: config.json, summary.json (speed, drops, batches, latency),
 metrics.json (TrackEval per stream + mean/std), raw/s<i>.txt, trackers/VEHICLE-test/<exp>_s<i>/data/<seq>.txt
@@ -75,8 +79,8 @@ def parse():
     ap.add_argument("--use_cache", action="store_true",
                     help="replay the run_single detection cache instead of loading a detector")
     ap.add_argument("--precision", choices=["auto", "fp16", "fp32"], default="auto")
-    ap.add_argument("--policy", choices=POLICIES, default="none")
-    ap.add_argument("--k", type=int, default=4)
+    ap.add_argument("--policy", choices=POLICIES, default="periodic_est")
+    ap.add_argument("--k", type=int, default=2)
     ap.add_argument("--sim_thresh", type=float, default=0.75)
     ap.add_argument("--afd", type=int, choices=[0, 1], default=1)
     ap.add_argument("--drops_count", type=int, choices=[0, 1], default=0,
@@ -85,16 +89,20 @@ def parse():
                     help="O4: detection in a worker thread, overlapped with CPU work (0 = synchronous ticks)")
     ap.add_argument("--cuda_graph", type=int, choices=[0, 1], default=1,
                     help="O7: replay the YOLOv5 forward as a CUDA graph (one launch, barely needs the GIL)")
-    ap.add_argument("--gpu_preprocess", type=int, choices=[0, 1], default=0,
-                    help="upload uint8 frames once and run letterbox/resize/pad/norm on GPU (0 = legacy CPU)")
-    ap.add_argument("--gpu_postprocess", type=int, choices=[0, 1], default=0,
-                    help="run batched GPU NMS and box rescale on GPU (0 = legacy CPU)")
+    ap.add_argument("--gpu_preprocess", type=int, choices=[0, 1], default=1,
+                    help="upload uint8 frames once and run letterbox/resize/pad/norm on GPU (default 1; 0 = legacy CPU)")
+    ap.add_argument("--gpu_postprocess", type=int, choices=[0, 1], default=1,
+                    help="run batched GPU NMS and box rescale on GPU (default 1; 0 = legacy CPU)")
+    ap.add_argument("--imgsz", type=int, nargs=2, default=[384, 640],
+                    help="detector input H W (must be multiple of 32; default 384 640)")
+    ap.add_argument("--weights", default=None,
+                    help="override EMO_WEIGHTS / default weights path or engine directory")
     ap.add_argument("--switch_interval", type=float, default=0.0005,
                     help="O7: sys.setswitchinterval in seconds (Python default 0.005); 0 = leave the default")
     ap.add_argument("--closed_form", type=int, choices=[0, 1], default=1,
                     help="O3: one n-step Kalman prediction over n dropped frames (0 = n single steps)")
-    ap.add_argument("--tracker_procs", type=int, choices=[0, 1], default=0,
-                    help="run one spawned OC-SORT process per stream (requires --async_gpu 1)")
+    ap.add_argument("--tracker_procs", type=int, choices=[0, 1], default=None,
+                    help="run one spawned OC-SORT process per stream (default: 1; auto-falls back to 0 for --policy ncc or --async_gpu 0)")
     ap.add_argument("--sysmon", type=int, choices=[0, 1], default=0,
                     help="sample system metrics in a separate process around runner.run()")
     ap.add_argument("--sysmon_interval", type=float, default=0.5)
@@ -125,6 +133,20 @@ def parse():
     return ap.parse_args()
 
 
+def resolve_tracker_procs(a):
+    """Default to tracker_procs=1 unless an incompatible legacy flag (--policy ncc / --async_gpu 0) is active."""
+    explicit = a.tracker_procs is not None
+    if not explicit:
+        if not a.async_gpu or a.policy == "ncc":
+            return 0
+        return 1
+    if a.tracker_procs and not a.async_gpu:
+        raise SystemExit("--tracker_procs 1 requires --async_gpu 1")
+    if a.tracker_procs and a.policy == "ncc":
+        raise SystemExit("--tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
+    return int(a.tracker_procs)
+
+
 def _command_state(argv):
     try:
         r = subprocess.run(argv, capture_output=True, text=True, timeout=5)
@@ -134,6 +156,8 @@ def _command_state(argv):
 
 
 def run_experiment(a, tracker_pool=None):
+    if a.tracker_procs is None:
+        a.tracker_procs = resolve_tracker_procs(a)
     if len(a.offsets) < a.streams:
         raise SystemExit("--offsets needs one value per stream")
     if a.use_cache and a.precision != "auto":
@@ -197,7 +221,7 @@ def run_experiment(a, tracker_pool=None):
                            protocol=a.rtsp_protocol, codec=a.codec)
                 for i in range(a.streams)
             ]
-    det_cfg = {"input_hw": [384, 640], "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
+    det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
     warmup_hw = None
@@ -209,11 +233,10 @@ def run_experiment(a, tracker_pool=None):
         det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
     else:
         from emo_ocsort.detector import YoloV5Detector
-        det = YoloV5Detector(device=device, fp16=fp16, cuda_graph=bool(a.cuda_graph),
+        det = YoloV5Detector(weights=a.weights, device=device, fp16=fp16,
+                             input_hw=tuple(a.imgsz), cuda_graph=bool(a.cuda_graph),
                              gpu_preprocess=bool(a.gpu_preprocess),
                              gpu_postprocess=bool(a.gpu_postprocess))
-        for b in range(1, a.streams + 1):  # warm up every batch size that can occur
-            det.warmup(b, 3, frame_hw=warmup_hw)
     log_path = os.environ.get("EMO_TEGRASTATS_LOG")
     initial_tegra = None
     if log_path and Path(log_path).is_file():
@@ -235,7 +258,8 @@ def run_experiment(a, tracker_pool=None):
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
-              "gpu_postprocess": bool(a.gpu_postprocess), "switch_interval_s": sys.getswitchinterval(),
+              "gpu_postprocess": bool(a.gpu_postprocess), "input_hw": list(a.imgsz),
+              "weights_override": a.weights, "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
               "tracker_procs": bool(a.tracker_procs), "pin_trackers": bool(a.pin_trackers),
@@ -246,6 +270,7 @@ def run_experiment(a, tracker_pool=None):
               "git_status_porcelain": _command_state(["git", "status", "--porcelain"]),
               "detector_warmup": {"batch_sizes": list(range(1, a.streams + 1)), "iterations_per_batch": 3,
                                    "frame_hw": list(warmup_hw) if warmup_hw is not None else None,
+                                   "worker_thread": bool(a.async_gpu),
                                    "excluded_from_run_timer": True},
               "temperature_initial_raw": initial_tegra,
               "sysmon": {"enabled": bool(a.sysmon), "interval_s": a.sysmon_interval,
@@ -268,45 +293,61 @@ def run_experiment(a, tracker_pool=None):
                                tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
                                record_frame_events=bool(a.sysmon), sources=sources)
     monitor = None
-    if a.sysmon:
-        source = "log" if log_path and Path(log_path).is_file() else "live"
-        stderr_path = out / "sysmon.stderr.log"
-        stderr_file = open(stderr_path, "w", encoding="utf-8")
-        capture_cmd = [sys.executable, "-m", "emo_ocsort.sysmon", "capture",
-                       "--out", str(out), "--pid", str(os.getpid()),
-                       "--interval", str(a.sysmon_interval), "--source", source]
-        if source == "log":
-            capture_cmd.extend(["--log", str(log_path)])
-        if getattr(a, "tracker_worker_pids", []):
-            capture_cmd.extend(["--tracker-pids", *map(str, a.tracker_worker_pids)])
-        tegrastats_pid = os.environ.get("EMO_TEGRASTATS_PID")
-        if source == "log" and tegrastats_pid:
-            capture_cmd.extend(["--tegrastats-pid", tegrastats_pid])
-        monitor = subprocess.Popen(capture_cmd,
-                                   cwd=ROOT, stdout=subprocess.DEVNULL, stderr=stderr_file)
-        ready = out / "sysmon.ready"
-        deadline = time.monotonic() + 10
-        while not ready.exists() and monitor.poll() is None and time.monotonic() < deadline:
-            time.sleep(0.02)
-        if not ready.exists():
-            monitor.terminate()
-            monitor.wait(timeout=5)
-            stderr_file.close()
-            raise RuntimeError(f"sysmon capture did not start; see {stderr_path}")
-    pre_run_ping_ms = None
-    if tracker_pool is not None:
-        pre_run_ping_ms = tracker_pool.ping()
-    t_start_wall = time.time()
+    stderr_file = None
+    t_start_wall = None
+    t_end_wall = None
     try:
-        runner.run()
+        runner.warmup_runtime(
+            warmup_hw=warmup_hw,
+            batch_sizes=list(range(1, a.streams + 1)),
+            iters=3,
+        )
+        if a.sysmon:
+            source = "log" if log_path and Path(log_path).is_file() else "live"
+            stderr_path = out / "sysmon.stderr.log"
+            stderr_file = open(stderr_path, "w", encoding="utf-8")
+            capture_cmd = [sys.executable, "-m", "emo_ocsort.sysmon", "capture",
+                           "--out", str(out), "--pid", str(os.getpid()),
+                           "--interval", str(a.sysmon_interval), "--source", source]
+            if source == "log":
+                capture_cmd.extend(["--log", str(log_path)])
+            if getattr(a, "tracker_worker_pids", []):
+                capture_cmd.extend(["--tracker-pids", *map(str, a.tracker_worker_pids)])
+            tegrastats_pid = os.environ.get("EMO_TEGRASTATS_PID")
+            if source == "log" and tegrastats_pid:
+                capture_cmd.extend(["--tegrastats-pid", tegrastats_pid])
+            monitor = subprocess.Popen(capture_cmd,
+                                       cwd=ROOT, stdout=subprocess.DEVNULL, stderr=stderr_file)
+            ready = out / "sysmon.ready"
+            deadline = time.monotonic() + 10
+            while not ready.exists() and monitor.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not ready.exists():
+                monitor.terminate()
+                monitor.wait(timeout=5)
+                stderr_file.close()
+                stderr_file = None
+                raise RuntimeError(f"sysmon capture did not start; see {stderr_path}")
+        pre_run_ping_ms = None
+        if tracker_pool is not None:
+            pre_run_ping_ms = tracker_pool.ping()
+        t_start_wall = time.time()
+        try:
+            runner.run()
+        finally:
+            t_end_wall = time.time()
+            if monitor is not None:
+                monitor.send_signal(signal.SIGTERM)
+                monitor_code = monitor.wait(timeout=10)
+                if stderr_file is not None:
+                    stderr_file.close()
+                    stderr_file = None
+                if monitor_code != 0:
+                    raise RuntimeError(f"sysmon capture exited with status {monitor_code}; see {stderr_path}")
     finally:
-        t_end_wall = time.time()
-        if monitor is not None:
-            monitor.send_signal(signal.SIGTERM)
-            monitor_code = monitor.wait(timeout=10)
+        if stderr_file is not None:
             stderr_file.close()
-            if monitor_code != 0:
-                raise RuntimeError(f"sysmon capture exited with status {monitor_code}; see {stderr_path}")
+        runner.close()
     summ = runner.summary()
     if "source_stats" in summ and summ["source_stats"]:
         decode_ms = float(np.mean([st["decode_ms_mean"] for st in summ["source_stats"]]))
@@ -402,6 +443,7 @@ def run_experiment(a, tracker_pool=None):
 
 def main():
     a = parse()
+    a.tracker_procs = resolve_tracker_procs(a)
     if a.sysmon_interval <= 0 or a.long_window_s <= 0:
         raise SystemExit("--sysmon_interval and --long_window_s must be positive")
     if a.temp_threshold_c < 0:
@@ -410,12 +452,8 @@ def main():
         raise SystemExit("--source gst_file/rtsp/cv_file requires --mode realtime")
     if a.duration_s is not None and (a.duration_s <= 0 or a.mode != "realtime" or a.max_frames is not None):
         raise SystemExit("--duration_s requires a positive duration, realtime mode, and no --max_frames")
-    if a.tracker_procs and not a.async_gpu:
-        raise SystemExit("--tracker_procs 1 requires --async_gpu 1")
     if a.pin_trackers and not a.tracker_procs:
         raise SystemExit("--pin_trackers 1 requires --tracker_procs 1")
-    if a.tracker_procs and a.policy == "ncc":
-        raise SystemExit("--tracker_procs does not support policy ncc; use none, reuse, or periodic_est")
     tracker_pool = None
     pool_started = time.perf_counter()
     previous_sigterm = signal.getsignal(signal.SIGTERM)

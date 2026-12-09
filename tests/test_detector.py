@@ -11,7 +11,7 @@ try:
     import numpy as np
     import torch
     import torchvision.ops
-    from emo_ocsort.detector import COCO_VEHICLES, YoloV5Detector
+    from emo_ocsort.detector import COCO_VEHICLES, YoloV5Detector, _resolve_gpu_flag, _tv_ops
     HAS_DEPS = True
 except ImportError:
     HAS_DEPS = False
@@ -187,6 +187,48 @@ class TestDetectorPrePost(unittest.TestCase):
         with patch.dict(os.environ, {"EMO_GPU_PREPROCESS": "1", "EMO_GPU_POSTPROCESS": "1"}):
             self.assertTrue(bool(int(os.environ.get("EMO_GPU_PREPROCESS", "0"))))
             self.assertTrue(bool(int(os.environ.get("EMO_GPU_POSTPROCESS", "0"))))
+
+    def test_gpu_prepost_default_by_device_and_env(self):
+        self.assertIsNotNone(_tv_ops)
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(_resolve_gpu_flag("cuda:0", "EMO_GPU_PREPROCESS", None))
+            self.assertFalse(_resolve_gpu_flag("cpu", "EMO_GPU_PREPROCESS", None))
+            self.assertFalse(_resolve_gpu_flag("cuda:0", "EMO_GPU_PREPROCESS", False))
+            self.assertTrue(_resolve_gpu_flag("cpu", "EMO_GPU_PREPROCESS", True))
+        with patch.dict(os.environ, {"EMO_GPU_PREPROCESS": "0", "EMO_GPU_POSTPROCESS": "1"}):
+            self.assertFalse(_resolve_gpu_flag("cuda:0", "EMO_GPU_PREPROCESS", None))
+            self.assertTrue(_resolve_gpu_flag("cpu", "EMO_GPU_POSTPROCESS", None))
+            self.assertTrue(_resolve_gpu_flag("cuda:0", "EMO_GPU_PREPROCESS", True))
+
+    def test_warmup_exercises_postprocess_with_synthetic_boxes(self):
+        for gpu_post in (True, False):
+            det = _make_stub_detector(gpu_preprocess=False, gpu_postprocess=gpu_post)
+            det._forward = lambda x: torch.zeros((x.shape[0], 10, 85), dtype=x.dtype, device=x.device)
+            seen = []
+            if gpu_post:
+                orig_post = det.postprocess_gpu
+
+                def wrapped_gpu(preds, frames):
+                    res = orig_post(preds, frames)
+                    seen.append(res)
+                    return res
+
+                det.postprocess_gpu = wrapped_gpu
+            else:
+                orig_post = det.postprocess_cpu
+
+                def wrapped_cpu(preds, batches, frames):
+                    res = orig_post(preds, batches, frames)
+                    seen.append(res)
+                    return res
+
+                det.postprocess_cpu = wrapped_cpu
+
+            det.warmup(batch=2, iters=1, frame_hw=(1080, 1920))
+            # Expected: once during forward (empty), once from _warmup_postprocess (2 kept boxes/frame)
+            self.assertEqual(len(seen), 2)
+            self.assertEqual([arr.shape for arr in seen[0]], [(0, 6), (0, 6)])
+            self.assertEqual([arr.shape for arr in seen[1]], [(2, 6), (2, 6)])
 
     @unittest.skipUnless(HAS_DEPS and torch.cuda.is_available(), "CUDA required for GPU test")
     def test_cuda_preprocess_and_postprocess(self):

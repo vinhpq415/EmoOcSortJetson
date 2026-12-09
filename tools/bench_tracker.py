@@ -14,7 +14,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np
 
-from emo_ocsort.tracker import OCSortTracker
+from emo_ocsort.tracker import DEFAULT_OCSORT, OCSortTracker
 
 
 def detections(seed=1729, frames=240, objects=30):
@@ -84,25 +84,27 @@ def summarize(values):
             "p95_ms": float(np.percentile(a, 95)) if a.size else 0.0}
 
 
-def benchmark_one(k, frames, seed, vectorized, repeat, profile=False, replay=None):
+def benchmark_one(k, frames, seed, vectorized, repeat, profile=False, replay=None,
+                  skip_oru=DEFAULT_OCSORT["skip_oru"]):
     all_times = {"update": [], "skip": [], "advance": {1: [], 2: [], 5: [], 10: []}, "live_tracks": []}
     reference = None
+    cfg = {"vectorized": vectorized, "skip_oru": bool(skip_oru)}
     for rep in range(repeat):
         if profile and rep == 0:
             profiler = cProfile.Profile()
             profiler.enable()
-            ref, timing = run_sequence(k, frames, seed, {"vectorized": vectorized}, replay)
+            ref, timing = run_sequence(k, frames, seed, cfg, replay)
             profiler.disable()
             pstats.Stats(profiler).sort_stats("cumtime").print_stats(30)
         else:
-            ref, timing = run_sequence(k, frames, seed, {"vectorized": vectorized}, replay)
+            ref, timing = run_sequence(k, frames, seed, cfg, replay)
         reference = ref
         for key in ("update", "skip"):
             all_times[key].extend(timing[key])
         all_times["live_tracks"].extend(timing["live_tracks"])
         for n, value in timing["advance"]:
             all_times["advance"][n].append(value)
-    report = {"seed": seed, "frames": frames, "k": k,
+    report = {"seed": seed, "frames": frames, "k": k, "skip_oru": bool(skip_oru),
               "repeat": repeat, "vectorized": vectorized, "timings": {
                   "update": summarize(all_times["update"]),
                   "skip": summarize(all_times["skip"]),
@@ -158,6 +160,9 @@ def main():
     parser.add_argument("--ks", type=int, nargs="+", help="run a sweep over multiple k values (e.g. 2 3 4 5 6)")
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--vectorized", action="store_true", help="benchmark the opt-in batched predict/skip path")
+    parser.add_argument("--skip_oru", type=lambda s: s.lower() in ("1", "true", "yes"),
+                        default=DEFAULT_OCSORT["skip_oru"],
+                        help="True = exact/original ORU, False = fast ORU (default False)")
     parser.add_argument("--replay", type=Path, help="optional per-frame detection-cache .npz")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--references", type=Path)
@@ -172,7 +177,8 @@ def main():
     if args.ks:
         reports = []
         for k in args.ks:
-            report, _ = benchmark_one(k, args.frames, args.seed, args.vectorized, args.repeat, args.profile, replay)
+            report, _ = benchmark_one(k, args.frames, args.seed, args.vectorized, args.repeat,
+                                      args.profile, replay, skip_oru=args.skip_oru)
             reports.append(report)
         md_text = _format_sweep_markdown(reports)
         output = args.output or Path("outputs/bench_tracker/k_sweep.json")
@@ -183,7 +189,8 @@ def main():
         print(md_text, end="")
         return
 
-    report, reference = benchmark_one(args.k, args.frames, args.seed, args.vectorized, args.repeat, args.profile, replay)
+    report, reference = benchmark_one(args.k, args.frames, args.seed, args.vectorized, args.repeat,
+                                      args.profile, replay, skip_oru=args.skip_oru)
     suffix = "vectorized" if args.vectorized else "baseline"
     output = args.output or Path(f"outputs/bench_tracker/{suffix}.json")
     references = args.references or Path(f"outputs/bench_tracker/{suffix}_references.json")

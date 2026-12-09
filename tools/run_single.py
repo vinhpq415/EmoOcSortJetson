@@ -59,6 +59,10 @@ def parse():
     ap.add_argument("--conf", type=float, default=0.1)
     ap.add_argument("--iou", type=float, default=0.45)
     ap.add_argument("--classes", type=int, nargs="+", default=list(COCO_VEHICLES))
+    ap.add_argument("--gpu_preprocess", type=int, choices=[0, 1], default=None,
+                    help="GPU letterbox/resize/pad/norm (default: 1 on CUDA, 0 on CPU)")
+    ap.add_argument("--gpu_postprocess", type=int, choices=[0, 1], default=None,
+                    help="GPU batched NMS + box rescale (default: 1 on CUDA, 0 on CPU)")
     # EMO skip policy
     ap.add_argument("--policy", choices=POLICIES, default="none")
     ap.add_argument("--k", type=int, default=4, help="max consecutive skipped frames (repo: detect_frame_interval)")
@@ -100,8 +104,11 @@ def main():
     detector = None
     if not a.use_cache:
         from emo_ocsort.detector import YoloV5Detector
+        gpu_pre = None if a.gpu_preprocess is None else bool(a.gpu_preprocess)
+        gpu_post = None if a.gpu_postprocess is None else bool(a.gpu_postprocess)
         detector = YoloV5Detector(device=device, fp16=fp16, input_hw=a.input_hw, conf_thres=a.conf,
-                                  iou_thres=a.iou, classes=a.classes, agnostic_nms=True)
+                                  iou_thres=a.iou, classes=a.classes, agnostic_nms=True,
+                                  gpu_preprocess=gpu_pre, gpu_postprocess=gpu_post)
         detector.warmup(1)
 
     from filter_preds import filter_file

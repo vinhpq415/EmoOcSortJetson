@@ -13,9 +13,10 @@ from .ocsort_tracker import OCSort
 # sweep on both videos (COCO-pretrained detector, not fine-tuned on these scenes).
 # skip_mode only matters when a skip policy is active (Phase 3): V0 naive, V1 skipped frames do not
 # count toward max_age, V2 they do (see OCSort.skip).
+# skip_oru=False (fast ORU) is the production default finalized in Phase 7 Exp B.
 DEFAULT_OCSORT = dict(det_thresh=0.3, max_age=30, min_hits=3, iou_threshold=0.3,
                       delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-                      skip_oru=True, vectorized=False)  # EMO: opt-in batched predict/skip pending target validation.
+                      skip_oru=False, vectorized=False)  # EMO: opt-in batched predict/skip pending target validation.
 
 
 class OCSortTracker:

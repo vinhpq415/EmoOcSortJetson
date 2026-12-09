@@ -308,6 +308,7 @@ class OCSort(object):
             kf.P = predicted_p[i]
             kf.x_prior, kf.P_prior = kf.x.copy(), kf.P.copy()
             tracker.age += 1
+            tracker.frames_since_obs += 1  # EMO
             if tracker.time_since_update > 0:
                 tracker.hit_streak = 0
             tracker.time_since_update += 1
@@ -593,7 +594,7 @@ class OCSort(object):
             if self.vectorized:
                 predicted = self._predict_skip_all_vectorized()
                 index = {id(t): i for i, t in enumerate(self.trackers)}
-                boxes = [np.concatenate((predicted[index[t]], [t.id + 1])) for t in prev]
+                boxes = [np.concatenate((predicted[index[id(t)]], [t.id + 1])) for t in prev]
             else:
                 boxes = [np.concatenate((t.predict_skip(self.skip_oru)[0], [t.id + 1])) for t in prev]
                 # lost (not output) tracks also move one frame to stay time-consistent

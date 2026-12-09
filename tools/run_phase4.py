@@ -1,8 +1,10 @@
 """Multi-stream experiment matrix: 4 staggered copies of VNTraffic on one GPU.
 
-Defaults of tools/run_multi.py: async GPU/CPU overlap, closed-form advance over dropped frames, dropped
-frames not counted toward k, CUDA-graph forward (PyTorch weights; TensorRT engines need none) and a 0.5 ms
-GIL switch interval.
+Production defaults of tools/run_multi.py: periodic_est k=2, skip_oru=False, tracker_procs=1 (falls back
+to 0 for --policy ncc / --async_gpu 0), gpu_preprocess=1, gpu_postprocess=1, async GPU/CPU overlap,
+closed-form advance over dropped frames, dropped frames not counted toward k, CUDA-graph forward
+(PyTorch weights; TensorRT engines need none) and a 0.5 ms GIL switch interval.
+B1 baselines pass --policy none explicitly so matrix behavior remains identical.
 
 Groups
   rt1     real-time, 1 stream, B1 (reference without overload)
@@ -30,11 +32,11 @@ NO_O7 = ["--cuda_graph", "0", "--switch_interval", "0"]
 
 
 def rt1():
-    yield "RT1_B1", ["--streams", "1", "--offsets", "0"]
+    yield "RT1_B1", ["--streams", "1", "--offsets", "0", "--policy", "none"]
 
 
 def ksweep():
-    yield "RT_B1", []
+    yield "RT_B1", ["--policy", "none"]
     for k in (2, 3, 4, 5, 6):
         yield f"RT_B3_k{k}_fast", B3(k) + FAST
     yield "RT_NCC0.75_k4_fast", NCC(0.75, 4) + FAST
@@ -49,7 +51,7 @@ def o7():
 
 
 def off7():
-    yield "OFF_B1", OFF
+    yield "OFF_B1", OFF + ["--policy", "none"]
     yield "OFF_B3_k3_fast", OFF + B3(3) + FAST
     yield "OFF_B3_k6_fast", OFF + B3(6) + FAST
     yield "OFF_B3_k6_fast_noO7", OFF + B3(6) + FAST + NO_O7

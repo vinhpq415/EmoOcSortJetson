@@ -15,9 +15,22 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+try:
+    import torchvision.ops as _tv_ops
+except ImportError:
+    _tv_ops = None
+
 from . import paths
 
 COCO_VEHICLES = (2, 3, 5, 7)  # car, motorcycle, bus, truck
+
+
+def _resolve_gpu_flag(device, env_name, explicit):
+    """Default GPU pre/postprocess ON on CUDA, OFF on CPU unless overridden by env or arg."""
+    if explicit is not None:
+        return bool(explicit)
+    default_val = "1" if torch.device(device).type == "cuda" else "0"
+    return bool(int(os.environ.get(env_name, default_val)))
 
 
 def _import_yolov5():
@@ -77,14 +90,8 @@ class YoloV5Detector:
             if self.classes is not None else None
         )
         self.agnostic_nms, self.max_det = agnostic_nms, max_det
-        self.gpu_preprocess = (
-            bool(int(os.environ.get("EMO_GPU_PREPROCESS", "0")))
-            if gpu_preprocess is None else bool(gpu_preprocess)
-        )
-        self.gpu_postprocess = (
-            bool(int(os.environ.get("EMO_GPU_POSTPROCESS", "0")))
-            if gpu_postprocess is None else bool(gpu_postprocess)
-        )
+        self.gpu_preprocess = _resolve_gpu_flag(self.device, "EMO_GPU_PREPROCESS", gpu_preprocess)
+        self.gpu_postprocess = _resolve_gpu_flag(self.device, "EMO_GPU_POSTPROCESS", gpu_postprocess)
         self.last_timing = {}
         # Phase 4 O7: CUDA graphs, one per batch size, captured lazily (capture_graphs / warmup)
         self.cuda_graph = bool(cuda_graph) and self.device.type == "cuda"
@@ -222,7 +229,9 @@ class YoloV5Detector:
 
     def postprocess_gpu(self, predictions, frames):
         """Batched GPU NMS (torchvision.ops.batched_nms) + GPU box rescale + single CPU copy."""
-        import torchvision.ops
+        ops = _tv_ops
+        if ops is None:
+            import torchvision.ops as ops
 
         pred = predictions[0] if len(predictions) == 1 else torch.cat(predictions, dim=0)
         b = pred.shape[0]
@@ -258,7 +267,7 @@ class YoloV5Detector:
         else:
             num_classes = pred.shape[-1] - 5
             nms_idxs = batch_idx * num_classes + cls_id
-        keep_nms = torchvision.ops.batched_nms(boxes, scores, nms_idxs, self.iou_thres)
+        keep_nms = ops.batched_nms(boxes, scores, nms_idxs, self.iou_thres)
         boxes = boxes[keep_nms]
         scores = scores[keep_nms]
         cls_id = cls_id[keep_nms]
@@ -321,9 +330,39 @@ class YoloV5Detector:
                             "engine_batches": engine_batches}
         return out
 
+    @torch.no_grad()
+    def _warmup_postprocess(self, dummy_frames):
+        """Exercise NMS and box rescaling with synthetic boxes above conf_thres (avoids zero-det skip)."""
+        b = len(dummy_frames)
+        if b == 0:
+            return []
+        num_classes = max(80, (max(self.classes) + 1) if self.classes else 80)
+        dtype = torch.float16 if self.fp16 else torch.float32
+        pred = torch.zeros((b, 4, 5 + num_classes), device=self.device, dtype=dtype)
+        h_in, w_in = self.input_hw
+        cx, cy = w_in * 0.5, h_in * 0.5
+        bw, bh = max(16.0, w_in * 0.12), max(16.0, h_in * 0.12)
+        cls_idx = int(self.classes[0]) if self.classes else 0
+        conf = min(0.999, max(0.95, float(self.conf_thres) + 0.2))
+        pred[:, 0, 0], pred[:, 0, 1], pred[:, 0, 2], pred[:, 0, 3] = cx, cy, bw, bh
+        pred[:, 0, 4], pred[:, 0, 5 + cls_idx] = conf, conf
+        pred[:, 1, 0], pred[:, 1, 1], pred[:, 1, 2], pred[:, 1, 3] = cx + bw * 0.1, cy + bh * 0.1, bw, bh
+        pred[:, 1, 4], pred[:, 1, 5 + cls_idx] = conf * 0.95, conf * 0.95
+        pred[:, 2, 0], pred[:, 2, 1], pred[:, 2, 2], pred[:, 2, 3] = w_in * 0.25, h_in * 0.25, bw, bh
+        pred[:, 2, 4], pred[:, 2, 5 + cls_idx] = conf * 0.9, conf * 0.9
+        if self.gpu_postprocess:
+            out = self.postprocess_gpu([pred], dummy_frames)
+        else:
+            engine_batches = self._engine_batch_sizes(b)
+            preds = list(torch.split(pred, engine_batches, dim=0))
+            out = self.postprocess_cpu(preds, engine_batches, dummy_frames)
+        self._sync()
+        return out
+
     def warmup(self, batch=1, iters=3, frame_hw=None):
         self.capture_graphs([batch])
         hw = tuple(frame_hw) if frame_hw is not None else self.input_hw
         dummy = [np.zeros((*hw, 3), np.uint8)] * batch
         for _ in range(iters):
             self(dummy)
+        self._warmup_postprocess(dummy)

@@ -19,6 +19,7 @@ Modes
 Frames are decoded once before the run and shared by all streams (same video), so decode time is
 measured separately and not part of the tick (on Jetson decoding would go to the hardware decoder).
 """
+import threading
 import time
 
 import numpy as np
@@ -113,6 +114,81 @@ class MultiStreamRunner:
                         for i in range(n_streams)]
         self.ticks = []
         self.frame_events = []
+        self._det_executor = None
+        self._notify_read = None
+        self._notify_write = None
+        self._det_worker_tid = None
+        self._runtime_warmed = False
+
+    def _ensure_async_runtime(self):
+        if not self.async_gpu:
+            return
+        if self._det_executor is None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            self._det_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="emo-det")
+        if self.tracker_procs and self._notify_read is None:
+            import multiprocessing as mp
+
+            ctx = mp.get_context("spawn")
+            self._notify_read, self._notify_write = ctx.Pipe(duplex=False)
+
+    def _close_async_runtime(self):
+        if self._det_executor is not None:
+            self._det_executor.shutdown(wait=True, cancel_futures=True)
+            self._det_executor = None
+        for conn_attr in ("_notify_read", "_notify_write"):
+            conn = getattr(self, conn_attr)
+            if conn is not None:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+                setattr(self, conn_attr, None)
+        self._runtime_warmed = False
+
+    def close(self):
+        """Release async worker executor, pipes, owned tracker processes, and live sources."""
+        self._close_async_runtime()
+        if self._owns_tracker_pool and self._tracker_pool is not None:
+            self._tracker_pool.close()
+        if self._has_sources:
+            for s in self.streams:
+                if s.source is not None:
+                    s.source.close()
+
+    def warmup_runtime(self, warmup_hw=None, batch_sizes=None, iters=1):
+        """Pre-create the async detector worker thread/pipe and warm up detector state inside it before t0."""
+        batches = list(batch_sizes) if batch_sizes is not None else [1]
+        hw = tuple(int(v) for v in warmup_hw) if warmup_hw is not None else None
+        if hw is None:
+            for s in self.streams:
+                if s.frames:
+                    hw = tuple(int(v) for v in s.frames[0].shape[:2])
+                    break
+        det_warmup = getattr(self.detector, "warmup", None)
+        if not self.async_gpu:
+            if callable(det_warmup):
+                for b in batches:
+                    det_warmup(b, iters, frame_hw=hw)
+            self._runtime_warmed = True
+            return threading.get_ident()
+
+        self._ensure_async_runtime()
+
+        def _worker_warmup():
+            if callable(det_warmup):
+                for b in batches:
+                    det_warmup(b, iters, frame_hw=hw)
+            if self._notify_write is not None:
+                self._notify_write.send_bytes(b"w")
+            return threading.get_ident()
+
+        self._det_worker_tid = self._det_executor.submit(_worker_warmup).result()
+        if self._notify_read is not None and self._notify_read.poll(1.0):
+            self._notify_read.recv_bytes()
+        self._runtime_warmed = True
+        return self._det_worker_tid
 
     def _record_drops(self, s, idx, gap, now_fn):
         if not gap or not self.record_frame_events:
@@ -217,9 +293,10 @@ class MultiStreamRunner:
         if self.tracker_procs:
             return self._run_async_tracker_procs(now)
 
-        from concurrent.futures import ThreadPoolExecutor, wait
+        from concurrent.futures import wait
 
-        pool = ThreadPoolExecutor(max_workers=1)
+        self._ensure_async_runtime()
+        pool = self._det_executor
         pending, inflight, busy = [], None, set()
         start = {s.sid: round(s.offset_s * s.fps) for s in self.streams}  # offline staggered start (frames)
 
@@ -228,94 +305,94 @@ class MultiStreamRunner:
             d = self.detector(frames)
             return d, 1e3 * (time.perf_counter() - t), dict(self.detector.last_timing)
 
-        while True:
-            worked = False
-            # 1. finished detection batch -> tracker updates (CPU)
-            if inflight is not None and inflight[0].done():
-                dets, det_ms, det_timing = inflight[0].result()
-                rec = {"n_streams": len(inflight[1]), "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
-                       "est_ms": 0.0, "det_ms": det_ms,
-                       "det_pre_ms": det_timing.get("pre_ms", 0.0),
-                       "det_infer_ms": det_timing.get("infer_ms", 0.0),
-                       "det_post_ms": det_timing.get("post_ms", 0.0), "track_ms": 0.0,
-                       "ipc_ms": 0.0, "batch": len(inflight[1])}
+        try:
+            while True:
+                worked = False
+                # 1. finished detection batch -> tracker updates (CPU)
+                if inflight is not None and inflight[0].done():
+                    dets, det_ms, det_timing = inflight[0].result()
+                    rec = {"n_streams": len(inflight[1]), "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
+                           "est_ms": 0.0, "det_ms": det_ms,
+                           "det_pre_ms": det_timing.get("pre_ms", 0.0),
+                           "det_infer_ms": det_timing.get("infer_ms", 0.0),
+                           "det_post_ms": det_timing.get("post_ms", 0.0), "track_ms": 0.0,
+                           "ipc_ms": 0.0, "batch": len(inflight[1])}
+                    t0 = time.perf_counter()
+                    for (s, idx, info), d in zip(inflight[1], dets):
+                        tt = time.perf_counter()
+                        tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
+                        rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
+                        self._finish(s, idx, tracks, False, info, rec, now)
+                        busy.discard(s.sid)
+                    rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
+                    self.ticks.append(rec)
+                    inflight, worked = None, True
+                # 2. free streams with a new frame -> decision; skipped frames are finished right away
+                t = now()
+                rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0, "est_ms": 0.0,
+                       "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
+                       "det_post_ms": 0.0, "track_ms": 0.0, "ipc_ms": 0.0, "batch": 0}
                 t0 = time.perf_counter()
-                for (s, idx, info), d in zip(inflight[1], dets):
-                    tt = time.perf_counter()
-                    tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
-                    rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
-                    self._finish(s, idx, tracks, False, info, rec, now)
-                    busy.discard(s.sid)
-                rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
-                self.ticks.append(rec)
-                inflight, worked = None, True
-            # 2. free streams with a new frame -> decision; skipped frames are finished right away
-            t = now()
-            rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0, "est_ms": 0.0,
-                   "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
-                   "det_post_ms": 0.0, "track_ms": 0.0, "ipc_ms": 0.0, "batch": 0}
-            t0 = time.perf_counter()
-            for s in self.streams:
-                if s.sid in busy:
-                    continue
-                nxt = self._next_item(s, t, start[s.sid])
-                if nxt is None:
-                    continue
-                idx, gap = nxt
-                rec["n_streams"] += 1
-                if gap:
-                    self._record_drops(s, idx, gap, now)
-                    ta = time.perf_counter()
-                    s.tracker.advance(gap, self.closed_form)
-                    s.policy.note_dropped(gap)
-                    s.dropped += gap
-                    rec["dropped"] += gap
-                    rec["advance_ms"] += 1e3 * (time.perf_counter() - ta)
-                skip, info = s.policy.decide(s.get_frame(idx), idx + 1, s.tracker)
-                rec["decision_ms"] += info["decision_ms"]
-                if skip:
-                    te = time.perf_counter()
-                    tracks = s.tracker.skip()
-                    rec["est_ms"] += 1e3 * (time.perf_counter() - te)
-                    self._finish(s, idx, tracks, True, info, rec, now)
-                else:
-                    pending.append((s, idx, info))
-                    busy.add(s.sid)
-            if rec["n_streams"]:
-                rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
-                self.ticks.append(rec)
-                worked = True
-            # 3. GPU idle -> submit everything that waits for detection as one batch
-            if inflight is None and pending:
-                inflight = (pool.submit(det_job, [s.get_frame(idx) for s, idx, _ in pending]), pending)
-                pending, worked = [], True
-            # 4. finished?
-            if all(s.done for s in self.streams) and inflight is None and not pending:
-                break
-            # 5. nothing to do: wait for the GPU or the next frame arrival
-            if not worked:
-                timeout = 0.002
-                if self.mode == "realtime" and not self._has_sources:
-                    nxt = [s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done and s.sid not in busy]
-                    if nxt:
-                        timeout = max(0.0, min(nxt) - now())
-                if inflight is not None:
-                    wait([inflight[0]], timeout=timeout if self.mode == "realtime" else None)
-                elif self.mode == "realtime":
-                    time.sleep(timeout)
-        pool.shutdown()
+                for s in self.streams:
+                    if s.sid in busy:
+                        continue
+                    nxt = self._next_item(s, t, start[s.sid])
+                    if nxt is None:
+                        continue
+                    idx, gap = nxt
+                    rec["n_streams"] += 1
+                    if gap:
+                        self._record_drops(s, idx, gap, now)
+                        ta = time.perf_counter()
+                        s.tracker.advance(gap, self.closed_form)
+                        s.policy.note_dropped(gap)
+                        s.dropped += gap
+                        rec["dropped"] += gap
+                        rec["advance_ms"] += 1e3 * (time.perf_counter() - ta)
+                    skip, info = s.policy.decide(s.get_frame(idx), idx + 1, s.tracker)
+                    rec["decision_ms"] += info["decision_ms"]
+                    if skip:
+                        te = time.perf_counter()
+                        tracks = s.tracker.skip()
+                        rec["est_ms"] += 1e3 * (time.perf_counter() - te)
+                        self._finish(s, idx, tracks, True, info, rec, now)
+                    else:
+                        pending.append((s, idx, info))
+                        busy.add(s.sid)
+                if rec["n_streams"]:
+                    rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
+                    self.ticks.append(rec)
+                    worked = True
+                # 3. GPU idle -> submit everything that waits for detection as one batch
+                if inflight is None and pending:
+                    inflight = (pool.submit(det_job, [s.get_frame(idx) for s, idx, _ in pending]), pending)
+                    pending, worked = [], True
+                # 4. finished?
+                if all(s.done for s in self.streams) and inflight is None and not pending:
+                    break
+                # 5. nothing to do: wait for the GPU or the next frame arrival
+                if not worked:
+                    timeout = 0.002
+                    if self.mode == "realtime" and not self._has_sources:
+                        nxt = [s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done and s.sid not in busy]
+                        if nxt:
+                            timeout = max(0.0, min(nxt) - now())
+                    if inflight is not None:
+                        wait([inflight[0]], timeout=timeout if self.mode == "realtime" else None)
+                    elif self.mode == "realtime":
+                        time.sleep(timeout)
+        finally:
+            self._close_async_runtime()
 
     def _run_async_tracker_procs(self, now):
         """Overlap batched detection with one ordered tracker worker per stream."""
-        from concurrent.futures import ThreadPoolExecutor
-        import multiprocessing as mp
         from multiprocessing.connection import wait as wait_connections
 
         from .tracker_proc import TrackerWorkerError
 
-        executor = ThreadPoolExecutor(max_workers=1)
-        ctx = mp.get_context("spawn")
-        notify_read, notify_write = ctx.Pipe(duplex=False)
+        self._ensure_async_runtime()
+        executor = self._det_executor
+        notify_read, notify_write = self._notify_read, self._notify_write
         trackers = [s.tracker for s in self.streams]
         start = {s.sid: round(s.offset_s * s.fps) for s in self.streams}
         busy, active = set(), {}
@@ -451,20 +528,20 @@ class MultiStreamRunner:
                     if notify_read.poll():
                         notify_read.recv_bytes()
         finally:
-            executor.shutdown(wait=True, cancel_futures=True)
-            notify_read.close()
-            notify_write.close()
+            self._close_async_runtime()
             if self._owns_tracker_pool and self._tracker_pool is not None:
                 self._tracker_pool.close()
 
     # ------------------------------------------------------------------ main loops
     def run(self):
-        self.t0 = time.perf_counter()
-        now = lambda: time.perf_counter() - self.t0  # noqa: E731
-        if self._has_sources:
-            for s in self.streams:
-                s.source.start(self.t0)
         try:
+            if self.async_gpu and not self._runtime_warmed:
+                self.warmup_runtime()
+            self.t0 = time.perf_counter()
+            now = lambda: time.perf_counter() - self.t0  # noqa: E731
+            if self._has_sources:
+                for s in self.streams:
+                    s.source.start(self.t0)
             if self.async_gpu:
                 self.run_async(now)
             elif self.mode == "offline":
@@ -497,12 +574,13 @@ class MultiStreamRunner:
                     else:  # nothing new: sleep until the next arrival
                         nxt = min(s.offset_s + (s.last + 1) / s.fps for s in self.streams if not s.done)
                         time.sleep(max(0.0, nxt - now()))
+            self.wall_s = time.perf_counter() - self.t0
         finally:
+            self._close_async_runtime()
             if self._has_sources:
                 for s in self.streams:
                     if s.source is not None:
                         s.source.close()
-        self.wall_s = time.perf_counter() - self.t0
         return self
 
     # ------------------------------------------------------------------ report

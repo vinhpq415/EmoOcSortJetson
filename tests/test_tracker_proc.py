@@ -1,6 +1,9 @@
+import contextlib
+import io
 import json
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import ExitStack
@@ -304,6 +307,142 @@ class MultiStreamProcessIntegrationTests(unittest.TestCase):
             self.assertEqual(startup["startup_dropped_first_5_total"], 0)
             self.assertLess(startup["first_frame_latency_ms_max"], 40.0)
             self.assertEqual(summary["orphan_tracker_processes_after_close"], 0)
+
+    def test_async_worker_thread_warmed_before_t0_avoids_cold_start_spike(self):
+        class ColdStartMockDetector:
+            def __init__(self):
+                self.warmup_tids = []
+                self.seen_tids = []
+                self._initialized_tids = set()
+                self.last_timing = {"pre_ms": 0.0, "infer_ms": 0.0, "post_ms": 0.0}
+
+            def warmup(self, batch=1, iters=1, frame_hw=None):
+                tid = threading.get_ident()
+                self.warmup_tids.append(tid)
+                if tid not in self._initialized_tids:
+                    time.sleep(0.12)
+                    self._initialized_tids.add(tid)
+
+            def __call__(self, batch_frames):
+                tid = threading.get_ident()
+                self.seen_tids.append(tid)
+                if tid not in self._initialized_tids:
+                    time.sleep(0.12)
+                    self._initialized_tids.add(tid)
+                self.last_timing = {"pre_ms": 0.0, "infer_ms": 1.0, "post_ms": 0.0, "batch": len(batch_frames)}
+                det = np.asarray([[20.0, 30.0, 65.0, 75.0, 0.9, 2.0]], dtype=np.float32)
+                return [det.copy() for _ in batch_frames]
+
+        frames = synthetic_frames(15)
+        main_tid = threading.get_ident()
+        for tracker_procs in (False, True):
+            for explicit_warmup in (True, False):
+                with self.subTest(tracker_procs=tracker_procs, explicit_warmup=explicit_warmup):
+                    det = ColdStartMockDetector()
+                    runner = MultiStreamRunner(
+                        frames, 30.0, 2, [0.0, 0.25], det, tracker_config(),
+                        {"name": "periodic_est", "k": 2, "afd": True, "drops_count": False},
+                        mode="realtime", async_gpu=True, tracker_procs=tracker_procs,
+                    )
+                    workers = list(runner._tracker_pool.processes) if runner._tracker_pool is not None else []
+                    try:
+                        if explicit_warmup:
+                            tid = runner.warmup_runtime(warmup_hw=(160, 320), batch_sizes=[1, 2], iters=1)
+                            self.assertNotEqual(tid, main_tid)
+                        runner.run()
+                        summ = runner.summary()
+                    finally:
+                        runner.close()
+
+                    self.assertTrue(det.warmup_tids)
+                    self.assertNotEqual(det.warmup_tids[0], main_tid)
+                    self.assertEqual(set(det.seen_tids), {det.warmup_tids[0]})
+                    self.assertEqual(summ["per_stream"][0]["dropped"], 0)
+                    first_lats = [s.log[0]["latency_ms"] for s in runner.streams]
+                    self.assertLess(max(first_lats), 40.0)
+                    self.assertIsNone(runner._det_executor)
+                    self.assertIsNone(runner._notify_read)
+                    self.assertIsNone(runner._notify_write)
+                    self.assertTrue(all(not p.is_alive() for p in workers))
+
+    def test_run_multi_production_defaults_and_compat(self):
+        import run_multi
+
+        self.assertIs(DEFAULT_OCSORT["skip_oru"], False)
+        with patch.object(sys, "argv", ["run_multi.py", "--exp", "prod_defaults"]):
+            args = run_multi.parse()
+        self.assertEqual(args.policy, "periodic_est")
+        self.assertEqual(args.k, 2)
+        self.assertIs(args.skip_oru, False)
+        self.assertEqual(args.gpu_preprocess, 1)
+        self.assertEqual(args.gpu_postprocess, 1)
+        self.assertEqual(args.async_gpu, 1)
+        self.assertEqual(args.closed_form, 1)
+        self.assertEqual(args.imgsz, [384, 640])
+        self.assertEqual(run_multi.resolve_tracker_procs(args), 1)
+
+        with patch.object(sys, "argv", ["run_multi.py", "--exp", "ncc_auto", "--policy", "ncc"]):
+            args_ncc = run_multi.parse()
+        self.assertEqual(run_multi.resolve_tracker_procs(args_ncc), 0)
+
+        with patch.object(sys, "argv", ["run_multi.py", "--exp", "sync_auto", "--async_gpu", "0"]):
+            args_sync = run_multi.parse()
+        self.assertEqual(run_multi.resolve_tracker_procs(args_sync), 0)
+
+        with patch.object(sys, "argv", ["run_multi.py", "--exp", "bad_ncc", "--policy", "ncc", "--tracker_procs", "1"]):
+            with self.assertRaises(SystemExit):
+                run_multi.resolve_tracker_procs(run_multi.parse())
+
+        with patch.object(sys, "argv", ["run_multi.py", "--exp", "bad_sync", "--async_gpu", "0", "--tracker_procs", "1"]):
+            with self.assertRaises(SystemExit):
+                run_multi.resolve_tracker_procs(run_multi.parse())
+
+    def test_summarize_multi_skips_run_single_dirs(self):
+        import summarize_multi
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            phase = root / "test_phase"
+            valid = phase / "RT4_B3_k2"
+            valid.mkdir(parents=True)
+            (valid / "config.json").write_text(json.dumps({
+                "policy": {"name": "periodic_est", "k": 2, "sim_thresh": 0.75, "drops_count": False},
+                "cuda_graph": True, "switch_interval_s": 0.0005, "tracker": {"skip_oru": False},
+            }))
+            (valid / "summary.json").write_text(json.dumps({
+                "mode": "realtime", "async_gpu": True, "closed_form_advance": True, "streams": 4,
+                "drop_ratio": 0.0, "skip_ratio_of_processed": 0.666, "detect_ratio_of_all": 0.334,
+                "throughput_fps": 120.0, "demand_fps": 120.0,
+                "ms_per_processed_frame": {"decision": 0.0, "advance": 0.0, "est": 1.5, "det": 5.0, "track": 2.8, "tick": 0.1},
+                "det_ms_per_batch": {"1": 13.5, "4": 35.8},
+                "per_stream": [{"latency_ms_mean": 15.0, "latency_ms_p95": 36.0}],
+            }))
+            (valid / "metrics.json").write_text(json.dumps({
+                "mean_std": {
+                    "HOTA": {"mean": 70.0, "std": 0.0}, "DetA": {"mean": 70.1}, "AssA": {"mean": 70.2},
+                    "MOTA": {"mean": 81.0}, "IDF1": {"mean": 83.5}, "IDSW": {"mean": 22.0}, "FN": {"mean": 2450.0},
+                },
+            }))
+
+            cache_build = phase / "CACHE_BUILD"
+            cache_build.mkdir()
+            (cache_build / "config.json").write_text(json.dumps({"exp": "CACHE_BUILD"}))
+            (cache_build / "metrics.json").write_text(json.dumps({"VNTraffic": {"HOTA": 75.37}}))
+
+            raw_out = io.BytesIO()
+            text_out = io.TextIOWrapper(raw_out, encoding="utf-8")
+            with patch.object(summarize_multi.paths, "output_root", return_value=root), \
+                 patch.object(sys, "argv", ["summarize_multi.py", "--phase", "test_phase"]), \
+                 contextlib.redirect_stdout(text_out):
+                summarize_multi.main()
+                text_out.flush()
+
+            csv_text = (phase / "summary.csv").read_text(encoding="utf-8")
+            md_text = (phase / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("RT4_B3_k2", csv_text)
+            self.assertIn("RT4_B3_k2", md_text)
+            self.assertNotIn("CACHE_BUILD", csv_text)
+            self.assertNotIn("CACHE_BUILD", md_text)
 
 
 if __name__ == "__main__":

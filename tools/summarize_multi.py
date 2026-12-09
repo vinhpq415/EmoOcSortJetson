@@ -19,7 +19,7 @@ def main():
     a = ap.parse_args()
     d = paths.output_root() / a.phase
     rows = []
-    for e in sorted(p for p in d.iterdir() if (p / "metrics.json").exists()):
+    for e in sorted(p for p in d.iterdir() if p.is_dir() and (p / "metrics.json").exists() and (p / "summary.json").exists()):
         cfg = json.loads((e / "config.json").read_text())
         s = json.loads((e / "summary.json").read_text())
         m = json.loads((e / "metrics.json").read_text())["mean_std"]

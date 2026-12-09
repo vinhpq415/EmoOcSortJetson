@@ -6,16 +6,31 @@
   pixels; score = objectness * class prob (what OC-SORT expects as the 5th column).
 - Uses ultralytics/yolov5 code (DetectMultiBackend) so a .engine file can replace the .pt later.
 """
+import os
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import torch
+import torch.nn.functional as F
+
+try:
+    import torchvision.ops as _tv_ops
+except ImportError:
+    _tv_ops = None
 
 from . import paths
 
 COCO_VEHICLES = (2, 3, 5, 7)  # car, motorcycle, bus, truck
+
+
+def _resolve_gpu_flag(device, env_name, explicit):
+    """Default GPU pre/postprocess ON on CUDA, OFF on CPU unless overridden by env or arg."""
+    if explicit is not None:
+        return bool(explicit)
+    default_val = "1" if torch.device(device).type == "cuda" else "0"
+    return bool(int(os.environ.get(env_name, default_val)))
 
 
 def _import_yolov5():
@@ -40,7 +55,7 @@ def auto_fp16(device):
 class YoloV5Detector:
     def __init__(self, weights=None, device=None, fp16=None, input_hw=(384, 640),
                  conf_thres=0.1, iou_thres=0.45, classes=COCO_VEHICLES, agnostic_nms=True, max_det=300,
-                 cuda_graph=False):
+                 cuda_graph=False, gpu_preprocess=None, gpu_postprocess=None):
         DetectMultiBackend, self._letterbox, self._nms, self._scale_boxes = _import_yolov5()
         self.device = torch.device(device or ("cuda:0" if torch.cuda.is_available() else "cpu"))
         self.fp16 = auto_fp16(self.device) if fp16 is None else bool(fp16)
@@ -70,7 +85,13 @@ class YoloV5Detector:
             raise ValueError(f"input_hw {self.input_hw} must be a multiple of stride {self.stride}")
         self.conf_thres, self.iou_thres = conf_thres, iou_thres
         self.classes = list(classes) if classes is not None else None
+        self._classes_tensor = (
+            torch.tensor(self.classes, device=self.device, dtype=torch.long)
+            if self.classes is not None else None
+        )
         self.agnostic_nms, self.max_det = agnostic_nms, max_det
+        self.gpu_preprocess = _resolve_gpu_flag(self.device, "EMO_GPU_PREPROCESS", gpu_preprocess)
+        self.gpu_postprocess = _resolve_gpu_flag(self.device, "EMO_GPU_POSTPROCESS", gpu_postprocess)
         self.last_timing = {}
         # Phase 4 O7: CUDA graphs, one per batch size, captured lazily (capture_graphs / warmup)
         self.cuda_graph = bool(cuda_graph) and self.device.type == "cuda"
@@ -116,15 +137,171 @@ class YoloV5Detector:
         graph.replay()
         return static_out  # read by NMS before the next replay of this graph (same thread)
 
+    def _engine_batch_sizes(self, batch_size):
+        """Partition a requested batch into fixed TensorRT engine batches."""
+        if not self.engines:
+            return [batch_size]
+        available = sorted(self.engines, reverse=True)
+        sizes, remaining = [], batch_size
+        while remaining:
+            size = next((candidate for candidate in available if candidate <= remaining), None)
+            if size is None:
+                raise ValueError(f"cannot split batch {batch_size} with TensorRT engines {sorted(self.engines)}")
+            sizes.append(size)
+            remaining -= size
+        return sizes
+
     def _sync(self):
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
 
-    def preprocess(self, frames):
+    def _letterbox_params(self, orig_hw):
+        """Compute resize and symmetric padding matching YOLOv5 letterbox(auto=False)."""
+        h0, w0 = orig_hw[:2]
+        h_out, w_out = self.input_hw
+        gain = min(h_out / h0, w_out / w0)
+        new_w, new_h = int(round(w0 * gain)), int(round(h0 * gain))
+        dw, dh = (w_out - new_w) * 0.5, (h_out - new_h) * 0.5
+        top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
+        left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
+        return new_w, new_h, top, bottom, left, right
+
+    def preprocess_cpu(self, frames):
+        """Legacy CPU letterbox + HWC->CHW + BGR->RGB + upload + FP16/normalize."""
         batch = np.stack([self._letterbox(f, self.input_hw, stride=self.stride, auto=False)[0] for f in frames])
         x = torch.from_numpy(np.ascontiguousarray(batch[..., ::-1].transpose(0, 3, 1, 2))).to(self.device)
         x = x.half() if self.fp16 else x.float()
         return x / 255.0
+
+    def preprocess_gpu(self, frames):
+        """Upload uint8 BGR frames once, then BGR->RGB, resize, pad, and normalize on GPU."""
+        dtype = torch.float16 if self.fp16 else torch.float32
+        h_out, w_out = self.input_hw
+        pad_val = 114.0 / 255.0
+        b = len(frames)
+        out = torch.full((b, 3, h_out, w_out), pad_val, device=self.device, dtype=dtype)
+        shapes = {f.shape[:2] for f in frames}
+        if len(shapes) == 1:
+            h0, w0 = next(iter(shapes))
+            new_w, new_h, top, _, left, _ = self._letterbox_params((h0, w0))
+            if b == 1:
+                t = torch.from_numpy(np.ascontiguousarray(frames[0])).to(self.device).unsqueeze(0)
+            else:
+                t = torch.empty((b, h0, w0, 3), dtype=torch.uint8, device=self.device)
+                for i, f in enumerate(frames):
+                    t[i].copy_(torch.from_numpy(np.ascontiguousarray(f)))
+            t = t.flip(-1).permute(0, 3, 1, 2).to(dtype=dtype)
+            if (h0, w0) != (new_h, new_w):
+                t = F.interpolate(t, size=(new_h, new_w), mode="bilinear", align_corners=False)
+            t.mul_(1.0 / 255.0)
+            out[:, :, top:top + new_h, left:left + new_w].copy_(t)
+            return out
+        for i, f in enumerate(frames):
+            h0, w0 = f.shape[:2]
+            new_w, new_h, top, _, left, _ = self._letterbox_params((h0, w0))
+            t = torch.from_numpy(np.ascontiguousarray(f)).to(self.device)
+            t = t.flip(-1).permute(2, 0, 1).unsqueeze(0).to(dtype=dtype)
+            if (h0, w0) != (new_h, new_w):
+                t = F.interpolate(t, size=(new_h, new_w), mode="bilinear", align_corners=False)
+            t.mul_(1.0 / 255.0)
+            out[i:i + 1, :, top:top + new_h, left:left + new_w].copy_(t)
+        return out
+
+    def preprocess(self, frames):
+        if self.gpu_preprocess:
+            return self.preprocess_gpu(frames)
+        return self.preprocess_cpu(frames)
+
+    def postprocess_cpu(self, predictions, engine_batches, frames):
+        """Legacy per-batch YOLOv5 NMS + scale_boxes + CPU copy."""
+        out = []
+        offset = 0
+        for pred, batch_size in zip(predictions, engine_batches):
+            batch_frames = frames[offset:offset + batch_size]
+            dets = self._nms(pred, self.conf_thres, self.iou_thres, classes=self.classes,
+                             agnostic=self.agnostic_nms, max_det=self.max_det)
+            for d, f in zip(dets, batch_frames):
+                if len(d):
+                    d[:, :4] = self._scale_boxes(self.input_hw, d[:, :4], f.shape)
+                out.append(d.float().cpu().numpy())
+            offset += batch_size
+        return out
+
+    def postprocess_gpu(self, predictions, frames):
+        """Batched GPU NMS (torchvision.ops.batched_nms) + GPU box rescale + single CPU copy."""
+        ops = _tv_ops
+        if ops is None:
+            import torchvision.ops as ops
+
+        pred = predictions[0] if len(predictions) == 1 else torch.cat(predictions, dim=0)
+        b = pred.shape[0]
+        empty = [np.empty((0, 6), dtype=np.float32) for _ in range(b)]
+        mask = pred[..., 4] > self.conf_thres
+        batch_idx, anchor_idx = mask.nonzero(as_tuple=True)
+        if batch_idx.numel() == 0:
+            return empty
+        cand = pred[batch_idx, anchor_idx]
+        cls_conf, cls_id = cand[:, 5:].max(dim=1)
+        scores = cand[:, 4] * cls_conf
+        keep = scores > self.conf_thres
+        if self._classes_tensor is not None:
+            cls_tensor = self._classes_tensor.to(device=cls_id.device)
+            keep = keep & (cls_id.unsqueeze(1) == cls_tensor.unsqueeze(0)).any(dim=1)
+        if not keep.any():
+            return empty
+        cand = cand[keep]
+        scores = scores[keep]
+        cls_id = cls_id[keep]
+        batch_idx = batch_idx[keep]
+
+        if batch_idx.numel() > 30000 * b:
+            order = scores.argsort(descending=True)[:30000 * b]
+            cand, scores, cls_id, batch_idx = cand[order], scores[order], cls_id[order], batch_idx[order]
+
+        cx, cy, w, h = cand[:, 0], cand[:, 1], cand[:, 2], cand[:, 3]
+        hw, hh = w * 0.5, h * 0.5
+        boxes = torch.stack((cx - hw, cy - hh, cx + hw, cy + hh), dim=1).float()
+        scores = scores.float()
+        if self.agnostic_nms:
+            nms_idxs = batch_idx
+        else:
+            num_classes = pred.shape[-1] - 5
+            nms_idxs = batch_idx * num_classes + cls_id
+        keep_nms = ops.batched_nms(boxes, scores, nms_idxs, self.iou_thres)
+        boxes = boxes[keep_nms]
+        scores = scores[keep_nms]
+        cls_id = cls_id[keep_nms]
+        batch_idx = batch_idx[keep_nms]
+
+        shapes = {f.shape[:2] for f in frames}
+        h_in, w_in = self.input_hw
+        if len(shapes) == 1:
+            h0, w0 = next(iter(shapes))
+            gain = min(h_in / h0, w_in / w0)
+            pad_x = (w_in - w0 * gain) * 0.5
+            pad_y = (h_in - h0 * gain) * 0.5
+            boxes[:, [0, 2]] = ((boxes[:, [0, 2]] - pad_x) / gain).clamp_(0.0, float(w0))
+            boxes[:, [1, 3]] = ((boxes[:, [1, 3]] - pad_y) / gain).clamp_(0.0, float(h0))
+        else:
+            h0s = torch.tensor([f.shape[0] for f in frames], device=boxes.device, dtype=torch.float32)
+            w0s = torch.tensor([f.shape[1] for f in frames], device=boxes.device, dtype=torch.float32)
+            gains = torch.minimum(h_in / h0s, w_in / w0s)
+            pad_xs = (w_in - w0s * gains) * 0.5
+            pad_ys = (h_in - h0s * gains) * 0.5
+            g = gains[batch_idx].unsqueeze(1)
+            px = pad_xs[batch_idx].unsqueeze(1)
+            py = pad_ys[batch_idx].unsqueeze(1)
+            h_lim = h0s[batch_idx].unsqueeze(1)
+            w_lim = w0s[batch_idx].unsqueeze(1)
+            boxes[:, [0, 2]] = ((boxes[:, [0, 2]] - px) / g).clamp_(min=0.0).minimum(w_lim)
+            boxes[:, [1, 3]] = ((boxes[:, [1, 3]] - py) / g).clamp_(min=0.0).minimum(h_lim)
+
+        det_all = torch.cat((boxes, scores.unsqueeze(1), cls_id.float().unsqueeze(1)), dim=1)
+        if b == 1:
+            return [det_all[:self.max_det].cpu().numpy()]
+        det_cpu = det_all.cpu().numpy()
+        b_cpu = batch_idx.cpu().numpy()
+        return [det_cpu[b_cpu == i][:self.max_det] for i in range(b)]
 
     @torch.no_grad()
     def __call__(self, frames):
@@ -135,23 +312,57 @@ class YoloV5Detector:
         x = self.preprocess(frames)
         self._sync()
         t1 = time.perf_counter()
-        pred = self._forward(x)
+        engine_batches = self._engine_batch_sizes(len(frames))
+        predictions = []
+        offset = 0
+        for batch_size in engine_batches:
+            predictions.append(self._forward(x[offset:offset + batch_size]))
+            offset += batch_size
         self._sync()
         t2 = time.perf_counter()
-        dets = self._nms(pred, self.conf_thres, self.iou_thres, classes=self.classes,
-                         agnostic=self.agnostic_nms, max_det=self.max_det)
-        out = []
-        for d, f in zip(dets, frames):
-            if len(d):
-                d[:, :4] = self._scale_boxes(self.input_hw, d[:, :4], f.shape)
-            out.append(d.float().cpu().numpy())
+        if self.gpu_postprocess:
+            out = self.postprocess_gpu(predictions, frames)
+        else:
+            out = self.postprocess_cpu(predictions, engine_batches, frames)
         t3 = time.perf_counter()
         self.last_timing = {"pre_ms": 1e3 * (t1 - t0), "infer_ms": 1e3 * (t2 - t1),
-                            "post_ms": 1e3 * (t3 - t2), "batch": len(frames)}
+                            "post_ms": 1e3 * (t3 - t2), "batch": len(frames),
+                            "engine_batches": engine_batches}
         return out
 
-    def warmup(self, batch=1, iters=3):
+    @torch.no_grad()
+    def _warmup_postprocess(self, dummy_frames):
+        """Exercise NMS and box rescaling with synthetic boxes above conf_thres (avoids zero-det skip)."""
+        b = len(dummy_frames)
+        if b == 0:
+            return []
+        num_classes = max(80, (max(self.classes) + 1) if self.classes else 80)
+        dtype = torch.float16 if self.fp16 else torch.float32
+        pred = torch.zeros((b, 4, 5 + num_classes), device=self.device, dtype=dtype)
+        h_in, w_in = self.input_hw
+        cx, cy = w_in * 0.5, h_in * 0.5
+        bw, bh = max(16.0, w_in * 0.12), max(16.0, h_in * 0.12)
+        cls_idx = int(self.classes[0]) if self.classes else 0
+        conf = min(0.999, max(0.95, float(self.conf_thres) + 0.2))
+        pred[:, 0, 0], pred[:, 0, 1], pred[:, 0, 2], pred[:, 0, 3] = cx, cy, bw, bh
+        pred[:, 0, 4], pred[:, 0, 5 + cls_idx] = conf, conf
+        pred[:, 1, 0], pred[:, 1, 1], pred[:, 1, 2], pred[:, 1, 3] = cx + bw * 0.1, cy + bh * 0.1, bw, bh
+        pred[:, 1, 4], pred[:, 1, 5 + cls_idx] = conf * 0.95, conf * 0.95
+        pred[:, 2, 0], pred[:, 2, 1], pred[:, 2, 2], pred[:, 2, 3] = w_in * 0.25, h_in * 0.25, bw, bh
+        pred[:, 2, 4], pred[:, 2, 5 + cls_idx] = conf * 0.9, conf * 0.9
+        if self.gpu_postprocess:
+            out = self.postprocess_gpu([pred], dummy_frames)
+        else:
+            engine_batches = self._engine_batch_sizes(b)
+            preds = list(torch.split(pred, engine_batches, dim=0))
+            out = self.postprocess_cpu(preds, engine_batches, dummy_frames)
+        self._sync()
+        return out
+
+    def warmup(self, batch=1, iters=3, frame_hw=None):
         self.capture_graphs([batch])
-        dummy = [np.zeros((*self.input_hw, 3), np.uint8)] * batch
+        hw = tuple(frame_hw) if frame_hw is not None else self.input_hw
+        dummy = [np.zeros((*hw, 3), np.uint8)] * batch
         for _ in range(iters):
             self(dummy)
+        self._warmup_postprocess(dummy)

@@ -7,3 +7,18 @@ __pycache__/
 *.onnx
 .venv/
 .ipynb_checkpoints/
+
+sample_outputs/
+
+# Raw benchmark / tracker outputs (keep only summaries in git)
+raw/
+trackers/
+trackeval/
+frame_events.jsonl
+sysmon.csv
+sysmon.stderr.log
+sysmon_capture_status.json
+trackeval.log
+tegrastats*.log
+*.log
+*.zip

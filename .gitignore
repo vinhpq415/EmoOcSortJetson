@@ -20,4 +20,5 @@ sysmon.stderr.log
 sysmon_capture_status.json
 trackeval.log
 tegrastats*.log
+*.log
 *.zip

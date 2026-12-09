@@ -1,13 +1,13 @@
-# Chuyển sang Jetson Orin AGX (Phase 5–6)
+# Triển khai trên Jetson Orin AGX (Phase 5–8)
 
-Mục tiêu: chạy và kiểm chứng trên Jetson Orin AGX (TensorRT FP16, MAXN, CPU 2201 MHz / GPU 1300 MHz khoá). Cấu hình khuyến nghị hiện tại (Phase 6):
-- 4 luồng VNTraffic 1080p 30 FPS (lệch 0 / 0.25 / 0.5 / 0.75 s);
-- **B3 k = 2 + `proc1`** (`--policy periodic_est --k 2 --skip_oru False --tracker_procs 1`);
-- vòng lặp bất đồng bộ, O3, TensorRT FP16.
+Mục tiêu: chạy ổn định trên Jetson Orin AGX (TensorRT FP16, MAXN, CPU 2201 MHz / GPU 1300 MHz khoá). Cấu hình Production đã chốt từ Phase 6–8 (mặc định trong `tools/run_multi.py`):
+- độ phân giải **`384×640`** (`--imgsz 384 640`), GPU pre/postprocess bật (`--gpu_preprocess 1 --gpu_postprocess 1`);
+- **B3 `k = 2` + `proc1` + ORU nhanh** (`--policy periodic_est --k 2 --skip_oru False --tracker_procs 1`);
+- vòng lặp bất đồng bộ (`--async_gpu 1`), dịch chuyển qua frame rơi khép kín (`--closed_form 1`), TensorRT FP16 batch `1..5`, warm-up worker thread trước `t0`.
 
-Kết quả đo 3 lượt xen kẽ trên Orin (`outputs/tracker_process_full_20261201_114654/`, commit `683b3b7`): `B3 k = 2, proc1` đạt **0.10% rơi**, **p95 39.8 ms**, **HOTA 70.00 ± 0.00** (so với `proc0`: 8.32 ± 0.92% rơi, p95 75.7 ms, HOTA 64.47 ± 0.48).
+Kết quả đối chiếu chi tiết Phase 6–7 xem tại **[docs/PHASE7_RESULTS_SUMMARY.md](PHASE7_RESULTS_SUMMARY.md)**. Nghiệm thu nhanh 4 luồng & 5 luồng sau khi kéo `main` bằng 1 lệnh: `bash tools/jetson_final_smoke.sh`.
 
-> Lưu ý: trong code vẫn giữ `--tracker_procs 0` và `--source predecode` làm mặc định để đảm bảo tương thích ngược; bật `proc1` và nguồn live bằng cờ.
+> Lưu ý tương thích: khi không truyền `--tracker_procs`, `tools/run_multi.py` mặc định bật `1` và chỉ tự lùi về `0` nếu chạy chế độ cũ `--policy ncc` hoặc `--async_gpu 0` (truyền tường minh `--tracker_procs 0` nếu muốn ép `proc0`). Nguồn mặc định là `--source predecode`.
 
 ## 1. Phần cứng và chế độ năng lượng
 
@@ -63,7 +63,7 @@ bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
 |---|---|---|
 | 0 | MAXN, `jetson_clocks`, bắt đầu ghi `tegrastats` | `nvpmodel -q` báo MAXN |
 | 1 | `env_check` với `yolov5x.pt` (FP16 tự bật vì Orin có compute capability 8.7) | `ENV CHECK PASSED`; frame 1 của VNTraffic cho khoảng 49 detection |
-| 2 | `export_engines.py`: 4 engine FP16 với batch 1, 2, 3, 4, shape 384×640 | Có `engines/yolov5x_b{1..4}.engine` |
+| 2 | `export_engines.py`: 5 engine FP16 với batch 1..5, shape 384×640 | Có `engines/yolov5x_b{1..5}.engine` |
 | 3 | `env_check` với `EMO_WEIGHTS=engines/` | `ENV CHECK PASSED`; số detection gần bằng bước 1 |
 | 4 | 1 luồng, detector thật, cả hai video, TensorRT và PyTorch | HOTA gần với kết quả trên T4 (VNTraffic khoảng 74.6 với `det_thresh = 0.3`) |
 | 5 | 4 luồng: đối chứng 1 luồng, quét k = 2–6, NCC, offline (TensorRT) | Xem tiêu chí ở mục 5 |
@@ -87,16 +87,17 @@ bash tools/jetson_orin_evaluation_suite.sh 2>&1 | tee "$OUTPUT_DIR/run.log"
 - **Giải mã video:** khi dùng camera hoặc RTSP thật, phải tính thêm chi phí giải mã. Nên dùng NVDEC qua GStreamer thay vì CPU.
 - **INT8** (TensorRT) có thể nhanh hơn nữa nhưng cần calibration và kiểm tra lại accuracy. Đây là bước sau, ngoài phạm vi hiện tại.
 
-## 7. Chạy với `proc1` và nguồn video thật (Phase 6)
+## 7. Chạy nhanh với cấu hình Production & nguồn video thật (Phase 6–8)
 
-### Chế độ `proc1` (`--tracker_procs 1`)
+### Chế độ mặc định Production (4 & 5 luồng file `predecode`)
 
-Mỗi luồng chạy OC-SORT trong một process riêng để tránh tranh chấp GIL khi số luồng hoặc tần suất tracking cao:
+`tools/run_multi.py` đã đặt sẵn `--policy periodic_est --k 2 --skip_oru False --tracker_procs 1 --gpu_preprocess 1 --gpu_postprocess 1 --imgsz 384 640`:
 
 ```bash
 export EMO_WEIGHTS=~/emo/engines
-python3 tools/run_multi.py --exp B3k2_proc1 --mode realtime \
-  --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 --sysmon 1
+python3 tools/run_multi.py --exp prod_4ch --sysmon 1
+python3 tools/run_multi.py --exp prod_5ch --streams 5 --offsets 0 0.2 0.4 0.6 0.8 --sysmon 1
+bash tools/jetson_final_smoke.sh   # kiểm tra nhanh toàn bộ test + 4/5 luồng trong ~3–5 phút
 ```
 
 ### Mức 1: Đọc file qua GStreamer + NVDEC (`--source gst_file`)
@@ -105,12 +106,10 @@ Dùng OpenCV `CAP_GSTREAMER` của JetPack với `nvv4l2decoder` và `appsink sy
 
 ```bash
 export EMO_WEIGHTS=~/emo/engines
-python3 tools/run_multi.py --exp GST_B3k2_proc1 --mode realtime \
-  --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 \
-  --source gst_file --verify_pts 1 --sysmon 1
+python3 tools/run_multi.py --exp GST_prod --source gst_file --verify_pts 1 --sysmon 1
 ```
 
-Kết quả kiểm tra ánh xạ PTS được lưu tại `outputs/phase4/GST_B3k2_proc1/pts_check.json`.
+Kết quả kiểm tra ánh xạ PTS được lưu tại `outputs/phase4/GST_prod/pts_check.json`.
 
 ### Mức 2: Nguồn RTSP (`--source rtsp` + MediaMTX)
 
@@ -124,9 +123,7 @@ Terminal 2 (chạy `RtspSource` với `rtspsrc latency=0`, hỗ trợ `--rtsp_pr
 
 ```bash
 export EMO_WEIGHTS=~/emo/engines
-python3 tools/run_multi.py --exp RTSP_B3k2_proc1 --mode realtime \
-  --policy periodic_est --k 2 --skip_oru False --tracker_procs 1 \
-  --source rtsp --rtsp_protocol tcp --rtsp_latency 0 --duration_s 30 --sysmon 1
+python3 tools/run_multi.py --exp RTSP_prod --source rtsp --rtsp_protocol tcp --rtsp_latency 0 --duration_s 30 --sysmon 1
 ```
 
 ### Chính sách lưu output trong Git

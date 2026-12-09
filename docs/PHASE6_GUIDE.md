@@ -1,5 +1,7 @@
 # Hướng dẫn chạy Phase 6 — EMO + OC-SORT trên Jetson Orin AGX
 
+> **Cập nhật Phase 8:** Phase 6 và Phase 7 đã hoàn tất, cấu hình Production (`384×640`, `periodic_est k=2`, `tracker_procs=1`, `skip_oru=False`, `gpu_preprocess=1`, `gpu_postprocess=1`) và bản vá startup spike `~122 ms` đã được chốt làm mặc định và gộp vào `main`. Xem báo cáo nghiệm thu tại **[PHASE7_RESULTS_SUMMARY.md](PHASE7_RESULTS_SUMMARY.md)** và chạy kiểm tra nhanh trên Orin bằng `bash tools/jetson_final_smoke.sh`.
+
 Tài liệu này hướng dẫn quy trình chạy, kiểm chứng, thu thập kết quả và đồng bộ Git/GitHub cho **Phase 6** (phân công 3 account song song trên nền nhánh gốc `work/tracker-process-audit`).
 
 ---

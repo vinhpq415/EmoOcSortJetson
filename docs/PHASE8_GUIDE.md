@@ -52,6 +52,23 @@ Script tự động chạy `pytest`/`unittest`, `check_equivalence.py --mode kal
 | `RT4_VNTraffic_B3_k2` (4 luồng) | `= 0` | `< 45.0 ms` | `0.00%` | `< 40.0 ms` | `≥ 70.00` | `0` |
 | `RT5_VNTraffic_B3_k2` (5 luồng) | `= 0` | `< 45.0 ms` | `≤ 2.00%` | `< 100.0 ms` | `≥ 69.50` | `0` |
 
+#### Xuất video MP4 minh hoạ từ kết quả Smoke Test (tuỳ chọn)
+Mỗi kịch bản (`RT4_VNTraffic_B3_k2` 4 luồng, `RT5_VNTraffic_B3_k2` 5 luồng) ghi kết quả tracking thô tại `raw/s0.txt ...`; vì các luồng dùng cùng video lệch pha nên chỉ cần xuất 2 video đại diện `s0` (hoặc đổi `s0` → `s<i>` nếu muốn xuất từng luồng):
+```bash
+cd ~/emo/EmoOcSortJetson
+PHASE_DIR=$(ls -dt outputs/final_smoke_* | head -n 1)
+
+python3 tools/render_tracks_video.py \
+  --tracks "$PHASE_DIR/RT4_VNTraffic_B3_k2/raw/s0.txt" \
+  --seq VNTraffic --width 960 --label "Phase8 RT4 B3 k=2" \
+  --out "$PHASE_DIR/RT4_VNTraffic_B3_k2_s0.mp4"
+
+python3 tools/render_tracks_video.py \
+  --tracks "$PHASE_DIR/RT5_VNTraffic_B3_k2/raw/s0.txt" \
+  --seq VNTraffic --width 960 --label "Phase8 RT5 B3 k=2" \
+  --out "$PHASE_DIR/RT5_VNTraffic_B3_k2_s0.mp4"
+```
+
 ### 2.3 Các lệnh chạy nhanh Production (1 dòng)
 ```bash
 export EMO_WEIGHTS=~/emo/engines
@@ -112,6 +129,8 @@ git checkout -b results/orin-phase8-smoke
 # Chỉ add file tổng hợp (dùng -f vì outputs/ nằm trong .gitignore)
 git add -f "$PHASE_DIR"/*.md "$PHASE_DIR"/*.csv "$PHASE_DIR"/*.json "$PHASE_DIR"/*.txt 2>/dev/null || true
 git add -f "$PHASE_DIR"/*/{config.json,summary.json,metrics.json,sysmon.json,pts_check.json} 2>/dev/null || true
+# (Tuỳ chọn) kèm theo video MP4 minh hoạ nếu đã xuất ở mục 2.2 (chỉ đẩy vào nhánh results/*, không đưa vào main)
+git add -f "$PHASE_DIR"/*.mp4 2>/dev/null || true
 
 # Kiểm tra lại staged files trước khi commit (đảm bảo 0 file raw/trackeval/csv/log)
 git status --short

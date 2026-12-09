@@ -4,7 +4,7 @@ Bỏ qua detection có chủ đích kiểu **EMO** ([Ganesh et al., arXiv:2309.0
 cho **YOLOv5x (weights COCO gốc) + OC-SORT**, chạy **nhiều luồng video trên một GPU**. Đích triển khai:
 **Jetson Orin AGX** (TensorRT FP16).
 
-> **Trạng thái (Phase 6–8 hoàn tất):** đã chốt cấu hình Production trên **Jetson Orin AGX** (TensorRT FP16 `384×640`, MAXN + `jetson_clocks`, `n = 3` lượt xen kẽ) và tích hợp vào `main`. Với mặc định mới (`--tracker_procs 1 --policy periodic_est --k 2 --skip_oru False --gpu_preprocess 1 --gpu_postprocess 1`), **4 luồng** đạt HOTA **70.00 ± 0.00**, **p95 39.8–40.0 ms**, và **5 luồng** đạt HOTA **70.22 ± 0.02**, **p95 58.7 ms** (bản vá worker-thread warmup Phase 8 triệt tiêu spike khởi động `~122 ms` / 2 frame rơi đầu ở `s0`). Chi tiết tổng hợp thực nghiệm Phase 6–7 xem tại **[docs/PHASE7_RESULTS_SUMMARY.md](docs/PHASE7_RESULTS_SUMMARY.md)**.
+> **Trạng thái (Phase 6–8 hoàn tất):** đã chốt cấu hình Production trên **Jetson Orin AGX** (TensorRT FP16 `384×640`, MAXN + `jetson_clocks`, `n = 3` lượt xen kẽ) và tích hợp vào `main` (tag `phase8`). Với mặc định mới (`--tracker_procs 1 --policy periodic_est --k 2 --skip_oru False --gpu_preprocess 1 --gpu_postprocess 1`), **4 luồng** đạt HOTA **70.00 ± 0.00**, **p95 39.8–40.0 ms**, và **5 luồng** đạt HOTA **70.22 ± 0.02**, **p95 58.7 ms** (bản vá worker-thread warmup Phase 8 triệt tiêu spike khởi động `~122 ms` / 2 frame rơi đầu ở `s0`). Xem hướng dẫn sử dụng & đồng bộ Git Phase 8 tại **[docs/PHASE8_GUIDE.md](docs/PHASE8_GUIDE.md)** và tổng hợp thực nghiệm Phase 6–7 tại **[docs/PHASE7_RESULTS_SUMMARY.md](docs/PHASE7_RESULTS_SUMMARY.md)**.
 
 ## Kết quả tham chiếu (Jetson Orin AGX, TensorRT FP16, VNTraffic 1080p 30 FPS)
 
@@ -133,7 +133,7 @@ tools/
   run_single.py, run_multi.py, run_phase4.py, detect_breakdown.py, render_tracks_video.py
   summarize_multi.py, summarize_sysmon.py, summarize_tracker_process.py, summarize_resolution.py, summarize_oru_ab.py
   run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py, gpu_gap_bench.py
-docs/JETSON.md, docs/SYSMON.md, docs/PHASE6_GUIDE.md, docs/PHASE7_EXPERIMENTS_GUIDE.md, docs/PHASE7_RESULTS_SUMMARY.md, docs/vectorized_kalman.md
+docs/JETSON.md, docs/SYSMON.md, docs/PHASE6_GUIDE.md, docs/PHASE7_EXPERIMENTS_GUIDE.md, docs/PHASE7_RESULTS_SUMMARY.md, docs/PHASE8_GUIDE.md, docs/vectorized_kalman.md
 ```
 
 ## Ghi công

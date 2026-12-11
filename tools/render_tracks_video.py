@@ -50,8 +50,7 @@ def main():
     sink = VideoSink(out_p, fps=args.fps, width=args.width if args.width > 0 else None)
     rendered = 0
     try:
-        for idx, frame, _ in VideoReader(video_p, max_frames=args.max_frames):
-            fid = idx + 1
+        for fid, frame, _ in VideoReader(video_p, max_frames=args.max_frames):
             tracks = by_frame.get(fid, [])
             text = f"{args.label} | f={fid}" if args.label else f"f={fid}"
             sink.write(draw_tracks(frame, tracks, text=text))

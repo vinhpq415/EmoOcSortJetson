@@ -96,7 +96,7 @@ class SkipPolicy:
             raise ValueError(f"policy must be one of {POLICIES}")
         self.name, self.sim_thresh, self.min_box_area = name, sim_thresh, min_box_area
         self.drops_count = drops_count
-        self.k = afd_interval(k, fps, afd) if name == "ncc" else k
+        self.k = afd_interval(k, fps, afd) if name != "none" else k
         self.consecutive = 0
         self.prev_gray = None
         self.first = True  # the first processed frame is always detected

@@ -4,28 +4,30 @@ Bỏ qua detection có chủ đích kiểu **EMO** ([Ganesh et al., arXiv:2309.0
 cho **YOLOv5x (weights COCO gốc) + OC-SORT**, chạy **nhiều luồng video trên một GPU**. Đích triển khai:
 **Jetson Orin AGX** (TensorRT FP16).
 
-> **Trạng thái (Phase 6–8 hoàn tất):** đã chốt cấu hình Production trên **Jetson Orin AGX** (TensorRT FP16 `384×640`, MAXN + `jetson_clocks`, `n = 3` lượt xen kẽ) và tích hợp vào `main` (tag `phase8`). Với mặc định mới (`--tracker_procs 1 --policy periodic_est --k 2 --skip_oru False --gpu_preprocess 1 --gpu_postprocess 1`), **4 luồng** đạt HOTA **70.00 ± 0.00**, **p95 39.8–40.0 ms**, và **5 luồng** đạt HOTA **70.22 ± 0.02**, **p95 58.7 ms** (bản vá worker-thread warmup Phase 8 triệt tiêu spike khởi động `~122 ms` / 2 frame rơi đầu ở `s0`). Xem hướng dẫn sử dụng & đồng bộ Git Phase 8 tại **[docs/PHASE8_GUIDE.md](docs/PHASE8_GUIDE.md)** và tổng hợp thực nghiệm Phase 6–7 tại **[docs/PHASE7_RESULTS_SUMMARY.md](docs/PHASE7_RESULTS_SUMMARY.md)**.
+> **Trạng thái (Phase 6–9 hoàn tất):** đã chốt cấu hình Production trên **Jetson Orin AGX** (TensorRT FP16 `384×640`, MAXN + `jetson_clocks`) và tích hợp vào `main` (tag `phase9`). Với mặc định Production Phase 9 (`--tracker_procs 1 --policy periodic_est --k 2 --afd 1 --skip_oru False --skip_confirm_thresh 0.45 --gpu_preprocess 1 --gpu_postprocess 1`), chạy thật trên Orin đạt **`0.00%` frame rơi** và **`0` startup drops** trên cả 3 bài đo: **4 luồng `VNTraffic`** HOTA **70.94** (`p95 33.3 ms`, `115.1 FPS`), **5 luồng `VNTraffic`** HOTA **71.01** (`p95 55.6 ms`, `143.5 FPS`), và **4 luồng `AICC22-Custom` (10 FPS, `AFD`)** HOTA **65.47** (`p95 25.6 ms`, `38.7 FPS`). Xem chi tiết nghiệm thu Phase 9 tại **[docs/PHASE9_ISSUES_AND_PLAN.md](docs/PHASE9_ISSUES_AND_PLAN.md)**, hướng dẫn Production Phase 8 tại **[docs/PHASE8_GUIDE.md](docs/PHASE8_GUIDE.md)** và tổng hợp thực nghiệm Phase 6–7 tại **[docs/PHASE7_RESULTS_SUMMARY.md](docs/PHASE7_RESULTS_SUMMARY.md)**.
 
-## Kết quả tham chiếu (Jetson Orin AGX, TensorRT FP16, VNTraffic 1080p 30 FPS)
+## Kết quả tham chiếu (Jetson Orin AGX, TensorRT FP16, `384×640`)
 
-| Cấu hình | Số luồng | Frame rơi | p95 (ms) | HOTA |
-|---|---:|---:|---:|---:|
-| B1 (detect mọi frame), proc0 → proc1 | 4 | 76.5% → 41.6% | 191.9 → 84.5 | 17.44 → 44.62 |
-| B3 k = 2, proc0 | 4 | 8.47 ± 1.15% | 74.0 | 64.33 ± 0.83 |
-| **B3 k = 2, proc1 (mặc định Production)** | **4** | **0.10% (trước vá startup)** | **39.8–40.0** | **70.00 ± 0.00** |
-| B3 k = 3, proc1 | 4 | 0.10% | 29.2 | 69.39 ± 0.00 |
-| **B3 k = 2, proc1 (mặc định Production)** | **5** | **0.10%** | **58.7** | **70.22 ± 0.02** |
-| B3 k = 3, proc1 | 5 | 0.10% | 53.4 | 69.48 ± 0.00 |
+| Cấu hình | Chuỗi / Số luồng | Frame rơi | p95 (ms) | HOTA |
+|---|---|---:|---:|---:|
+| B1 (detect mọi frame), proc0 → proc1 | VNTraffic / 4 | 76.5% → 41.6% | 191.9 → 84.5 | 17.44 → 44.62 |
+| B3 k = 2, proc0 | VNTraffic / 4 | 8.47 ± 1.15% | 74.0 | 64.33 ± 0.83 |
+| B3 k = 3, proc1 | VNTraffic / 4 | 0.10% | 29.2 | 69.39 ± 0.00 |
+| **B3 k = 2, proc1 (Production Phase 9)** | **VNTraffic / 4** | **`0.00%`** | **`33.3`** | **`70.94 ± 0.00`** |
+| **B3 k = 2, proc1 (Production Phase 9)** | **VNTraffic / 5** | **`0.00%`** | **`55.6`** | **`71.01 ± 0.00`** |
+| **B3 k = 2 + AFD, proc1 (Production Phase 9)** | **AICC22-Custom (10 FPS) / 4** | **`0.00%`** | **`25.6`** | **`65.47 ± 0.00`** |
 
 Offline trên Orin (4 luồng): `B3 k = 3` đạt `145.3 FPS` (`proc0`) → `264.8 FPS` (`proc1`); `B3 k = 6` đạt `109.8 FPS` → `343.4 FPS`.
 
-Cấu hình mặc định Production trong `tools/run_multi.py` (Phase 8):
+Cấu hình mặc định Production trong `tools/run_multi.py` (Phase 8–9):
 - độ phân giải detector **`384×640`** (`--imgsz 384 640`) + tiền xử lý / hậu xử lý GPU bật mặc định (`--gpu_preprocess 1 --gpu_postprocess 1`);
-- skip theo chu kỳ **`periodic_est` `k = 2`** (detect 1 trong 3 frame) + dự đoán Kalman;
+- skip theo chu kỳ **`periodic_est` `k = 2`** (detect 1 trong 3 frame) + dự đoán Kalman + **`AFD` toàn cục (`--afd 1`)** tự hạ `k → int(k/4)` cho luồng `< 15 FPS` (ví dụ `AICC22-Custom` 10 FPS tự chuyển `k = 0`);
 - mỗi luồng một tracker process riêng: **`--tracker_procs 1`** (tự fallback về `0` khi dùng `--policy ncc` hoặc `--async_gpu 0`);
-- OC-SORT xử lý frame skip kiểu **V1** với **ORU nhanh (`--skip_oru False`)**;
+- OC-SORT xử lý frame skip kiểu **V1** với **ORU nhanh (`--skip_oru False`)**, đếm đặc cách khởi động theo số kỳ detect (`det_frame_count`) và xác nhận sớm khi skip **`--skip_confirm_thresh 0.45`** (Phương án A / Rule `R4`; đặt `<= 0` để tắt);
 - vòng lặp **bất đồng bộ** (`--async_gpu 1`), tiến Kalman n-step khép kín (`--closed_form 1`), warm-up CUDA/TensorRT/NMS ngay trong worker thread trước mốc `t0`;
 - forward bằng **TensorRT FP16** batch `1..5` (hoặc **CUDA Graph** khi dùng PyTorch).
+
+> **Cải tiến Phase 9 (đã nghiệm thu Orin thật `FINAL SMOKE PASSED` & merge `main` tag `phase9`):** sửa mất nhãn frame `4..9` đầu luồng (`det_frame_count`), mở rộng `AFD` cho `periodic_est`/`reuse`, và thêm `skip_confirm_thresh=0.45` (`R4`), nâng HOTA trên Jetson Orin AGX thật từ `69.53 → 70.94` (`RT4 VNTraffic`), `69.59 → 71.01` (`RT5 VNTraffic`), và `59.20 → 65.47` (`RT4 AICC22-Custom` 10 FPS với `AFD`) tại `0.00%` frame rơi. Chi tiết tại **[docs/PHASE9_ISSUES_AND_PLAN.md](docs/PHASE9_ISSUES_AND_PLAN.md)**.
 
 Quyết định skip theo độ tương đồng ảnh (NCC) của paper không được khuyến nghị khi chạy real-time: trên T4 nó
 tốn khoảng 5 ms CPU mỗi frame và cho HOTA khoảng 33.

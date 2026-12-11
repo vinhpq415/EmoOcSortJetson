@@ -19,13 +19,15 @@ cho **YOLOv5x (weights COCO gốc) + OC-SORT**, chạy **nhiều luồng video t
 
 Offline trên Orin (4 luồng): `B3 k = 3` đạt `145.3 FPS` (`proc0`) → `264.8 FPS` (`proc1`); `B3 k = 6` đạt `109.8 FPS` → `343.4 FPS`.
 
-Cấu hình mặc định Production trong `tools/run_multi.py` (Phase 8):
+Cấu hình mặc định Production trong `tools/run_multi.py` (Phase 8–9):
 - độ phân giải detector **`384×640`** (`--imgsz 384 640`) + tiền xử lý / hậu xử lý GPU bật mặc định (`--gpu_preprocess 1 --gpu_postprocess 1`);
-- skip theo chu kỳ **`periodic_est` `k = 2`** (detect 1 trong 3 frame) + dự đoán Kalman;
+- skip theo chu kỳ **`periodic_est` `k = 2`** (detect 1 trong 3 frame) + dự đoán Kalman + **`AFD` toàn cục (`--afd 1`)** tự hạ `k → int(k/4)` cho luồng `< 15 FPS` (ví dụ `AICC22-Custom` 10 FPS tự chuyển `k = 0`);
 - mỗi luồng một tracker process riêng: **`--tracker_procs 1`** (tự fallback về `0` khi dùng `--policy ncc` hoặc `--async_gpu 0`);
-- OC-SORT xử lý frame skip kiểu **V1** với **ORU nhanh (`--skip_oru False`)**;
+- OC-SORT xử lý frame skip kiểu **V1** với **ORU nhanh (`--skip_oru False`)**, đếm đặc cách khởi động theo số kỳ detect (`det_frame_count`) và xác nhận sớm khi skip **`--skip_confirm_thresh 0.45`** (Phương án A / Rule `R4`; đặt `<= 0` để tắt);
 - vòng lặp **bất đồng bộ** (`--async_gpu 1`), tiến Kalman n-step khép kín (`--closed_form 1`), warm-up CUDA/TensorRT/NMS ngay trong worker thread trước mốc `t0`;
 - forward bằng **TensorRT FP16** batch `1..5` (hoặc **CUDA Graph** khi dùng PyTorch).
+
+> **Cải tiến Phase 9 (nhánh `work/phase9`, chờ nghiệm thu Orin trước khi merge `main`):** sửa mất nhãn frame `4..9` đầu luồng (`det_frame_count`), mở rộng `AFD` cho `periodic_est`/`reuse`, và thêm `skip_confirm_thresh=0.45` (`R4`), nâng HOTA trên detection cache Orin FP16 `384×640` từ `69.57 → 70.98` (`VNTraffic` 30 FPS) và `59.20 → 65.49` (`AICC22-Custom` 10 FPS). Chi tiết tại **[docs/PHASE9_ISSUES_AND_PLAN.md](docs/PHASE9_ISSUES_AND_PLAN.md)**.
 
 Quyết định skip theo độ tương đồng ảnh (NCC) của paper không được khuyến nghị khi chạy real-time: trên T4 nó
 tốn khoảng 5 ms CPU mỗi frame và cho HOTA khoảng 33.

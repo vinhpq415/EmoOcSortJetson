@@ -1,11 +1,11 @@
-# Triển khai trên Jetson Orin AGX (Phase 5–8)
+# Triển khai trên Jetson Orin AGX (Phase 5–9)
 
-Mục tiêu: chạy ổn định trên Jetson Orin AGX (TensorRT FP16, MAXN, CPU 2201 MHz / GPU 1300 MHz khoá). Cấu hình Production đã chốt từ Phase 6–8 (mặc định trong `tools/run_multi.py`):
+Mục tiêu: chạy ổn định trên Jetson Orin AGX (TensorRT FP16, MAXN, CPU 2201 MHz / GPU 1300 MHz khoá). Cấu hình Production đã chốt từ Phase 6–9 (mặc định trong `tools/run_multi.py`):
 - độ phân giải **`384×640`** (`--imgsz 384 640`), GPU pre/postprocess bật (`--gpu_preprocess 1 --gpu_postprocess 1`);
-- **B3 `k = 2` + `proc1` + ORU nhanh** (`--policy periodic_est --k 2 --skip_oru False --tracker_procs 1`);
+- **B3 `k = 2` + `AFD=1` + `proc1` + ORU nhanh + `R4` (`skip_confirm_thresh=0.45`)** (`--policy periodic_est --k 2 --afd 1 --skip_oru False --skip_confirm_thresh 0.45 --tracker_procs 1`);
 - vòng lặp bất đồng bộ (`--async_gpu 1`), dịch chuyển qua frame rơi khép kín (`--closed_form 1`), TensorRT FP16 batch `1..5`, warm-up worker thread trước `t0`.
 
-Kết quả đối chiếu chi tiết Phase 6–7 xem tại **[docs/PHASE7_RESULTS_SUMMARY.md](PHASE7_RESULTS_SUMMARY.md)**. Nghiệm thu nhanh 4 luồng & 5 luồng sau khi kéo `main` bằng 1 lệnh: `bash tools/jetson_final_smoke.sh`.
+Kết quả đối chiếu chi tiết Phase 6–7 xem tại **[docs/PHASE7_RESULTS_SUMMARY.md](PHASE7_RESULTS_SUMMARY.md)** và phân tích cải tiến Phase 9 tại **[docs/PHASE9_ISSUES_AND_PLAN.md](PHASE9_ISSUES_AND_PLAN.md)**. Nghiệm thu nhanh 4/5 luồng `VNTraffic` (30 FPS) + 4 luồng `AICC22-Custom` (10 FPS, `AFD`) bằng 1 lệnh: `bash tools/jetson_final_smoke.sh`.
 
 > Lưu ý tương thích: khi không truyền `--tracker_procs`, `tools/run_multi.py` mặc định bật `1` và chỉ tự lùi về `0` nếu chạy chế độ cũ `--policy ncc` hoặc `--async_gpu 0` (truyền tường minh `--tracker_procs 0` nếu muốn ép `proc0`). Nguồn mặc định là `--source predecode`.
 

@@ -125,4 +125,32 @@ Phase 8 đã giải quyết triệt để bài toán hiệu năng hệ thống (
    - Xác nhận Frame `4..9` trên `VNTraffic` đã hết hoàn toàn hiện tượng mất nhãn.
    - Xác nhận `AICC22-Custom` lên nhãn xe mới nhanh tương đương chuẩn `B1` và box bám sát thân xe không lệch nhịp.
 2. Hiệu chỉnh hợp lý ngưỡng `RT5` `first_frame_latency` (`< 60.0 ms` cho mẻ batch 5) trong `tools/jetson_final_smoke.sh`.
-3. Pull nhánh `work/phase9` lên **Jetson Orin AGX**, chạy `bash tools/jetson_final_smoke.sh` (và thêm bài đo `AICC22-Custom` 4 luồng) xác nhận `0.00%` drop, `pytest` pass 100%, trước khi merge vào `main` và gắn tag `phase9`.
+3. Pull nhánh `work/phase9` lên **Jetson Orin AGX**, chạy `bash tools/jetson_final_smoke.sh` (đã bổ sung bài đo `RT4_AICC22_B3_k2` 4 luồng 10 FPS) xác nhận `0.00%` drop, `pytest` pass 100%, trước khi merge vào `main` và gắn tag `phase9`.
+
+---
+
+## 4. Kết quả Triển khai & Kiểm chứng Định lượng Phase 9 (WP1 + WP2 Phương án A / `R4` + WP3)
+
+### 4.1. Thay đổi đã chốt trên nhánh `work/phase9`
+1. **WP1 (Đã hoàn tất)**:
+   - Thêm `self.det_frame_count` trong `emo_ocsort/ocsort_tracker/ocsort.py` (chỉ tăng trong `update()` / `update_public()`, không tăng trong `skip()` / `advance()`) để giữ nguyên cửa sổ khởi động `min_hits` theo số kỳ detection, xoá triệt để hiện tượng mất nhãn ở frame `4..9`.
+   - Sửa lỗi lệch `+1` chỉ số frame trong `tools/render_tracks_video.py`.
+2. **WP2 — Phương án A (`AFD` toàn cục + Skip-Aware Fast Track Confirmation `R4`) (Đã hoàn tất)**:
+   - `emo_ocsort/emo_policy.py`: mở rộng `afd_interval(k, fps, afd)` áp dụng cho tất cả các chính sách có skip (`name != "none"`, gồm `periodic_est`, `reuse`, `ncc`). Khi `afd=True` (mặc định): camera 30 FPS giữ `k=2`, camera `< 15 FPS` (`AICC22-Custom` 10 FPS) tự hạ `k=2 → 0`.
+   - `emo_ocsort/ocsort_tracker/ocsort.py` & `emo_ocsort/tracker.py`: thêm biến đếm `skip_steps` trên `KalmanBoxTracker` (chỉ cộng trong các hàm `predict_skip*` / `advance*`, không cộng trong `predict*` để bảo toàn tuyệt đối hành vi `k_eff = 0`) và tham số mặc định `skip_confirm_thresh=0.45` (`<= 0.0` để tắt). Với track đã trải qua skip (`skip_steps > 0`, `age >= min_hits`, `hit_streak >= 2`, `last_score >= 0.45`), cho phép xác nhận sớm ngay ở lần khớp thứ 2 thay vì chờ đủ 3 lần.
+   - Đã xác nhận `pytest -q tests` (`32 passed, 9 skipped`) và `tools/check_equivalence.py --mode kalman` (`126 scenarios` `vectorized=False` vs `vectorized=True` pass 100%).
+3. **WP3 — Video So sánh & Smoke Gate (Đã hoàn tất)**:
+   - Xuất lại bộ video H.264 Side-by-Side (`VNTraffic_GT_vs_Test_SideBySide.mp4`, `AICC22-Custom_GT_vs_Test_SideBySide.mp4`) bằng renderer đã vá lệch frame; xác nhận trực quan frame `4..9` có đầy đủ bounding box và ID liên tục.
+   - Hiệu chỉnh `tools/jetson_final_smoke.sh`: tách ngưỡng `first_frame_latency_ms_max` riêng cho `RT4` (`< 45 ms`), `RT5` (`< 60 ms`), bổ sung bài đo 4 luồng `RT4_AICC22_B3_k2` (`drop <= 0%`, `first_lat < 50 ms`, `p95 < 60 ms`, `HOTA >= 65.0`), và kiểm tra mặc định `afd=True`, `skip_confirm_thresh=0.45`.
+
+### 4.2. Bảng đối chiếu TrackEval (Detection Cache TensorRT FP16 `384×640` của Orin)
+
+| Chuỗi video | Cấu hình | HOTA | DetA | AssA | MOTA | IDF1 | IDSW | FP | FN |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `VNTraffic` (30 FPS) | Phase 8 Baseline (`k=2`) | 69.57 | 69.75 | 69.72 | 80.98 | 83.19 | 22 | 588 | 2433 |
+| `VNTraffic` (30 FPS) | Sau WP1 (`det_frame_count`, `k=2`) | 70.29 | 70.55 | 70.36 | 82.00 | 83.68 | 22 | 608 | 2249 |
+| **`VNTraffic` (30 FPS)** | **WP2 Phương án A (`AFD=1, k_eff=2, R4`)** | **70.98** | **71.32** | **70.96** | **83.05** | **84.20** | **23** | **621** | **2067** |
+| `AICC22-Custom` (10 FPS) | Phase 8 Baseline (`k=2`, chưa có AFD cho `periodic_est`) | 59.20 | 51.40 | 68.88 | 41.86 | 72.97 | 0 | 434 | 255 |
+| **`AICC22-Custom` (10 FPS)** | **WP2 Phương án A (`AFD=1 → k_eff=0, R4`)** | **65.49** | **57.38** | **75.23** | **48.61** | **77.99** | **0** | **503** | **106** |
+
+*(Kết quả `vectorized=False` và `vectorized=True` khớp giống nhau 100% trên cả hai chuỗi video.)*

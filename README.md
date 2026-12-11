@@ -147,6 +147,42 @@ python3 tools/run_multi.py \
 - Khi `N >= 5`, truyền thêm `--offsets` đủ `N` phần tử `0` (ví dụ `--offsets 0 0 0 0 0` với 5 camera); khi `N > 5`, build thêm TensorRT engine qua `python3 tools/export_engines.py --out ~/emo/engines --batches 1 2 ... <N>`.
 - Xem hướng dẫn chi tiết (đổi `--codec h265`, chạy liên tục không giới hạn `--duration_s`, cấu trúc output `raw/s0..s2.txt`) tại **[docs/JETSON.md](docs/JETSON.md)**.
 
+### Xuất video Tracking & Ghép đôi Side-by-Side (GT vs Test)
+
+1. **Xuất video MP4 từ toạ độ tracking (`raw/s0.txt`) hoặc từ nhãn Ground Truth (`gt.txt`):**
+```bash
+# Xuất video Test từ kết quả chạy tracker
+python3 tools/render_tracks_video.py \
+  --tracks outputs/phase4/prod_4ch/raw/s0.txt \
+  --seq VNTraffic --fps 30 --width 960 \
+  --label "Phase8 RT4 B3 k=2" \
+  --out outputs/comparison_vids/VNTraffic_test.mp4
+
+# Xuất video Ground Truth từ Vehicle_Tracking_MOT (nếu chưa có sẵn video GT)
+python3 tools/render_tracks_video.py \
+  --tracks ~/emo/Vehicle_Tracking_MOT/trackeval/gt/mot_challenge/VEHICLE-test/VNTraffic/gt/gt.txt \
+  --seq VNTraffic --fps 30 --width 960 \
+  --label "Ground Truth - VNTraffic" \
+  --out outputs/comparison_vids/VNTraffic_gt.mp4
+```
+
+2. **Ghép cứng 2 video đặt cạnh nhau trên cùng 1 cửa sổ (`GT` bên trái | `Test` bên phải, chuẩn H.264):**
+```bash
+# Cách 1: Dùng script tiện ích (tự đồng bộ kích thước 960x540 + gắn thanh tiêu đề)
+bash tools/make_side_by_side.sh \
+  <video_gt.mp4> \
+  <video_test.mp4> \
+  outputs/comparison_vids/VNTraffic_GT_vs_Test_SideBySide.mp4 \
+  "GROUND TRUTH - VNTraffic" \
+  "TEST - Phase 8 RT4 B3 k=2"
+
+# Cách 2: Lệnh ffmpeg độc lập (ghép sát 2 khung hình không kèm thanh tiêu đề)
+ffmpeg -y -i <video_gt.mp4> -i <video_test.mp4> \
+  -filter_complex "[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack=inputs=2[v]" \
+  -map "[v]" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p \
+  outputs/comparison_vids/VNTraffic_GT_vs_Test_SideBySide.mp4
+```
+
 **Chọn lại k trên thiết bị:** chọn k nhỏ nhất sao cho 4 luồng real-time rơi ≤ 1–2% frame và độ trễ p95
 ≤ khoảng 100 ms. Trên T4, đó là k = 3.
 
@@ -168,7 +204,7 @@ emo_ocsort/
   dets_cache.py, video.py, vis.py
 tools/
   env_check.py, export_engines.py, jetson_run.sh, jetson_orin_evaluation_suite.sh, jetson_final_smoke.sh, rtsp_publish.sh
-  run_single.py, run_multi.py, run_phase4.py, detect_breakdown.py, render_tracks_video.py
+  run_single.py, run_multi.py, run_phase4.py, detect_breakdown.py, render_tracks_video.py, make_side_by_side.sh
   summarize_multi.py, summarize_sysmon.py, summarize_tracker_process.py, summarize_resolution.py, summarize_oru_ab.py
   run_trackeval.py, filter_preds.py, bench_tracker.py, check_equivalence.py, run_vectorized_kalman.py, gpu_gap_bench.py
 docs/JETSON.md, docs/SYSMON.md, docs/PHASE6_GUIDE.md, docs/PHASE7_EXPERIMENTS_GUIDE.md, docs/PHASE7_RESULTS_SUMMARY.md, docs/PHASE8_GUIDE.md, docs/vectorized_kalman.md

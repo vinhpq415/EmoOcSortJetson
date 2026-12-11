@@ -69,6 +69,24 @@ python3 tools/render_tracks_video.py \
   --out "$PHASE_DIR/RT5_VNTraffic_B3_k2_s0.mp4"
 ```
 
+#### Ghép cứng 2 video đặt cạnh nhau (Ground Truth vs Test — Side-by-Side MP4)
+Để xuất 1 file `.mp4` (H.264) phát đồng thời 2 khung hình **Ground Truth** (trái) và **Test** (phải) đặt cạnh nhau (tự chuẩn hoá về cùng kích thước `960×540`):
+```bash
+# Cách 1: Dùng script tiện ích có thanh tiêu đề cho từng khung
+bash tools/make_side_by_side.sh \
+  outputs/gt_videos/VNTraffic_GroundTruth-video.mp4 \
+  "$PHASE_DIR/RT4_VNTraffic_B3_k2_s0.mp4" \
+  outputs/comparison_vids/VNTraffic_GT_vs_Test_SideBySide.mp4 \
+  "GROUND TRUTH - VNTraffic" \
+  "TEST - Phase 8 RT4 B3 k=2"
+
+# Cách 2: Lệnh ffmpeg độc lập (không kèm thanh tiêu đề)
+ffmpeg -y -i <video_gt.mp4> -i <video_test.mp4> \
+  -filter_complex "[0:v]scale=960:540[l];[1:v]scale=960:540[r];[l][r]hstack=inputs=2[v]" \
+  -map "[v]" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p \
+  outputs/comparison_vids/ten_file_ghep_doi.mp4
+```
+
 ### 2.3 Các lệnh chạy nhanh Production (1 dòng)
 ```bash
 export EMO_WEIGHTS=~/emo/engines

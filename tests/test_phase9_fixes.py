@@ -140,5 +140,117 @@ class Phase9StartupAndRenderFixTests(unittest.TestCase):
         ])
 
 
+class Phase9WP2AFDAndSkipConfirmTests(unittest.TestCase):
+    def test_afd_applies_to_periodic_and_reuse_policies(self):
+        for policy_name in ("periodic_est", "reuse", "ncc"):
+            with self.subTest(policy=policy_name):
+                p_low_k2 = SkipPolicy(name=policy_name, k=2, afd=True, fps=10.0)
+                self.assertEqual(p_low_k2.k, 0)
+
+                p_low_k4 = SkipPolicy(name=policy_name, k=4, afd=True, fps=10.0)
+                self.assertEqual(p_low_k4.k, 1)
+
+                p_high_k2 = SkipPolicy(name=policy_name, k=2, afd=True, fps=30.0)
+                self.assertEqual(p_high_k2.k, 2)
+
+                p_disabled = SkipPolicy(name=policy_name, k=2, afd=False, fps=10.0)
+                self.assertEqual(p_disabled.k, 2)
+
+        p_none = SkipPolicy(name="none", k=2, afd=True, fps=10.0)
+        self.assertEqual(p_none.k, 2)
+
+    def _run_midstream_new_object(self, skip_confirm_thresh, score, vectorized=False):
+        cfg = {
+            **DEFAULT_OCSORT,
+            "min_hits": 3,
+            "skip_mode": "V1",
+            "skip_oru": False,
+            "vectorized": vectorized,
+            "skip_confirm_thresh": skip_confirm_thresh,
+        }
+        tracker = OCSortTracker(**cfg)
+        # Warm up past startup grace period (det_frame_count > min_hits=3)
+        for _ in range(4):
+            tracker.update(np.empty((0, 5), dtype=np.float32), (360, 640))
+
+        # New object appears at detection epoch t (hit_streak=0 on creation, 1st detection)
+        det_t0 = np.asarray([[100.0, 100.0, 160.0, 150.0, score]], dtype=np.float32)
+        out_t0 = tracker.update(det_t0, (360, 640))
+        self.assertEqual(len(out_t0), 0)
+
+        # Skip k=2 frames -> skip_steps becomes 2, age becomes 2
+        tracker.skip()
+        tracker.skip()
+
+        # 2nd detection epoch t+3 -> age=3, hit_streak=1? Wait: let's check OC-SORT hit_streak!
+        det_t3 = np.asarray([[106.0, 100.0, 166.0, 150.0, score]], dtype=np.float32)
+        out_t3 = tracker.update(det_t3, (360, 640))
+
+        # Skip k=2 frames again
+        tracker.skip()
+        tracker.skip()
+
+        # 3rd detection epoch t+6 -> hit_streak=2
+        det_t6 = np.asarray([[112.0, 100.0, 172.0, 150.0, score]], dtype=np.float32)
+        out_t6 = tracker.update(det_t6, (360, 640))
+
+        # Skip k=2 frames again
+        tracker.skip()
+        tracker.skip()
+
+        # 4th detection epoch t+9 -> hit_streak=3
+        det_t9 = np.asarray([[118.0, 100.0, 178.0, 150.0, score]], dtype=np.float32)
+        out_t9 = tracker.update(det_t9, (360, 640))
+        return len(out_t3), len(out_t6), len(out_t9)
+
+    def test_skip_confirm_r4_behavior_and_threshold(self):
+        for vectorized in (False, True):
+            with self.subTest(vectorized=vectorized):
+                # High score >= 0.45: confirmed at 2nd match (hit_streak == 2, out_t6)
+                # Note: on creation hit_streak=0; 1st match -> hit_streak=1; 2nd match -> hit_streak=2
+                c3, c6, c9 = self._run_midstream_new_object(0.45, score=0.60, vectorized=vectorized)
+                self.assertEqual((c3, c6, c9), (0, 1, 1))
+
+                # Low score < 0.45: not confirmed early, waits for hit_streak == 3 (out_t9)
+                c3, c6, c9 = self._run_midstream_new_object(0.45, score=0.35, vectorized=vectorized)
+                self.assertEqual((c3, c6, c9), (0, 0, 1))
+
+                # Disabled (skip_confirm_thresh <= 0.0): waits for hit_streak == 3 (out_t9)
+                c3, c6, c9 = self._run_midstream_new_object(0.0, score=0.90, vectorized=vectorized)
+                self.assertEqual((c3, c6, c9), (0, 0, 1))
+
+    def test_skip_confirm_never_triggers_without_skip_steps(self):
+        # When k=0 (no skip/advance), a noisy track that misses 1 frame and re-matches twice
+        # has age >= 3 and hit_streak == 2, but skip_steps == 0 -> must NOT confirm early.
+        for vectorized in (False, True):
+            with self.subTest(vectorized=vectorized):
+                cfg = {
+                    **DEFAULT_OCSORT,
+                    "min_hits": 3,
+                    "skip_mode": "V1",
+                    "skip_oru": False,
+                    "vectorized": vectorized,
+                    "skip_confirm_thresh": 0.45,
+                }
+                tracker = OCSortTracker(**cfg)
+                for _ in range(4):
+                    tracker.update(np.empty((0, 5), dtype=np.float32), (360, 640))
+
+                # Frame 5: create track (age=0, hit_streak=0)
+                d = np.asarray([[100.0, 100.0, 160.0, 150.0, 0.90]], dtype=np.float32)
+                self.assertEqual(len(tracker.update(d, (360, 640))), 0)
+                # Frame 6: missed detection (age=1, time_since_update=1)
+                self.assertEqual(len(tracker.update(np.empty((0, 5), dtype=np.float32), (360, 640))), 0)
+                # Frame 7: re-matched (age=2, hit_streak=1)
+                self.assertEqual(len(tracker.update(d, (360, 640))), 0)
+                # Frame 8: matched again (age=3 >= min_hits, hit_streak=2, score=0.90, skip_steps=0)
+                out8 = tracker.update(d, (360, 640))
+                self.assertEqual(len(out8), 0)
+                self.assertEqual(tracker.t.trackers[0].skip_steps, 0)
+                # Frame 9: 3rd consecutive match (hit_streak=3) -> now confirmed normally
+                out9 = tracker.update(d, (360, 640))
+                self.assertEqual(len(out9), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

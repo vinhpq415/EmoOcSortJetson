@@ -108,6 +108,7 @@ class KalmanBoxTracker(object):
         self.velocity = None
         self.delta_t = delta_t
         self.frames_since_obs = 0  # EMO: real frames (detect + skipped) since the last observation
+        self.skip_steps = 0  # EMO: total skipped/advanced frames experienced by this track
 
     def update(self, bbox):
         """
@@ -214,6 +215,7 @@ class KalmanBoxTracker(object):
         # observed + fast path: predict_skip(oru=False) only appends None to history_obs
         self.age += n
         self.frames_since_obs += n
+        self.skip_steps += n
         self.history.append(convert_x_to_bbox(kf.x))
 
     def predict_skip(self, oru=True):
@@ -240,6 +242,7 @@ class KalmanBoxTracker(object):
             self.kf.history_obs.append(None)
         self.age += 1
         self.frames_since_obs += 1
+        self.skip_steps += 1
         self.history.append(convert_x_to_bbox(self.kf.x))
         return self.history[-1]
 
@@ -266,17 +269,20 @@ ASSO_FUNCS = {  "iou": iou_batch,
 class OCSort(object):
     def __init__(self, det_thresh, max_age=30, min_hits=3,
         iou_threshold=0.3, delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-        skip_oru=True, vectorized=False):
+        skip_oru=True, vectorized=False, skip_confirm_thresh=0.45):
         """
         Sets key parameters for SORT
         skip_mode (EMO): how frames with skipped detection are handled, see skip().
         skip_oru (EMO): False = fast path of predict_skip (no ORU replay for tracks observed before the skip).
+        skip_confirm_thresh (EMO): >0 enables early confirmation under frame skipping (hit_streak >= 2,
+            age >= min_hits, skip_steps > 0, last_score >= skip_confirm_thresh); <=0 disables it.
         """
         if skip_mode not in ("V0", "V1", "V2"):
             raise ValueError(f"skip_mode must be V0, V1 or V2, got {skip_mode}")
         self.skip_mode = skip_mode
         self.skip_oru = skip_oru
         self.vectorized = vectorized  # EMO: opt-in until equivalence is validated on target data.
+        self.skip_confirm_thresh = float(skip_confirm_thresh)  # EMO: Phase 9 WP2 (Rule R4)
         self.last_output_ids = []  # EMO: tracker ids (0-based) output on the previous frame
         self.max_age = max_age
         self.min_hits = min_hits
@@ -341,6 +347,7 @@ class OCSort(object):
                 kf.history_obs.append(None)
             tracker.age += 1
             tracker.frames_since_obs += 1
+            tracker.skip_steps += 1
             box = convert_x_to_bbox(kf.x)[0]
             tracker.history.append(box.reshape((1, 4)))
             boxes[i] = box
@@ -389,6 +396,7 @@ class OCSort(object):
                     kf.y = np.zeros((kf.dim_z, 1))
                 tracker.age += steps
                 tracker.frames_since_obs += steps
+                tracker.skip_steps += steps
                 tracker.history.append(convert_x_to_bbox(kf.x))
 
     def update(self, output_results, img_info, img_size):
@@ -528,9 +536,16 @@ class OCSort(object):
                     we didn't notice significant difference here
                 """
                 d = trk.last_observation[:4]
-            if (trk.time_since_update < 1) and (trk.hit_streak >= self.min_hits or self.det_frame_count <= self.min_hits):
-                # +1 as MOT benchmark requires positive
-                ret.append(np.concatenate((d, [trk.id+1])).reshape(1, -1))
+            if trk.time_since_update < 1:
+                confirmed = (trk.hit_streak >= self.min_hits) or (self.det_frame_count <= self.min_hits)
+                if not confirmed and self.skip_confirm_thresh > 0.0:
+                    last_score = float(trk.last_observation[4]) if trk.last_observation.sum() >= 0 else 0.0
+                    if (trk.skip_steps > 0 and trk.age >= self.min_hits and
+                            trk.hit_streak >= 2 and last_score >= self.skip_confirm_thresh):
+                        confirmed = True
+                if confirmed:
+                    # +1 as MOT benchmark requires positive
+                    ret.append(np.concatenate((d, [trk.id+1])).reshape(1, -1))
             i -= 1
             # remove dead tracklet
             if self.skip_mode == "V2":
@@ -686,7 +701,13 @@ class OCSort(object):
             else:
                 d = trk.get_state()[0]
             if (trk.time_since_update < 1):
-                if (self.det_frame_count <= self.min_hits) or (trk.hit_streak >= self.min_hits):
+                confirmed = (self.det_frame_count <= self.min_hits) or (trk.hit_streak >= self.min_hits)
+                if not confirmed and self.skip_confirm_thresh > 0.0:
+                    last_score = float(trk.last_observation[4]) if trk.last_observation.sum() >= 0 else 0.0
+                    if (trk.skip_steps > 0 and trk.age >= self.min_hits and
+                            trk.hit_streak >= 2 and last_score >= self.skip_confirm_thresh):
+                        confirmed = True
+                if confirmed:
                     # id+1 as MOT benchmark requires positive
                     ret.append(np.concatenate((d, [trk.id+1], [trk.cate], [0])).reshape(1,-1)) 
                 if trk.hit_streak == self.min_hits:

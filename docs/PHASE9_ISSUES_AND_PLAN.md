@@ -154,3 +154,19 @@ Phase 8 đã giải quyết triệt để bài toán hiệu năng hệ thống (
 | **`AICC22-Custom` (10 FPS)** | **WP2 Phương án A (`AFD=1 → k_eff=0, R4`)** | **65.49** | **57.38** | **75.23** | **48.61** | **77.99** | **0** | **503** | **106** |
 
 *(Kết quả `vectorized=False` và `vectorized=True` khớp giống nhau 100% trên cả hai chuỗi video.)*
+
+### 4.3. Kết quả Nghiệm thu Thực tế trên Jetson Orin AGX (`FINAL SMOKE PASSED`)
+
+Nguồn số liệu thật: `results/orin-phase9-smoke` (`4709a30`, thư mục `outputs/final_smoke_20261211_200310`, commit mã nguồn `3f8ff0d`, `git_dirty=0`, `NV Power Mode: MAXN`, TensorRT FP16 `384×640`, `periodic_est k=2`, `afd=True`, `skip_mode=V1`, `skip_oru=False`, `skip_confirm_thresh=0.45`, `tracker_procs=1`, `gpu_preprocess=1`, `gpu_postprocess=1`, `async_gpu=1`).
+
+| Kịch bản (Orin thật) | Startup drops (5f đầu) | Trễ frame đầu max | `drop%` | `skip%` | FPS | `p95` (ms) | HOTA (P8 → **P9**) | DetA | AssA | MOTA | IDF1 | IDSW | FN | Orphans |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`RT4_VNTraffic_B3_k2`** (4 luồng, 30 FPS) | `0` | `27.92 ms` (`< 45`) | **`0.00%`** | `66.7%` | `115.1` | `33.3` | `69.53` → **`70.94`** (`+1.41`) | `71.29` | `70.93` | `83.05` (`+2.11`) | `84.20` (`+1.03`) | `23` | `2066` (`-370`) | `0` |
+| **`RT5_VNTraffic_B3_k2`** (5 luồng, 30 FPS) | `0` | `49.15 ms` (`< 60`) | **`0.00%`** | `66.7%` | `143.5` | `55.6` | `69.59` → **`71.01`** (`+1.42`) | `71.34` | `71.02` | `83.10` (`+2.10`) | `84.24` (`+1.03`) | `23` | `2055` (`-369`) | `0` |
+| **`RT4_AICC22_B3_k2`** (4 luồng, 10 FPS, `AFD`) | `0` | `22.59 ms` (`< 50`) | **`0.00%`** | `0.0%` | `38.7` | `25.6` | `59.20*` → **`65.47`** (`+6.27`) | `57.42` | `75.09` | `48.61` | `77.99` | `0` | `106` | `0` |
+
+*\*Mốc `59.20` là kết quả `AICC22-Custom` `k=2` trước Phase 9 khi `periodic_est` chưa có `AFD` (trên detection cache Orin FP16).*
+
+- **Hệ thống & nhiệt độ (`sysmon_summary.md`)**: `throttle_suspected = 0.0` ở cả 3 bài đo; nhiệt độ tối đa `Tj/CPU 47.0–48.3 °C`, `GPU 43.4–45.6 °C`; `GPU util` trung bình `27.4%` (`RT4_AICC22`), `32.6%` (`RT4_VNTraffic`), `46.7%` (`RT5_VNTraffic`); `orphan_tracker_processes_after_close = 0`.
+- **Kiểm tra trực quan video Orin thật**: trích xuất các frame `4..9` từ `RT4_VNTraffic_B3_k2_s0.mp4` xác nhận đầy đủ bounding box và ID liên tục (hết hoàn toàn mất nhãn đầu video); video ghép đôi Side-by-Side (`GT vs Orin Phase 9`) cho cả `VNTraffic` và `AICC22-Custom` đạt chuẩn bám sát thân xe và lên nhãn nhanh.
+- **Kết luận nghiệm thu**: Toàn bộ chỉ tiêu Phase 9 đều đạt vượt mức (`VNTraffic HOTA >= 70.0`, `AICC22-Custom HOTA >= 65.0`, `0.00%` drop, `0` startup drops, `0` orphans, nhiệt độ mát ổn định) — đủ điều kiện merge `work/phase9` vào `main` và gắn tag `phase9`.

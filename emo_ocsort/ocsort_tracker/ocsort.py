@@ -123,7 +123,7 @@ class KalmanBoxTracker(object):
                         break
                 if previous_box is None:
                     previous_box = self.last_observation
-                """
+                r"""
                   Estimate the track speed direction with observations \Delta t steps away
                 """
                 self.velocity = speed_direction(previous_box, bbox)
@@ -283,6 +283,7 @@ class OCSort(object):
         self.iou_threshold = iou_threshold
         self.trackers = []
         self.frame_count = 0
+        self.det_frame_count = 0  # EMO: counts detection passes only (startup min_hits grace period)
         self.det_thresh = det_thresh
         self.delta_t = delta_t
         self.asso_func = ASSO_FUNCS[asso_func]
@@ -402,6 +403,7 @@ class OCSort(object):
             return np.empty((0, 5))
 
         self.frame_count += 1
+        self.det_frame_count += 1
         # post_process detections
         if output_results.shape[1] == 5:
             scores = output_results[:, 4]
@@ -526,7 +528,7 @@ class OCSort(object):
                     we didn't notice significant difference here
                 """
                 d = trk.last_observation[:4]
-            if (trk.time_since_update < 1) and (trk.hit_streak >= self.min_hits or self.frame_count <= self.min_hits):
+            if (trk.time_since_update < 1) and (trk.hit_streak >= self.min_hits or self.det_frame_count <= self.min_hits):
                 # +1 as MOT benchmark requires positive
                 ret.append(np.concatenate((d, [trk.id+1])).reshape(1, -1))
             i -= 1
@@ -607,6 +609,7 @@ class OCSort(object):
 
     def update_public(self, dets, cates, scores):
         self.frame_count += 1
+        self.det_frame_count += 1
 
         det_scores = np.ones((dets.shape[0], 1))
         dets = np.concatenate((dets, det_scores), axis=1)
@@ -683,7 +686,7 @@ class OCSort(object):
             else:
                 d = trk.get_state()[0]
             if (trk.time_since_update < 1):
-                if (self.frame_count <= self.min_hits) or (trk.hit_streak >= self.min_hits):
+                if (self.det_frame_count <= self.min_hits) or (trk.hit_streak >= self.min_hits):
                     # id+1 as MOT benchmark requires positive
                     ret.append(np.concatenate((d, [trk.id+1], [trk.cate], [0])).reshape(1,-1)) 
                 if trk.hit_streak == self.min_hits:

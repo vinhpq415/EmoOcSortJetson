@@ -81,6 +81,25 @@ class TestPipelinesAndPts(unittest.TestCase):
         pipe_udp = sources.build_rtsp_pipeline("rtsp://127.0.0.1:8554/stream1", latency_ms=10, protocol="udp")
         self.assertIn("latency=10 protocols=udp", pipe_udp)
 
+    def test_early_resize_pipeline_nvdec_and_software(self):
+        pipe_nv = sources.build_gst_file_pipeline(
+            "/tmp/video.mp4", codec="h264", use_nvdec=True, sync=True, resize_hw=(360, 640)
+        )
+        self.assertIn("nvvidconv ! video/x-raw,width=640,height=360,format=BGRx ! videoconvert", pipe_nv)
+
+        pipe_rtsp = sources.build_rtsp_pipeline(
+            "rtsp://127.0.0.1:8554/stream0", use_nvdec=True, resize_hw=(360, 640)
+        )
+        self.assertIn("nvvidconv ! video/x-raw,width=640,height=360,format=BGRx ! videoconvert", pipe_rtsp)
+
+        pipe_sw = sources.build_gst_file_pipeline(
+            "/tmp/video.mp4", codec="h264", use_nvdec=False, sync=False, resize_hw=(360, 640)
+        )
+        self.assertIn("videoscale ! video/x-raw,width=640,height=360 ! videoconvert", pipe_sw)
+
+        with self.assertRaises(ValueError):
+            sources.build_rtsp_pipeline("rtsp://127.0.0.1:8554/s0", resize_hw=(0, 640))
+
     def test_pts_ms_to_frame_idx(self):
         fps = 30.0
         self.assertEqual(sources.pts_ms_to_frame_idx(0.0, fps), 0)
@@ -148,6 +167,25 @@ class TestThreadedCaptureAndVerify(unittest.TestCase):
         )
         self.assertFalse(res_bad["all_matched"])
         self.assertEqual(res_bad["matched"], 0)
+
+    def test_threaded_source_propagates_orig_hw(self):
+        items = [(0.0, [1, 2, 3]), (33.33, [4, 5, 6])]
+        cap = _FakeCap(items)
+        src = sources.ThreadedCaptureSource(
+            open_fn=lambda: cap,
+            fps=30.0,
+            use_pts=True,
+            expected_total=2,
+            orig_hw=(1080, 1920),
+        )
+        src.start(time.perf_counter())
+        deadline = time.monotonic() + 1.0
+        while not src.done(1) and time.monotonic() < deadline:
+            time.sleep(0.005)
+        src.close()
+        pkt = src.get_latest(-1)
+        self.assertIsNotNone(pkt)
+        self.assertEqual(pkt.orig_hw, (1080, 1920))
 
 
 @unittest.skipUnless(HAS_NUMPY and HAS_CV2, "requires numpy and cv2")

@@ -44,6 +44,7 @@ class Stream:
         self._n = len(frames) if frames is not None else 0
         self._frame_cache = {}
         self._frame_arrivals = {}
+        self._frame_orig_hw = {}
         self.tracker = tracker if tracker is not None else OCSortTracker(**tracker_cfg)
         self.policy = SkipPolicy(fps=fps, **(policy_cfg or {"name": "none"}))
         self.last = -1            # index of the last processed frame (0-based)
@@ -69,6 +70,12 @@ class Stream:
         if self.source is None:
             return self.frames[idx]
         return self._frame_cache[idx]
+
+    def get_orig_hw(self, idx):
+        orig = self._frame_orig_hw.get(idx)
+        if orig is not None:
+            return orig
+        return self.get_frame(idx).shape[:2]
 
     def emit(self, idx, tracks):
         fid = idx + 1
@@ -230,7 +237,9 @@ class MultiStreamRunner:
 
         if to_detect:
             td = time.perf_counter()
-            dets = self.detector([s.get_frame(idx) for s, idx, _ in to_detect])
+            batch_frames = [s.get_frame(idx) for s, idx, _ in to_detect]
+            orig_shapes = [s._frame_orig_hw.get(idx) for s, idx, _ in to_detect]
+            dets = self._call_detector(batch_frames, orig_shapes)
             rec["det_ms"] = 1e3 * (time.perf_counter() - td)
             rec["det_pre_ms"] = self.detector.last_timing.get("pre_ms", 0.0)
             rec["det_infer_ms"] = self.detector.last_timing.get("infer_ms", 0.0)
@@ -238,11 +247,19 @@ class MultiStreamRunner:
             rec["batch"] = len(to_detect)
             for (s, idx, info), d in zip(to_detect, dets):
                 tt = time.perf_counter()
-                tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
+                tracks = s.tracker.update(d, s.get_orig_hw(idx))
                 rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                 self._finish(s, idx, tracks, False, info, rec, now_fn)
         rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
         return rec
+
+    def _call_detector(self, frames, orig_shapes=None):
+        if orig_shapes is not None and any(o is not None for o in orig_shapes):
+            try:
+                return self.detector(frames, orig_shapes=orig_shapes)
+            except TypeError:
+                return self.detector(frames)
+        return self.detector(frames)
 
     def _finish(self, s, idx, tracks, skipped, info, rec, now_fn):
         frame = s.get_frame(idx)
@@ -252,6 +269,7 @@ class MultiStreamRunner:
         if s.source is not None:
             arrival = s._frame_arrivals.pop(idx, s.offset_s + idx / s.fps)
             s._frame_cache.pop(idx, None)
+            s._frame_orig_hw.pop(idx, None)
         else:
             arrival = s.offset_s + idx / s.fps
         completed = now_fn()
@@ -278,6 +296,8 @@ class MultiStreamRunner:
                 return None
             s._frame_cache[pkt.frame_idx] = pkt.frame
             s._frame_arrivals[pkt.frame_idx] = pkt.arrival_s
+            if getattr(pkt, "orig_hw", None) is not None:
+                s._frame_orig_hw[pkt.frame_idx] = pkt.orig_hw
             return (pkt.frame_idx, pkt.frame_idx - s.last - 1)
         if self.mode == "offline":
             started = s.last >= 0 or self.streams[0].last + 1 >= start_frame
@@ -300,9 +320,9 @@ class MultiStreamRunner:
         pending, inflight, busy = [], None, set()
         start = {s.sid: round(s.offset_s * s.fps) for s in self.streams}  # offline staggered start (frames)
 
-        def det_job(frames):
+        def det_job(frames, orig_shapes):
             t = time.perf_counter()
-            d = self.detector(frames)
+            d = self._call_detector(frames, orig_shapes)
             return d, 1e3 * (time.perf_counter() - t), dict(self.detector.last_timing)
 
         try:
@@ -320,7 +340,7 @@ class MultiStreamRunner:
                     t0 = time.perf_counter()
                     for (s, idx, info), d in zip(inflight[1], dets):
                         tt = time.perf_counter()
-                        tracks = s.tracker.update(d, s.get_frame(idx).shape[:2])
+                        tracks = s.tracker.update(d, s.get_orig_hw(idx))
                         rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                         self._finish(s, idx, tracks, False, info, rec, now)
                         busy.discard(s.sid)
@@ -365,7 +385,14 @@ class MultiStreamRunner:
                     worked = True
                 # 3. GPU idle -> submit everything that waits for detection as one batch
                 if inflight is None and pending:
-                    inflight = (pool.submit(det_job, [s.get_frame(idx) for s, idx, _ in pending]), pending)
+                    inflight = (
+                        pool.submit(
+                            det_job,
+                            [s.get_frame(idx) for s, idx, _ in pending],
+                            [s._frame_orig_hw.get(idx) for s, idx, _ in pending],
+                        ),
+                        pending,
+                    )
                     pending, worked = [], True
                 # 4. finished?
                 if all(s.done for s in self.streams) and inflight is None and not pending:
@@ -399,9 +426,9 @@ class MultiStreamRunner:
         pending_detect = []
         inflight = None
 
-        def det_job(frames):
+        def det_job(frames, orig_shapes):
             started = time.perf_counter()
-            dets = self.detector(frames)
+            dets = self._call_detector(frames, orig_shapes)
             return dets, 1e3 * (time.perf_counter() - started), dict(self.detector.last_timing)
 
         def signal_done(_future):
@@ -430,7 +457,7 @@ class MultiStreamRunner:
                     for state, det in zip(states, dets):
                         state["det_rec"] = det_rec
                         req_id = state["stream"].tracker.send_update(
-                            det, state["stream"].get_frame(state["idx"]).shape[:2], self.t0
+                            det, state["stream"].get_orig_hw(state["idx"]), self.t0
                         )
                         state["commands"][req_id] = "update"
                     inflight, worked = None, True
@@ -507,6 +534,7 @@ class MultiStreamRunner:
                     future = executor.submit(
                         det_job,
                         [state["stream"].get_frame(state["idx"]) for state in states],
+                        [state["stream"]._frame_orig_hw.get(state["idx"]) for state in states],
                     )
                     future.add_done_callback(signal_done)
                     inflight = (future, states)

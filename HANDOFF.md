@@ -22,6 +22,8 @@ Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `
 - `tools/run_multi.py` - thêm cờ CLI `--reuse_buffers` (mặc định `1`) và `--source_hw H W` (opt-in cho `gst_file`/`rtsp`/`cv_file`).
 - `tests/test_detector.py`, `tests/test_sources.py` - unit tests cho `preprocess_gpu` buffer reuse bit-exact, pipeline `resize_hw` và scale ngược `orig_hw`.
 - `sample_outputs/phase10_orin/`, `sample_outputs/phase10_smoke/` - bảng tổng hợp, sysmon và breakdown JSON đã xác thực trên Orin AGX.
+- `docs/PHASE8_9_10_REPORT.md` & `docs/PHASE8_9_10_COMPARISON.html` - báo cáo tổng hợp, bảng so sánh Phase 6–10, giải thích đại lượng và dashboard HTML tương tác.
+- `outputs/comparison_vids/dual_video_player.html` - đã bổ sung tuỳ chọn phát đối chiếu video Phase 10 (`GST4_src360p` & `GST4_base`).
 
 ## Decisions
 - Giữ nguyên mặc định Production Phase 9 (`384×640`, TensorRT FP16 `b1..b5`, `periodic_est k=2`, `afd=1`, `tracker_procs=1`, `skip_mode=V1`, `skip_oru=False`, `skip_confirm_thresh=0.45`, `gpu_pre/post=1`, `async_gpu=1`, `closed_form=1`).

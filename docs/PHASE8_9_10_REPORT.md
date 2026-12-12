@@ -1,0 +1,158 @@
+# Báo cáo Tổng hợp & So sánh Kết quả Phase 8, Phase 9 và Phase 10
+**Dự án:** EmoOcSortJetson — Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` + `OC-SORT` + `EMO`)  
+**Thiết bị nghiệm thu:** NVIDIA Jetson Orin AGX (`sm_87`, 30 GB unified RAM, `MAXN` + `jetson_clocks`, TensorRT `10.3` FP16 `b1..b5`, PyTorch `2.8`, CUDA `12.6`, GStreamer NVDEC)  
+**Tập dữ liệu chuẩn:** `VNTraffic` (`1920×1080`, 30 FPS, 510 frames) và `AICC22-Custom` (`1920×1080`, 10 FPS, 200 frames)  
+**Xem trực quan trên trình duyệt:** [docs/PHASE8_9_10_COMPARISON.html](PHASE8_9_10_COMPARISON.html) · [outputs/comparison_vids/dual_video_player.html](../outputs/comparison_vids/dual_video_player.html)
+
+---
+
+## 1. Tổng quan công việc đã thực hiện ở Phase 8, Phase 9 và Phase 10
+
+| Giai đoạn | Mục tiêu cốt lõi | Công việc kỹ thuật đã triển khai | Nguồn kết quả Orin |
+|---|---|---|---|
+| **Nền tảng Phase 6–7** *(Mốc đối chiếu)* | Chuyển sang TensorRT FP16, GPU pre/post, đa tiến trình `proc1`, kiểm định độ phân giải & ORU | - `tracker_procs=1` (tách GIL ARM): giảm drop `8.47% → 0.10%` (4 luồng), `36.27% → 0.10%` (5 luồng).<br>- GPU pre/postprocess: giảm ~60% pre và 45–72% post (`IoU=1.0000`).<br>- Nguồn `GstFileSource`/`RtspSource` NVDEC (`p95 = 49.2–51.4 ms`).<br>- Bác bỏ `1088×1920` COCO-640 (`HOTA` tụt `-11.8..-14.7`) và `skip_oru=True` (tụt HOTA `AICC22`). | `results/orin-phase6-acc1..3`, `results/orin-exp-*` |
+| **Phase 8** (`tag: phase8`) | **Chốt Production & Triệt tiêu Cold-Start Spike** | - Đưa `torchvision.ops` lên đầu module + `_warmup_postprocess()` dùng synthetic boxes để khởi tạo trước CUDA kernel `batched_nms`.<br>- Chạy `MultiStreamRunner.warmup_runtime()` trong worker thread **trước** `t0` → xoá spike `122–128 ms` ở frame đầu `s0`.<br>- Chốt mặc định Production (`384×640`, `periodic_est k=2`, `tracker_procs=1`, `skip_oru=False`, `gpu_pre/post=1`, `async_gpu=1`, `closed_form=1`).<br>- Xây dựng cổng nghiệm thu 1 lệnh `tools/jetson_final_smoke.sh`. | `results/orin-phase8-smoke` |
+| **Phase 9** (`tag: phase9`) | **Sửa Bug Tracking & Tối ưu Độ chính xác Đa FPS** | - **WP1 (Bug #1 — `det_frame_count`):** Tách bộ đếm kỳ detect khỏi `frame_count` để xoá khoảng mù mất sạch nhãn ở frame `4..9` khi bật skip.<br>- **WP1 (Bug #3 — Off-by-one):** Sửa lỗi cộng thừa `+1` chỉ số frame trong `tools/render_tracks_video.py`.<br>- **WP2 (`AFD` toàn cục):** Áp dụng Adaptive Forced Detection cho `periodic_est`/`reuse` → camera `< 15 FPS` (`AICC22` 10 FPS) tự giảm `k=2 → 0`.<br>- **WP2 (`R4` skip-aware confirmation):** Xác nhận sớm track mới trên luồng skip khi `score >= 0.45` (`skip_confirm_thresh=0.45`), giảm mạnh `FN` mà không tăng `FP`.<br>- **WP3:** Mở rộng `jetson_final_smoke.sh` thêm kịch bản `RT4_AICC22_B3_k2`. | `results/orin-phase9-smoke`, `sample_outputs/phase9_orin_smoke/` |
+| **Phase 10** *(đã merge `main`)* | **Đối chiếu Slide VKIST & Tối ưu Nguồn Live GStreamer/NVDEC** | - Đánh giá hệ thống 11 kỹ thuật từ slide `VKIST_EdgeAI_2.pptx.pdf` + 7 điểm bổ sung trong `PHASE10.md`.<br>- **Mục #1 (`--reuse_buffers 1`):** Tái sử dụng tensor staging & letterbox trong `preprocess_gpu` (`bit_exact`, `max_diff=0.0`).<br>- **Mục #2 (`--source_hw 360 640`, opt-in):** Resize sớm `1080p → 360×640` ngay tại chip phần cứng VIC (`nvvidconv`) của Orin (giảm `88.9%` dữ liệu frame qua CPU/upload) và truyền `orig_hw` để scale ngược BBox về `1080p`.<br>- **Mục #3 (Fine-tune `YOLOv8/YOLO11`):** Hoãn sang phase sau theo quyết định người dùng. | `results/orin-phase10`, `sample_outputs/phase10_orin/`, `sample_outputs/phase10_smoke/` |
+
+---
+
+## 2. So sánh kết quả định lượng qua các Phase (Trên Jetson Orin AGX)
+
+### 2.1. Chế độ `predecode` — Cổng nghiệm thu chuẩn (Phase 6 → 8 → 9 → 10)
+
+#### A. `RT4_VNTraffic_B3_k2` (4 luồng × 30 FPS = 120 FPS demand)
+
+| Chỉ số | Phase 6 A1 (`proc1`) | Phase 8 (`smoke`) | Phase 9 (`smoke`) | Phase 10 (`smoke`) | Biến thiên (P6 → P10) |
+|---|---:|---:|---:|---:|---|
+| **Startup drops (5f đầu)** | 2 | **0** | **0** | **0** | Xoá hoàn toàn |
+| **First-frame lat max (ms)** | ~125 ms | 28.06 | 27.92 | **27.98** | **-77.6%** (xoá spike) |
+| **Drop %** | 0.10% | **0.00%** | **0.00%** | **0.00%** | Đạt tuyệt đối 0% |
+| **Throughput (FPS)** | 115.0 | 115.1 | 115.1 | **115.1** | Ổn định |
+| **Latency `p95` (ms)** | 40.0 | 33.6 | 33.3 | **33.2** | **-6.8 ms (-17.0%)** |
+| **HOTA** | 70.00 | 69.53 | **70.94** | **70.94** | **+0.94** (+1.41 từ P8) |
+| **DetA / AssA** | — | 69.72 / 69.66 | **71.29 / 70.93** | **71.29 / 70.93** | +1.57 / +1.27 từ P8 |
+| **MOTA / IDF1** | — | 80.94 / 83.17 | **83.05 / 84.20** | **83.05 / 84.20** | +2.11 / +1.03 từ P8 |
+| **FN / IDSW** | — | 2436 / 22 | **2066 / 23** | **2066 / 23** | **-370 FN (-15.2%)** |
+| **Orphans** | 0 | 0 | 0 | **0** | Sạch tuyệt đối |
+
+#### B. `RT5_VNTraffic_B3_k2` (5 luồng × 30 FPS = 150 FPS demand)
+
+| Chỉ số | Phase 6 A1 (`proc1`) | Phase 8 (`smoke`) | Phase 9 (`smoke`) | Phase 10 (`smoke`) | Biến thiên (P6 → P10) |
+|---|---:|---:|---:|---:|---|
+| **Drop %** | 0.10% | **0.00%** | **0.00%** | **0.00%** | Đạt tuyệt đối 0% |
+| **First-frame lat max (ms)** | ~128 ms | 49.79 | 49.15 | **49.75** | Đạt ngưỡng `< 60 ms` |
+| **Throughput (FPS)** | 143.3 | 143.5 | 143.5 | **143.5** | Ổn định |
+| **Latency `p95` (ms)** | 58.67 | 55.6 | 55.6 | **55.7** | **-3.0 ms** |
+| **HOTA** | 70.22 | 69.59 | **71.01** | **71.01** | **+1.42 từ P8** |
+| **MOTA / IDF1 / FN** | — | 81.00 / 83.21 / 2424 | **83.10 / 84.24 / 2055** | **83.10 / 84.24 / 2055** | **-369 FN (-15.2%)** |
+
+#### C. `RT4_AICC22_B3_k2` (4 luồng × 10 FPS = 40 FPS demand)
+
+| Chỉ số | Phase 6 A1 (`k=2`, chưa AFD) | Phase 8 *(chưa vào gate)* | Phase 9 (`AFD k_eff=0`) | Phase 10 (`AFD k_eff=0`) | Biến thiên (P6 → P10) |
+|---|---:|---|---:|---:|---|
+| **Skip % thực tế** | 66.7% (`k=2`) | 66.7% | **0.0%** (`k_eff=0`) | **0.0%** (`k_eff=0`) | Tự tắt skip khi FPS < 15 |
+| **Drop %** | 0.00% | — | **0.00%** | **0.00%** | Đạt tuyệt đối 0% |
+| **Throughput (FPS)** | 38.7 | — | 38.7 | **38.7** | Ổn định |
+| **Latency `p95` (ms)** | 20.9 | — | 25.6 | **25.5** | Sâu dưới ngưỡng `< 60 ms` |
+| **HOTA** | 59.43 | — | **65.47** | **65.47** | **+6.04 điểm HOTA!** |
+| **DetA / AssA / IDSW / FN** | — | — | **57.42 / 75.09 / 0 / 106** | **57.42 / 75.09 / 0 / 106** | `IDSW = 0` tuyệt đối |
+
+> **Nhận xét P8 → P9 → P10 trên `predecode`:**
+> - **Phase 8** đặt nền móng tốc độ (`0.00%` drop, xoá startup spike).
+> - **Phase 9** tạo bước nhảy lớn về độ chính xác: `+1.41` HOTA trên `VNTraffic` (giảm `370` FN nhờ sửa Bug `det_frame_count` + `R4`) và `+6.04` HOTA trên `AICC22` (nhờ `AFD` toàn cục).
+> - **Phase 10** bảo toàn **100% độ chính xác và tốc độ của Phase 9** (khớp tuyệt đối đến 2 chữ số thập phân ở cả 3 kịch bản, zero regression).
+
+---
+
+### 2.2. Chế độ nguồn Live thật `gst_file` NVDEC (4×30 FPS `VNTraffic`) — Đột phá của Phase 10
+
+| Chỉ số | Phase 6 A3 (`GST_B3k2`, cũ) | Phase 10 `GST4_base` (1080p) | Phase 10 `GST4_src360p` (`--source_hw 360 640`) | Cải thiện (`GST4_base → src360p`) |
+|---|---:|---:|---:|---|
+| **Drop %** | 0.10% *(s0 rơi 2f)* | **0.00%** | **0.00%** | Giữ 0% |
+| **`pts_check`** | 4/4 | **4/4** | **4/4** | Khớp 100% |
+| **First-frame lat max (ms)** | ~125 ms | 29.97 | **20.11** | **-9.86 ms (-32.9%)** |
+| **Latency mean (ms)** | — | 14.6 | **10.8** | **-3.8 ms (-26.0%)** |
+| **Latency `p95` tổng (ms)** | 51.4 | 42.5 | **26.9** | **-15.6 ms (-36.7%)** |
+| **Latency `p95` worst-stream (ms)** | 51.4 | 44.7 | **28.9** | **-15.8 ms (-35.3%)** |
+| **Latency `p99` / `max` (ms)** | — | 45.2 / 50.6 | **29.8 / 38.2** | **-34.1% / -24.5%** |
+| **GPU preprocess `b1` (ms)** | — | 2.03 | **0.73** | **-1.30 ms (-64.0%)** |
+| **CPU `max_core_mean` (%)** | — | 27.73% | **18.43%** | **-9.3 điểm % (-33.5%)** |
+| **Công suất tổng (CPU+GPU+SYS)** | — | 26.08 W | **24.67 W** | **-1.41 W (-5.4%)** |
+| **PSS RAM max (MB)** | — | 1606 | **1469** | **-137 MB (-8.5%)** |
+| **HOTA** | 69.99 | 70.94 | **70.93** | **Δ = -0.01 (bất biến)** |
+| **MOTA / IDF1 / IDSW / FN** | 80.88 / 83.72 / — | 82.98 / 84.5 / 21 / 2084 | **82.98 / 84.5 / 21 / 2084** | **Trùng khớp 100%** |
+
+- **Điểm nổi bật:** Trước Phase 10, khi chuyển từ `predecode` sang nguồn thật `gst_file`/`rtsp`, độ trễ `p95` bị đội lên `42.5–51.4 ms` do CPU phải gánh 4 luồng ảnh `1920×1080` (`6.22 MB/frame`). Với `--source_hw 360 640`, chip VIC `nvvidconv` thu gọn khung hình ngay sau NVDEC xuống `0.69 MB/frame` (`-88.9%`), kéo `p95` xuống **`26.9 ms`** (thấp hơn cả `predecode` `33.2 ms`!), giảm 1/3 tải CPU và `1.41 W` điện năng mà không đánh đổi độ chính xác.
+
+---
+
+### 2.3. Tài nguyên hệ thống, Công suất & Nhiệt độ trên Jetson Orin AGX
+
+| Kịch bản | Phase | `det_busy` | CPU `max_core` | RAM max (MB) | PSS max (MB) | `VDD_GPU_SOC` | `VDD_CPU_CV` | `VIN_SYS_5V0` | Tổng công suất | `Tj max` (°C) | Throttle |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `RT4_VNTraffic` | P8 | 0.433 | 14.8% | 6938 | 4525 | 16.34 W | 2.38 W | 4.76 W | 23.48 W | 48.2 | 0 |
+| `RT4_VNTraffic` | P9 | 0.428 | 16.4% | 6887 | 4513 | 16.00 W | 2.34 W | 4.73 W | 23.07 W | 47.0 | 0 |
+| `RT4_VNTraffic` | P10 | 0.429 | **11.2%** | 7238 | 4530 | 16.01 W | 2.34 W | 4.73 W | 23.08 W | 48.9 | 0 |
+| `RT5_VNTraffic` | P9 | 0.427 | 16.7% | 7050 | 4568 | 18.61 W | 2.33 W | 4.98 W | 25.92 W | 48.1 | 0 |
+| `RT5_VNTraffic` | P10 | 0.428 | 17.8% | 7310 | 4568 | 18.79 W | 2.34 W | 5.01 W | 26.14 W | 50.5 | 0 |
+| `RT4_AICC22` | P10 | 0.391 | 16.5% | 4709 | 1968 | 15.99 W | 1.63 W | 4.53 W | 22.15 W | 50.2 | 0 |
+| `GST4_base` (live) | P10 | 0.505 | 27.7% | 4302 | 1606 | 16.95 W | 3.51 W | 5.62 W | 26.08 W | 48.6 | 0 |
+| **`GST4_src360p` (live)** | **P10** | 0.517 | **18.4%** | **4173** | **1469** | **16.62 W** | **2.93 W** | **5.12 W** | **24.67 W** | 49.1 | **0** |
+
+---
+
+## 3. Giải thích chi tiết các đại lượng đánh giá
+
+### 3.1. Nhóm chỉ số Độ chính xác Tracking (MOT / TrackEval)
+- **`HOTA` (Higher Order Tracking Accuracy — 0..100, càng cao càng tốt):** Chỉ số tổng hợp chuẩn hiện đại của TrackEval, cân bằng cả độ chính xác phát hiện (`DetA`) lẫn độ chính xác gắn kết quỹ đạo (`AssA`) theo công thức $\text{HOTA} = \sqrt{\text{DetA} \times \text{AssA}}$.
+- **`DetA` (Detection Accuracy — 0..100, cao hơn tốt hơn):** Đo chất lượng phát hiện đối tượng (khớp BBox với Ground Truth, phạt cả bỏ sót `FN` và báo giả `FP`).
+- **`AssA` (Association Accuracy — 0..100, cao hơn tốt hơn):** Đo độ bền và độ nhất quán của ID theo thời gian (xe không bị đổi ID, không bị gãy quỹ đạo).
+- **`MOTA` (Multiple Object Tracking Accuracy — cao hơn tốt hơn):** Chỉ số kinh điển tính dựa trên tổng lỗi `FP + FN + IDSW` chia cho tổng số đối tượng GT; nhạy mạnh với `FP` và `FN`.
+- **`IDF1` (ID F1-Score — 0..100, cao hơn tốt hơn):** Tỉ lệ trung bình điều hoà giữa số frame gán đúng ID và tổng số frame GT/dự đoán; đánh giá khả năng giữ nguyên ID xuyên suốt video.
+- **`IDSW` (ID Switches — càng thấp càng tốt):** Số lần một phương tiện đang chạy bị hệ thống đổi sang một ID mới.
+- **`FN` (False Negatives — càng thấp càng tốt):** Số lần bỏ sót phương tiện thật có trong Ground Truth (bao gồm cả độ trễ nhận nhãn xe mới).
+- **`FP` (False Positives — càng thấp càng tốt):** Số khung dự đoán sai (báo nhầm nền hoặc trùng lặp không có xe thật).
+
+### 3.2. Nhóm chỉ số Hiệu năng Real-time & Độ trễ
+- **`drop%` (`drop_ratio`):** Tỷ lệ khung hình bị bỏ rơi do hệ thống xử lý không kịp tốc độ đến của camera (mục tiêu Production: **`0.00%`**).
+- **`startup_drops` (5 frame đầu):** Số frame bị rơi ngay lúc khởi động ở 5 frame đầu tiên (dùng để phát hiện cold-start spike).
+- **`first_frame_latency` (ms):** Độ trễ xử lý của frame đầu tiên ở từng luồng (mốc đánh giá hiệu quả warmup trước `t0`).
+- **`latency_mean`, `p95`, `p99`, `max` (ms):** Độ trễ từ lúc frame đến cho đến khi có kết quả track; trong đó **`p95`** (phân vị thứ 95) và **`p99`** phản ánh độ ổn định thực tế ở đuôi phân phối (tail latency) — quan trọng hơn nhiều so với trung bình.
+- **`throughput_fps` vs `demand_fps`:** Tổng số frame/giây hệ thống xử lý được trên tất cả các luồng so với tổng nhu cầu đầu vào (ví dụ 4 luồng × 30 FPS = `120 FPS`).
+- **`det_busy_ratio` (0..1):** Tỷ lệ thời gian GPU detector bận; giá trị `0.39–0.52` nghĩa là GPU mới dùng khoảng 40–52% công suất, vẫn còn dư địa lớn.
+- **`skip%` (`skip%_of_processed`):** Tỷ lệ frame được nội suy nhanh bằng Kalman (`EMO`) thay vì chạy YOLO; với `periodic_est k=2` là `66.7%` (detect 1/3 frame), còn khi `AFD` kích hoạt cho camera `10 FPS` là `0.0%` (detect 100%).
+- **`pts_check` (`checked / matched`):** Phép kiểm tra độ chính xác ánh xạ dấu thời gian `PTS` của GStreamer NVDEC về đúng số thứ tự frame gốc (`4/4` = không lệch khung trên cả 4 luồng).
+
+### 3.3. Nhóm chỉ số Phần cứng & Ổn định Jetson Orin AGX (`sysmon`)
+- **`max_core_mean_pct` (%):** Mức sử dụng trung bình của nhân CPU bận nhất trong suốt phiên chạy (phát hiện nghẽn đơn luồng/GIL).
+- **`RAM max` & `PSS max` (MB):** `RAM max` là tổng bộ nhớ toàn hệ điều hành; `PSS` (Proportional Set Size) là bộ nhớ thực tế riêng tiến trình tracking + worker chiếm dụng (trên Orin 30 GB, `1.5–4.6 GB` rất nhẹ).
+- **`VDD_GPU_SOC`, `VDD_CPU_CV`, `VIN_SYS_5V0` (W):** Công suất tiêu thụ thực tế trên 3 đường nguồn chính của bo mạch Jetson Orin AGX (GPU/SoC, CPU/CV/VIC, và nguồn hệ thống 5V).
+- **`Tj max` (°C) & `throttle_suspected`:** Nhiệt độ tiếp giáp (junction) cao nhất đo được trên chip SoC; `throttle_suspected = 0` xác nhận hệ thống không hề bị giảm xung do quá nhiệt (ngưỡng an toàn Orin là `< 80 °C`, thực đo chỉ `47–50.5 °C`).
+- **`orphans` (`orphan_tracker_processes_after_close`):** Số tiến trình worker OC-SORT còn sót lại sau khi kết thúc chương trình (bắt buộc `= 0` để tránh rò rỉ tài nguyên).
+
+---
+
+## 4. Kết quả tổng (Baseline cuối trên nhánh `main` sau Phase 10)
+
+### 4.1. Cấu hình Production chính thức
+- **Detector:** `YOLOv5x` COCO `384×640`, TensorRT `10.3` FP16 static batch `b1..b5`, `gpu_preprocess=1`, `gpu_postprocess=1`, `reuse_buffers=1`.
+- **Tracker & EMO:** `OC-SORT` (`det_thresh=0.3`, `skip_mode=V1`, `skip_oru=False`, `det_frame_count`, `skip_confirm_thresh=0.45`), `periodic_est k=2` + `AFD` toàn cục (`fps < 15 → k=0`), `closed_form=1`.
+- **Thực thi đa luồng:** `async_gpu=1`, `tracker_procs=1` (tách GIL bằng `mp.Pipe`, warmup worker & CUDA kernel trước `t0`), giới hạn `OPENBLAS/OMP/cv2 threads = 1`.
+- **Nguồn live GStreamer/RTSP (Khuyến nghị Phase 10):** Bật `--source_hw 360 640` để dùng chip VIC `nvvidconv` resize sớm và giữ `orig_hw` scale ngược BBox về `1080p`.
+
+### 4.2. Chỉ số tổng đạt được trên Jetson Orin AGX
+- **4 luồng 30 FPS (`VNTraffic` — `predecode`):** `0.00%` drop, `115.1 FPS`, `first_lat 27.98 ms`, `p95 33.2 ms`, **`HOTA 70.94`**, `MOTA 83.05`, `IDF1 84.20`, `~23.1 W`, `Tj 48.9 °C`.
+- **5 luồng 30 FPS (`VNTraffic` — `predecode`):** `0.00%` drop, `143.5 FPS`, `first_lat 49.75 ms`, `p95 55.7 ms`, **`HOTA 71.01`**, `MOTA 83.10`, `IDF1 84.24`, `~26.1 W`, `Tj 50.5 °C`.
+- **4 luồng 10 FPS (`AICC22-Custom` — `predecode`):** `0.00%` drop, `38.7 FPS`, `first_lat 22.99 ms`, `p95 25.5 ms`, **`HOTA 65.47`**, `AssA 75.09`, **`IDSW 0`**, `~22.2 W`, `Tj 50.2 °C`.
+- **4 luồng 30 FPS nguồn Live NVDEC (`VNTraffic` — `gst_file --source_hw 360 640`):** `0.00%` drop, `pts_check 4/4`, `114.2 FPS`, `first_lat 20.11 ms`, **`p95 26.9 ms`** (worst-stream `28.9 ms`), **`HOTA 70.93`**, CPU `18.4%`, `~24.7 W`, PSS `1469 MB`.
+
+---
+
+## 5. Kết luận tổng
+1. **Hoàn thiện trọn vẹn chuỗi tối ưu Hệ thống → Thuật toán → Đường ống nguồn Live (Phase 8 → 9 → 10):**
+   - **Phase 8** chốt kiến trúc real-time ổn định (`0.00%` drop ở 4–5 luồng, xoá sạch cold-start spike `122 ms`).
+   - **Phase 9** giải quyết dứt điểm các lỗi tracking (`det_frame_count`, `render_tracks_video`) và bài toán đa FPS (`AFD` + `R4`), nâng `HOTA` lên `70.94–71.01` (`VNTraffic`) và `65.47` (`AICC22`, `+6.04` điểm, `IDSW=0`).
+   - **Phase 10** giải quyết triệt để nút thắt băng thông khi chạy nguồn video thật GStreamer/NVDEC: `--source_hw 360 640` kéo `p95` live giảm **36.7%** (`42.5 → 26.9 ms`), giảm **33.5%** tải CPU và **`1.41 W`** điện năng mà giữ nguyên chất lượng tracking (`ΔHOTA = -0.01`).
+2. **Độ tin cậy vận hành cao:** Toàn bộ cổng kiểm định không hồi quy (`jetson_final_smoke.sh`) PASS 100%, `0` tiến trình mồ côi, `0` thermal throttling (`Tj <= 50.5 °C`), GPU mới sử dụng `~40–52%` công suất.
+3. **Hướng phát triển tiếp theo (Phase sau — đã hoãn có chủ đích):** Nút thắt duy nhất còn lại là `DetA = 57.42` đối với vật thể nhỏ ở xa trên `AICC22-Custom` (do dùng `YOLOv5x` pretrained COCO). Khi có nhu cầu nâng tiếp `HOTA` trên tập camera góc rộng/xe máy Việt Nam, hướng đi đúng đắn là **fine-tune `YOLOv8m/l` hoặc `YOLO11m/l` trực tiếp ở `384×640`** trên dữ liệu giao thông Việt Nam và export lại 5 TensorRT engines `b1..b5`.

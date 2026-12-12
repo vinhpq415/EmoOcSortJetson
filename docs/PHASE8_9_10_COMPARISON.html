@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo So sánh Phase 8, 9, 10 — EmoOcSortJetson (Jetson Orin AGX)</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #192233;
+      --border: #27344b;
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 20px;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    header {
+      background: linear-gradient(135deg, #131a26 0%, #1a2740 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-link {
+      text-decoration: none;
+      background: rgba(59, 130, 246, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .btn-link:hover { background: rgba(59, 130, 246, 0.3); color: #fff; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-value { font-size: 24px; font-weight: 700; margin-top: 4px; color: #fff; }
+    .kpi-sub { font-size: 12px; margin-top: 4px; color: var(--green); }
+    .kpi-sub.cyan { color: var(--cyan); }
+    .kpi-sub.amber { color: var(--amber); }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; color: var(--cyan); }
+    .note { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    th, td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .hi-green { color: var(--green); font-weight: 700; }
+    .hi-cyan { color: var(--cyan); font-weight: 700; }
+    .hi-amber { color: var(--amber); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-p8 { background: rgba(167,139,250,0.16); color: var(--purple); border: 1px solid rgba(167,139,250,0.4); }
+    .b-p9 { background: rgba(56,189,248,0.16); color: var(--cyan); border: 1px solid rgba(56,189,248,0.4); }
+    .b-p10 { background: rgba(16,185,129,0.16); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
+    .b-p6 { background: rgba(148,163,184,0.14); color: var(--muted); border: 1px solid rgba(148,163,184,0.3); }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 78px;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .bar-track {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      height: 20px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 0.4s ease;
+    }
+    .bar-val { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+    }
+    .g-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .g-item strong { color: var(--cyan); font-size: 13px; }
+    .g-item p { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+    .conclusion-list { padding-left: 18px; font-size: 13.5px; }
+    .conclusion-list li { margin: 8px 0; }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Báo cáo So sánh Phase 8, Phase 9 &amp; Phase 10 — EmoOcSortJetson</h1>
+      <p>NVIDIA Jetson Orin AGX (MAXN + TensorRT 10.3 FP16 b1..b5 + GStreamer NVDEC) · YOLOv5x 384×640 + OC-SORT + EMO</p>
+    </div>
+    <div class="header-actions">
+      <a class="btn-link" href="../outputs/comparison_vids/dual_video_player.html">▶ Mở Trình phát Video Đôi (GT vs Test)</a>
+      <a class="btn-link" href="PHASE8_9_10_REPORT.md">📄 Xem bản Markdown</a>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Tỷ lệ rơi frame (4–5 luồng)</div>
+      <div class="kpi-value">0.00%</div>
+      <div class="kpi-sub">Đạt tuyệt đối từ Phase 8 → 10</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">HOTA VNTraffic (4 / 5 luồng)</div>
+      <div class="kpi-value">70.94 / 71.01</div>
+      <div class="kpi-sub">+1.41 điểm so với Phase 8 (69.53)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">HOTA AICC22-Custom (10 FPS)</div>
+      <div class="kpi-value">65.47</div>
+      <div class="kpi-sub">+6.04 điểm vs P6 · IDSW = 0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">p95 Nguồn Live NVDEC (4×30 FPS)</div>
+      <div class="kpi-value">26.9 ms</div>
+      <div class="kpi-sub cyan">-36.7% vs GST4_base (42.5 ms)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">CPU &amp; Điện năng Live (`src360p`)</div>
+      <div class="kpi-value">18.4% · 24.7 W</div>
+      <div class="kpi-sub cyan">Giảm 33.5% CPU · -1.41 W · -137 MB PSS</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Ổn định nhiệt &amp; Tiến trình</div>
+      <div class="kpi-value">≤ 50.5 °C · 0</div>
+      <div class="kpi-sub amber">0 thermal throttle · 0 orphans</div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="showTab('overview', this)">1. Tổng quan &amp; Biểu đồ</button>
+    <button class="tab-btn" onclick="showTab('predecode', this)">2. So sánh Predecode (P6→P10)</button>
+    <button class="tab-btn" onclick="showTab('live', this)">3. Nguồn Live NVDEC (Phase 10)</button>
+    <button class="tab-btn" onclick="showTab('sysmon', this)">4. Tài nguyên &amp; Công suất Orin</button>
+    <button class="tab-btn" onclick="showTab('glossary', this)">5. Giải thích các Đại lượng</button>
+  </nav>
+
+  <!-- TAB 1: OVERVIEW -->
+  <section id="tab-overview" class="tab-panel active">
+    <div class="charts-grid">
+      <div class="card">
+        <h2>📈 Tiến bộ HOTA qua các Phase (Orin AGX)</h2>
+        <p class="note">So sánh độ chính xác tổng hợp HOTA trên 4 luồng VNTraffic (30 FPS) và 4 luồng AICC22 (10 FPS).</p>
+        <h3>VNTraffic — 4 luồng × 30 FPS</h3>
+        <div class="bar-row"><span>Phase 6 A1 (proc1)</span><div class="bar-track"><div class="bar-fill" style="width:70.0%;background:#64748b"></div></div><span class="bar-val">70.00</span></div>
+        <div class="bar-row"><span>Phase 8 (0% drop)</span><div class="bar-track"><div class="bar-fill" style="width:69.53%;background:#a78bfa"></div></div><span class="bar-val">69.53</span></div>
+        <div class="bar-row"><span>Phase 9 (det_cnt+R4)</span><div class="bar-track"><div class="bar-fill" style="width:70.94%;background:#38bdf8"></div></div><span class="bar-val hi-cyan">70.94</span></div>
+        <div class="bar-row"><span>Phase 10 (smoke)</span><div class="bar-track"><div class="bar-fill" style="width:70.94%;background:#10b981"></div></div><span class="bar-val hi-green">70.94</span></div>
+        <div class="bar-row"><span>Phase 10 (Live 360p)</span><div class="bar-track"><div class="bar-fill" style="width:70.93%;background:#10b981"></div></div><span class="bar-val hi-green">70.93</span></div>
+
+        <h3>AICC22-Custom — 4 luồng × 10 FPS</h3>
+        <div class="bar-row"><span>Phase 6 (k=2, chưa AFD)</span><div class="bar-track"><div class="bar-fill" style="width:59.43%;background:#64748b"></div></div><span class="bar-val">59.43</span></div>
+        <div class="bar-row"><span>Phase 9 (AFD k_eff=0)</span><div class="bar-track"><div class="bar-fill" style="width:65.47%;background:#38bdf8"></div></div><span class="bar-val hi-cyan">65.47</span></div>
+        <div class="bar-row"><span>Phase 10 (smoke)</span><div class="bar-track"><div class="bar-fill" style="width:65.47%;background:#10b981"></div></div><span class="bar-val hi-green">65.47</span></div>
+      </div>
+
+      <div class="card">
+        <h2>⚡ Độ trễ p95 &amp; First-Frame Latency (Thấp hơn = Tốt hơn)</h2>
+        <p class="note">Đột phá giảm độ trễ từ Phase 6 → 8 (xoá cold-start) và Phase 10 (`--source_hw 360 640` cho nguồn live).</p>
+        <h3>p95 Latency — Nguồn Live GStreamer NVDEC (4×30 FPS)</h3>
+        <div class="bar-row"><span>Phase 6 A3 (1080p)</span><div class="bar-track"><div class="bar-fill" style="width:85.6%;background:#f87171"></div></div><span class="bar-val">51.4 ms</span></div>
+        <div class="bar-row"><span>Phase 10 GST4_base</span><div class="bar-track"><div class="bar-fill" style="width:70.8%;background:#f59e0b"></div></div><span class="bar-val">42.5 ms</span></div>
+        <div class="bar-row"><span>Phase 10 GST4_src360p</span><div class="bar-track"><div class="bar-fill" style="width:44.8%;background:#10b981"></div></div><span class="bar-val hi-green">26.9 ms</span></div>
+
+        <h3>First-Frame Latency max — 4 luồng VNTraffic</h3>
+        <div class="bar-row"><span>Phase 6 A1 (cold-start)</span><div class="bar-track"><div class="bar-fill" style="width:96%;background:#f87171"></div></div><span class="bar-val">~125 ms</span></div>
+        <div class="bar-row"><span>Phase 8–10 predecode</span><div class="bar-track"><div class="bar-fill" style="width:22%;background:#38bdf8"></div></div><span class="bar-val hi-cyan">27.98 ms</span></div>
+        <div class="bar-row"><span>Phase 10 Live src360p</span><div class="bar-track"><div class="bar-fill" style="width:16%;background:#10b981"></div></div><span class="bar-val hi-green">20.11 ms</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🧭 Tóm tắt Công việc đã làm (Phase 8 → Phase 9 → Phase 10)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Phase</th>
+              <th>Trọng tâm</th>
+              <th>Thay đổi kỹ thuật chính</th>
+              <th>Kết quả mang lại</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge b-p8">Phase 8</span></td>
+              <td>Production &amp; Cold-Start</td>
+              <td>Warmup <code>batched_nms</code> + worker thread trước <code>t0</code>; chốt mặc định Production; script <code>jetson_final_smoke.sh</code>.</td>
+              <td>Xoá spike <code>122 ms</code> → <code>28 ms</code>; <strong>0.00% drop</strong> ở cả 4 &amp; 5 luồng.</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-p9">Phase 9</span></td>
+              <td>Bug Tracking &amp; Đa FPS</td>
+              <td>Vá Bug <code>det_frame_count</code> (mất nhãn frame 4..9), vá lệch +1 ở <code>render_tracks_video.py</code>, bật <code>AFD</code> toàn cục, thêm <code>R4</code> (<code>0.45</code>).</td>
+              <td>HOTA VNTraffic <code>69.53 → 70.94</code> (-370 FN); AICC22 <code>59.43 → 65.47</code> (<code>IDSW=0</code>).</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-p10">Phase 10</span></td>
+              <td>Nguồn Live NVDEC + VIC</td>
+              <td>Đối chiếu slide VKIST; tái sử dụng buffer <code>preprocess_gpu</code>; thêm <code>--source_hw 360 640</code> resize sớm tại <code>nvvidconv</code> + giữ <code>orig_hw</code> scale ngược BBox.</td>
+              <td><code>p95</code> live giảm <code>42.5 → 26.9 ms</code> (-36.7%), CPU -33.5%, -1.41 W, <code>ΔHOTA = -0.01</code>, smoke PASS 100%.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✅ Kết luận tổng</h2>
+      <ul class="conclusion-list">
+        <li><strong>Kiến trúc Production trên <code>main</code> đã hoàn thiện và được xác thực toàn diện trên Jetson Orin AGX:</strong> chạy ổn định 4–5 luồng 30 FPS và 4 luồng 10 FPS với <strong>0.00% rơi frame</strong>, <code>0</code> orphan process, nhiệt độ <code>Tj ≤ 50.5 °C</code> (không thermal throttle), GPU mới dùng <code>40–52%</code> công suất.</li>
+        <li><strong>Triển khai nguồn live thật (<code>gst_file</code> / <code>rtsp</code>):</strong> Khuyến nghị bật cờ <code>--source_hw 360 640</code> để tận dụng chip phần cứng VIC <code>nvvidconv</code>, kéo độ trễ <code>p95</code> xuống dưới <code>27 ms</code> và tiết kiệm 1/3 tải CPU mà vẫn xuất BBox đúng hệ tọa độ <code>1080p</code> (<code>pts_check = 4/4</code>, <code>ΔHOTA = -0.01</code>).</li>
+        <li><strong>Hướng mở rộng cho Phase sau (đã hoãn có chủ đích):</strong> Nút thắt độ chính xác còn lại là <code>DetA = 57.42</code> với vật thể nhỏ ở xa trên <code>AICC22-Custom</code> (do dùng <code>YOLOv5x</code> pretrained COCO) → có thể fine-tune <code>YOLOv8m/l</code> hoặc <code>YOLO11m/l</code> ở <code>384×640</code> trên dữ liệu giao thông Việt Nam khi cần.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- TAB 2: PREDECODE -->
+  <section id="tab-predecode" class="tab-panel">
+    <div class="card">
+      <h2>📊 So sánh Cổng Smoke Test (`predecode`) — Phase 6 → 8 → 9 → 10</h2>
+      <p class="note">Tất cả đo trên Jetson Orin AGX (<code>MAXN</code>, TensorRT FP16 <code>b1..b5</code>, <code>384×640</code>, <code>tracker_procs=1</code>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kịch bản</th>
+              <th>Phase</th>
+              <th class="num">Drop%</th>
+              <th class="num">First Lat (ms)</th>
+              <th class="num">FPS</th>
+              <th class="num">p95 (ms)</th>
+              <th class="num">HOTA</th>
+              <th class="num">DetA</th>
+              <th class="num">AssA</th>
+              <th class="num">MOTA</th>
+              <th class="num">IDF1</th>
+              <th class="num">IDSW</th>
+              <th class="num">FN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p6">Phase 6 A1</span></td>
+              <td class="num hi-amber">0.10%</td><td class="num hi-amber">~125</td><td class="num">115.0</td><td class="num">40.0</td>
+              <td class="num">70.00</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p8">Phase 8</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">28.06</td><td class="num">115.1</td><td class="num">33.6</td>
+              <td class="num">69.53</td><td class="num">69.72</td><td class="num">69.66</td><td class="num">80.94</td><td class="num">83.17</td><td class="num">22</td><td class="num">2436</td>
+            </tr>
+            <tr>
+              <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p9">Phase 9</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">27.92</td><td class="num">115.1</td><td class="num">33.3</td>
+              <td class="num hi-cyan">70.94</td><td class="num">71.29</td><td class="num">70.93</td><td class="num">83.05</td><td class="num">84.20</td><td class="num">23</td><td class="num hi-green">2066</td>
+            </tr>
+            <tr>
+              <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p10">Phase 10</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">27.98</td><td class="num">115.1</td><td class="num hi-green">33.2</td>
+              <td class="num hi-green">70.94</td><td class="num">71.29</td><td class="num">70.93</td><td class="num">83.05</td><td class="num">84.20</td><td class="num">23</td><td class="num hi-green">2066</td>
+            </tr>
+            <tr>
+              <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p8">Phase 8</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">49.79</td><td class="num">143.5</td><td class="num">55.6</td>
+              <td class="num">69.59</td><td class="num">69.76</td><td class="num">69.76</td><td class="num">81.00</td><td class="num">83.21</td><td class="num">22</td><td class="num">2424</td>
+            </tr>
+            <tr>
+              <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p9">Phase 9</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">49.15</td><td class="num">143.5</td><td class="num">55.6</td>
+              <td class="num hi-cyan">71.01</td><td class="num">71.34</td><td class="num">71.02</td><td class="num">83.10</td><td class="num">84.24</td><td class="num">23</td><td class="num hi-green">2055</td>
+            </tr>
+            <tr>
+              <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p10">Phase 10</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">49.75</td><td class="num">143.5</td><td class="num">55.7</td>
+              <td class="num hi-green">71.01</td><td class="num">71.34</td><td class="num">71.02</td><td class="num">83.10</td><td class="num">84.24</td><td class="num">23</td><td class="num hi-green">2055</td>
+            </tr>
+            <tr>
+              <td>RT4_AICC22 (4×10)</td><td><span class="badge b-p6">Phase 6 (k=2)</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">—</td><td class="num">38.7</td><td class="num">20.9</td>
+              <td class="num hi-amber">59.43</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+            </tr>
+            <tr>
+              <td>RT4_AICC22 (4×10)</td><td><span class="badge b-p9">Phase 9 (AFD)</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">22.59</td><td class="num">38.7</td><td class="num">25.6</td>
+              <td class="num hi-cyan">65.47</td><td class="num">57.42</td><td class="num">75.09</td><td class="num">48.61</td><td class="num">77.99</td><td class="num hi-green">0</td><td class="num">106</td>
+            </tr>
+            <tr>
+              <td>RT4_AICC22 (4×10)</td><td><span class="badge b-p10">Phase 10 (AFD)</span></td>
+              <td class="num hi-green">0.00%</td><td class="num">22.99</td><td class="num">38.7</td><td class="num">25.5</td>
+              <td class="num hi-green">65.47</td><td class="num">57.42</td><td class="num">75.09</td><td class="num">48.61</td><td class="num">77.99</td><td class="num hi-green">0</td><td class="num">106</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LIVE NVDEC -->
+  <section id="tab-live" class="tab-panel">
+    <div class="card">
+      <h2>🎥 A/B Nguồn Live GStreamer NVDEC (`GST4_base` vs `GST4_src360p`) — Phase 10</h2>
+      <p class="note">4 luồng × 30 FPS <code>VNTraffic</code> đọc trực tiếp qua GStreamer <code>nvv4l2decoder</code> (NVDEC). <code>GST4_src360p</code> bật thêm <code>--source_hw 360 640</code> để resize sớm ngay tại chip phần cứng VIC (<code>nvvidconv</code>) và scale ngược BBox về <code>1080p</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Chỉ số</th>
+              <th class="num">Phase 6 A3 (cũ)</th>
+              <th class="num">Phase 10 `GST4_base` (1080p)</th>
+              <th class="num">Phase 10 `GST4_src360p` (360×640)</th>
+              <th class="num">Chênh lệch (`base → src360p`)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Tỷ lệ rơi frame (`drop%`)</td><td class="num hi-amber">0.10%</td><td class="num hi-green">0.00%</td><td class="num hi-green">0.00%</td><td class="num">0.00%</td></tr>
+            <tr><td>Ánh xạ PTS (`pts_check`)</td><td class="num">4/4</td><td class="num hi-green">4/4</td><td class="num hi-green">4/4</td><td class="num">Khớp 100%</td></tr>
+            <tr><td>First-frame latency max</td><td class="num hi-amber">~125 ms</td><td class="num">29.97 ms</td><td class="num hi-green">20.11 ms</td><td class="num hi-green">-32.9%</td></tr>
+            <tr><td>Latency mean</td><td class="num">—</td><td class="num">14.6 ms</td><td class="num hi-green">10.8 ms</td><td class="num hi-green">-26.0%</td></tr>
+            <tr><td><strong>Latency p95 tổng (overall)</strong></td><td class="num hi-amber">51.4 ms</td><td class="num">42.5 ms</td><td class="num hi-green">26.9 ms</td><td class="num hi-green">-15.6 ms (-36.7%)</td></tr>
+            <tr><td>Latency p95 worst-stream</td><td class="num">51.4 ms</td><td class="num">44.7 ms</td><td class="num hi-green">28.9 ms</td><td class="num hi-green">-15.8 ms (-35.3%)</td></tr>
+            <tr><td>Latency p99 / max</td><td class="num">—</td><td class="num">45.2 / 50.6 ms</td><td class="num hi-green">29.8 / 38.2 ms</td><td class="num hi-green">-34.1% / -24.5%</td></tr>
+            <tr><td>GPU preprocess (batch 1)</td><td class="num">—</td><td class="num">2.03 ms</td><td class="num hi-green">0.73 ms</td><td class="num hi-green">-64.0%</td></tr>
+            <tr><td>CPU `max_core_mean`</td><td class="num">—</td><td class="num">27.73%</td><td class="num hi-green">18.43%</td><td class="num hi-green">-33.5%</td></tr>
+            <tr><td>Tổng công suất (CPU+GPU+SYS)</td><td class="num">—</td><td class="num">26.08 W</td><td class="num hi-green">24.67 W</td><td class="num hi-green">-1.41 W</td></tr>
+            <tr><td>PSS RAM max</td><td class="num">—</td><td class="num">1606 MB</td><td class="num hi-green">1469 MB</td><td class="num hi-green">-137 MB</td></tr>
+            <tr><td><strong>HOTA</strong></td><td class="num">69.99</td><td class="num">70.94</td><td class="num hi-cyan">70.93</td><td class="num">Δ = -0.01</td></tr>
+            <tr><td>MOTA / IDF1 / IDSW / FN</td><td class="num">80.88 / 83.72</td><td class="num">82.98 / 84.5 / 21 / 2084</td><td class="num">82.98 / 84.5 / 21 / 2084</td><td class="num hi-green">Khớp 100%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🧪 A/B Mục #1 — `reuse_buffers` trong `preprocess_gpu` (`detect_breakdown.py`, 200f Orin)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">Batch</th>
+              <th class="num">pre mean (`reuse0`)</th>
+              <th class="num">pre mean (`reuse1`)</th>
+              <th class="num">pre p95 (`reuse0 → reuse1`)</th>
+              <th class="num">total (`reuse0 → reuse1`)</th>
+              <th>Đánh giá</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">1</td><td class="num">1.566 ms</td><td class="num hi-green">1.504 ms</td><td class="num hi-green">1.824 → 1.534 ms (-15.9%)</td><td class="num">13.552 → 13.493 ms</td><td>Cải thiện nhẹ p95</td></tr>
+            <tr><td class="num">4</td><td class="num">5.923 ms</td><td class="num">5.894 ms</td><td class="num">5.956 → 5.965 ms</td><td class="num">35.812 → 35.829 ms</td><td>Trung tính (CUDA cache)</td></tr>
+            <tr><td class="num">5</td><td class="num">7.306 ms</td><td class="num">7.311 ms</td><td class="num">7.321 → 7.340 ms</td><td class="num">43.408 → 43.445 ms</td><td>Trung tính · bit-exact</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SYSMON -->
+  <section id="tab-sysmon" class="tab-panel">
+    <div class="card">
+      <h2>🔋 Tài nguyên, Công suất &amp; Nhiệt độ trên Jetson Orin AGX (`tegrastats` + `/proc`)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kịch bản</th>
+              <th>Phase</th>
+              <th class="num">det_busy</th>
+              <th class="num">CPU max core</th>
+              <th class="num">RAM max</th>
+              <th class="num">PSS max</th>
+              <th class="num">GPU_SOC</th>
+              <th class="num">CPU_CV</th>
+              <th class="num">SYS_5V0</th>
+              <th class="num">Tổng W</th>
+              <th class="num">Tj max</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>RT4_VNTraffic</td><td><span class="badge b-p8">P8</span></td><td class="num">0.433</td><td class="num">14.8%</td><td class="num">6938 MB</td><td class="num">4525 MB</td><td class="num">16.34 W</td><td class="num">2.38 W</td><td class="num">4.76 W</td><td class="num">23.48 W</td><td class="num">48.2 °C</td></tr>
+            <tr><td>RT4_VNTraffic</td><td><span class="badge b-p9">P9</span></td><td class="num">0.428</td><td class="num">16.4%</td><td class="num">6887 MB</td><td class="num">4513 MB</td><td class="num">16.00 W</td><td class="num">2.34 W</td><td class="num">4.73 W</td><td class="num">23.07 W</td><td class="num">47.0 °C</td></tr>
+            <tr><td>RT4_VNTraffic</td><td><span class="badge b-p10">P10</span></td><td class="num">0.429</td><td class="num hi-green">11.2%</td><td class="num">7238 MB</td><td class="num">4530 MB</td><td class="num">16.01 W</td><td class="num">2.34 W</td><td class="num">4.73 W</td><td class="num">23.08 W</td><td class="num">48.9 °C</td></tr>
+            <tr><td>RT5_VNTraffic</td><td><span class="badge b-p9">P9</span></td><td class="num">0.427</td><td class="num">16.7%</td><td class="num">7050 MB</td><td class="num">4568 MB</td><td class="num">18.61 W</td><td class="num">2.33 W</td><td class="num">4.98 W</td><td class="num">25.92 W</td><td class="num">48.1 °C</td></tr>
+            <tr><td>RT5_VNTraffic</td><td><span class="badge b-p10">P10</span></td><td class="num">0.428</td><td class="num">17.8%</td><td class="num">7310 MB</td><td class="num">4568 MB</td><td class="num">18.79 W</td><td class="num">2.34 W</td><td class="num">5.01 W</td><td class="num">26.14 W</td><td class="num">50.5 °C</td></tr>
+            <tr><td>RT4_AICC22</td><td><span class="badge b-p10">P10</span></td><td class="num">0.391</td><td class="num">16.5%</td><td class="num">4709 MB</td><td class="num">1968 MB</td><td class="num">15.99 W</td><td class="num">1.63 W</td><td class="num">4.53 W</td><td class="num">22.15 W</td><td class="num">50.2 °C</td></tr>
+            <tr><td>GST4_base (live)</td><td><span class="badge b-p10">P10</span></td><td class="num">0.505</td><td class="num hi-amber">27.7%</td><td class="num">4302 MB</td><td class="num">1606 MB</td><td class="num">16.95 W</td><td class="num">3.51 W</td><td class="num">5.62 W</td><td class="num">26.08 W</td><td class="num">48.6 °C</td></tr>
+            <tr><td><strong>GST4_src360p (live)</strong></td><td><span class="badge b-p10">P10</span></td><td class="num">0.517</td><td class="num hi-green">18.4%</td><td class="num hi-green">4173 MB</td><td class="num hi-green">1469 MB</td><td class="num">16.62 W</td><td class="num hi-green">2.93 W</td><td class="num hi-green">5.12 W</td><td class="num hi-green">24.67 W</td><td class="num">49.1 °C</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: GLOSSARY -->
+  <section id="tab-glossary" class="tab-panel">
+    <div class="card">
+      <h2>📚 Giải thích các Đại lượng Đánh giá</h2>
+      <h3>1. Độ chính xác Tracking (MOT / TrackEval)</h3>
+      <div class="glossary-grid">
+        <div class="g-item"><strong>HOTA (0–100, cao hơn tốt hơn)</strong><p>Chỉ số tổng hợp chuẩn hiện đại: <code>√(DetA × AssA)</code>, cân bằng cả độ chính xác phát hiện và độ bền gắn kết ID.</p></div>
+        <div class="g-item"><strong>DetA (0–100, cao hơn tốt hơn)</strong><p>Độ chính xác phát hiện đối tượng so với Ground Truth; bị giảm khi bỏ sót xe (FN) hoặc báo giả (FP).</p></div>
+        <div class="g-item"><strong>AssA (0–100, cao hơn tốt hơn)</strong><p>Độ chính xác gắn kết quỹ đạo; đo khả năng giữ đúng 1 ID nhất quán cho từng phương tiện theo thời gian.</p></div>
+        <div class="g-item"><strong>MOTA &amp; IDF1</strong><p><code>MOTA</code> nhạy với tổng lỗi <code>FP+FN+IDSW</code>; <code>IDF1</code> đo tỉ lệ F1 của việc giữ đúng ID xuyên suốt video.</p></div>
+        <div class="g-item"><strong>IDSW / FN / FP (thấp hơn tốt hơn)</strong><p><code>IDSW</code>: số lần đổi ID nhầm; <code>FN</code>: số lần bỏ sót xe thật; <code>FP</code>: số khung báo giả.</p></div>
+      </div>
+
+      <h3>2. Hiệu năng Real-time &amp; Độ trễ</h3>
+      <div class="glossary-grid">
+        <div class="g-item"><strong>drop% &amp; startup_drops</strong><p>Tỷ lệ frame bị rơi do xử lý không kịp tốc độ camera. <code>startup_drops</code> bắt lỗi rơi frame ở 5 frame đầu (cold-start).</p></div>
+        <div class="g-item"><strong>first_frame_latency (ms)</strong><p>Độ trễ của frame đầu tiên ở mỗi luồng; kiểm chứng hiệu quả warmup CUDA kernel và worker trước <code>t0</code>.</p></div>
+        <div class="g-item"><strong>p95 / p99 / max latency (ms)</strong><p>Độ trễ ở phân vị 95%, 99% và cực đại (tail latency) — phản ánh độ mượt ổn định thực tế quan trọng hơn trung bình.</p></div>
+        <div class="g-item"><strong>det_busy_ratio &amp; skip%</strong><p><code>det_busy</code> là tỷ lệ thời gian GPU bận (0.4–0.5 = còn dư nửa công suất). <code>skip%</code> là tỷ lệ frame nội suy Kalman thay vì chạy YOLO.</p></div>
+        <div class="g-item"><strong>pts_check (matched/checked)</strong><p>Kiểm tra ánh xạ dấu thời gian PTS của GStreamer NVDEC khớp chính xác với chỉ số frame gốc (4/4 = không lệch khung).</p></div>
+      </div>
+
+      <h3>3. Phần cứng Jetson Orin AGX (`sysmon`)</h3>
+      <div class="glossary-grid">
+        <div class="g-item"><strong>max_core_mean_pct (%)</strong><p>Tải trung bình của nhân CPU bận nhất — chỉ báo phát hiện nghẽn đơn luồng/Python GIL.</p></div>
+        <div class="g-item"><strong>RAM max &amp; PSS max (MB)</strong><p><code>RAM</code> là tổng bộ nhớ hệ thống; <code>PSS</code> là bộ nhớ thực tế riêng tiến trình tracking và worker chiếm dụng.</p></div>
+        <div class="g-item"><strong>VDD_GPU_SOC / CPU_CV / SYS_5V0</strong><p>Công suất (Watt) đo thực tế trên 3 đường nguồn chính của bo mạch Orin AGX.</p></div>
+        <div class="g-item"><strong>Tj max (°C), Throttle &amp; Orphans</strong><p>Nhiệt độ chip cao nhất (an toàn &lt; 80 °C), cờ phát hiện giảm xung do nóng (<code>0</code>) và số tiến trình mồ côi còn sót sau khi tắt (<code>0</code>).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    EmoOcSortJetson · Báo cáo tổng hợp Phase 8, 9, 10 · Dữ liệu xác thực trực tiếp trên NVIDIA Jetson Orin AGX (main @ Phase 10)
+  </footer>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

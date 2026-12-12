@@ -406,6 +406,17 @@
           </tbody>
         </table>
       </div>
+
+      <h3>Giải đáp chi tiết về cơ chế &amp; số lần gọi ORU trong OC-SORT</h3>
+      <ul class="conclusion-list">
+        <li><strong>ORU trong OC-SORT có bị thay đổi không?</strong> <strong>KHÔNG</strong> — công thức <code>freeze()</code>/<code>unfreeze()</code> của OC-SORT gốc được giữ nguyên 100% khi xe bị che khuất/detect hụt thật. <code>skip_oru=False</code> chỉ tránh ép đóng băng các track đang quan sát bình thường trong các frame EMO skip có chủ đích (chỉ ghi <code>None</code> vào <code>history_obs</code> để giữ đúng khoảng cách frame).</li>
+        <li><strong>Có nên sửa/tối ưu ORU không?</strong> Sửa công thức <code>unfreeze()</code> là sửa lõi OC-SORT; hơn nữa ở <code>skip_oru=False</code> ORU rất hiếm khi chạy (không phải nút thắt), còn ở <code>skip_oru=True</code> vấn đề chính là tụt HOTA trên <code>AICC22</code> (<code>-0.83..-1.01</code>) nên tối ưu tốc độ ORU không có lợi ích thực tế.</li>
+        <li><strong>Số lần gọi ORU (không skip vs có skip, trên 510 frames ~25–30 xe/frame):</strong>
+          (1) <strong>Không skip (<code>k=0</code>):</strong> <code>0</code> lần cho xe chạy bình thường, chỉ vài chục lần khi có che khuất thật;
+          (2) <strong>Có skip (<code>k=2</code>) + <code>skip_oru=False</code> (Production):</strong> <strong>giống hệt không skip</strong> (<code>0</code> lần qua nhịp EMO skip, chỉ gọi khi che khuất thật);
+          (3) <strong>Có skip (<code>k=2</code>) + <code>skip_oru=True</code> (Loại):</strong> gọi ở <strong>mọi kỳ detect cho tất cả track</strong> → <strong>~4,200–5,100 lần gọi ORU</strong> (~13,000–15,000 phép Kalman update thừa), gây chậm <code>track</code> +78–81%.
+        </li>
+      </ul>
     </div>
   </section>
 

@@ -71,6 +71,21 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
   2. **Đội nặng chi phí CPU & độ trễ đuôi (`p95`):** Làm chậm bước `track` tới **`+77.6% – 81.1%`** (`2.88 → 5.11 ms/frame`), tăng `est` `+28%`, đẩy `p95` 4 luồng vượt ngưỡng mục tiêu `40 ms` (`39.8 → 47.1 ms`).
   3. **Quyết định:** **LOẠI BỎ `--skip_oru True` (`exact`)**, giữ nguyên và chốt **`--skip_oru False` (`fast`)** làm mặc định Production.
 
+#### Giải đáp 4 câu hỏi trọng tâm về ORU trong OC-SORT (dành cho phần Q&A / Slide)
+1. **ORU trong OC-SORT có bị thay đổi không? Nếu thay đổi thì sao?**
+   - **KHÔNG thay đổi bản thân thuật toán ORU (`freeze()` / `unfreeze()` trong `kalmanfilter.py`):** Công thức nội suy quỹ đạo ảo tuyến tính của OC-SORT gốc được **giữ nguyên 100%** khi một phương tiện thực sự bị che khuất hoặc detect hụt (`kf.observed == False`).
+   - Điểm khác nhau giữa `--skip_oru False` (`fast`) và `--skip_oru True` (`exact`) **chỉ nằm ở điều kiện kích hoạt** trong `predict_skip()` (`ocsort.py:239-242`): với `fast`, frame bị EMO skip có chủ đích không gọi `kf.update(None)` (không đóng băng track đang được quan sát bình thường), mà chỉ ghi `history_obs.append(None)` để giữ đúng bộ đếm khoảng cách frame. Nếu chuyển sang `exact` (ép kích hoạt ORU cho cả frame skip), chi phí tracker tăng `+78–81%` và HOTA tụt tới `-1.01` trên `AICC22`.
+2. **Nếu thay đổi ORU có phải là thay đổi OC-SORT không? Có tối ưu được ORU không?**
+   - **Có** — nếu sửa thuật toán nội suy trong `unfreeze()` thì là thay đổi cốt lõi của OC-SORT, nên dự án chủ động **không sửa công thức ORU** để giữ tương đương toán học với OC-SORT gốc.
+   - Về tối ưu tốc độ: dù vòng lặp `predict-update` trong `unfreeze()` có thể viết gọn hơn, **việc tối ưu nó không mang lại lợi ích thực tế** vì: (i) ở chế độ Production `skip_oru=False`, ORU chỉ chạy khi có che khuất thật (rất hiếm, không phải nút thắt); (ii) ở chế độ `skip_oru=True`, kể cả khi chạy nhanh hơn thì **vấn đề tụt HOTA (`-0.83..-1.01`) trên `AICC22`** vẫn còn nguyên. Do đó đã chốt dừng hướng tối ưu ORU.
+3. **Không skip frame và có skip frame thì gọi ORU mấy lần?** *(Ví dụ trên 1 luồng `VNTraffic` 510 frames, trung bình $M \approx 25\text{–}30$ xe/frame)*:
+
+| Chế độ chạy | Điều kiện gọi ORU (`unfreeze`) | Số lần gọi ORU trong 1 video 510 frames | Hệ quả lên thời gian `track` |
+|---|---|---|---|
+| **Không skip (`k = 0`)** *(OC-SORT gốc / `AFD` 10 FPS)* | Chỉ gọi khi 1 xe bị **che khuất / detect hụt thật** rồi xuất hiện lại | **0 lần** cho xe chạy bình thường; chỉ vài chục lần cho các ca che khuất thật | Rất thấp (chuẩn OC-SORT) |
+| **Có skip (`k = 2`) + `skip_oru=False` (`fast` — Production)** | **Giống hệt không skip:** chỉ gọi khi xe bị che khuất/detect hụt thật tại frame detect | **0 lần** qua các nhịp EMO skip; chỉ vài chục lần cho các ca che khuất thật | Nhanh (`2.88 ms/frame`, `p95 = 33.2–39.8 ms`) |
+| **Có skip (`k = 2`) + `skip_oru=True` (`exact` — Loại)** | Bị gọi ở **MỌI kỳ detect** cho **TẤT CẢ** $M$ track đang chạy (mỗi lần lặp `k+1 = 3` bước `update+predict`) | **$\approx 170 \times M \approx 4{,}200\text{–}5{,}100$ lần gọi ORU** (~13,000–15,000 phép Kalman update thừa!) | Chậm **+78–81%** (`5.11 ms/frame`, `p95` vọt `+7.3 ms`) |
+
 ### C. Bảng tổng hợp nhanh các phương án đã thử/đánh giá và LOẠI BỎ (Tóm tắt cho Slide)
 | Phương án bị loại | Phase đánh giá | Lý do loại bỏ ngắn gọn (có số liệu) |
 |---|---|---|

@@ -1,5 +1,6 @@
-# Báo cáo Tổng hợp & So sánh Kết quả Phase 8, Phase 9 và Phase 10
+# Báo cáo Tổng hợp & So sánh Kết quả Phase 7, Phase 8, Phase 9 và Phase 10
 **Dự án:** EmoOcSortJetson — Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` + `OC-SORT` + `EMO`)  
+**Mục đích tài liệu:** Báo cáo kỹ thuật đầy đủ phục vụ làm slide thuyết trình & nghiệm thu (đầy đủ số liệu thực đo, phân tích phương án chọn/loại và giải thích đại lượng).  
 **Thiết bị nghiệm thu:** NVIDIA Jetson Orin AGX (`sm_87`, 30 GB unified RAM, `MAXN` + `jetson_clocks`, TensorRT `10.3` FP16 `b1..b5`, PyTorch `2.8`, CUDA `12.6`, GStreamer NVDEC)  
 **Tập dữ liệu chuẩn:** `VNTraffic` (`1920×1080`, 30 FPS, 510 frames) và `AICC22-Custom` (`1920×1080`, 10 FPS, 200 frames)  
 **Xem trực quan trên trình duyệt:** [docs/PHASE8_9_10_COMPARISON.html](PHASE8_9_10_COMPARISON.html) · [outputs/comparison_vids/dual_video_player.html](../outputs/comparison_vids/dual_video_player.html)
@@ -14,6 +15,69 @@
 | **Phase 8** (`tag: phase8`) | **Chốt Production & Triệt tiêu Cold-Start Spike** | - Đưa `torchvision.ops` lên đầu module + `_warmup_postprocess()` dùng synthetic boxes để khởi tạo trước CUDA kernel `batched_nms`.<br>- Chạy `MultiStreamRunner.warmup_runtime()` trong worker thread **trước** `t0` → xoá spike `122–128 ms` ở frame đầu `s0`.<br>- Chốt mặc định Production (`384×640`, `periodic_est k=2`, `tracker_procs=1`, `skip_oru=False`, `gpu_pre/post=1`, `async_gpu=1`, `closed_form=1`).<br>- Xây dựng cổng nghiệm thu 1 lệnh `tools/jetson_final_smoke.sh`. | `results/orin-phase8-smoke` |
 | **Phase 9** (`tag: phase9`) | **Sửa Bug Tracking & Tối ưu Độ chính xác Đa FPS** | - **WP1 (Bug #1 — `det_frame_count`):** Tách bộ đếm kỳ detect khỏi `frame_count` để xoá khoảng mù mất sạch nhãn ở frame `4..9` khi bật skip.<br>- **WP1 (Bug #3 — Off-by-one):** Sửa lỗi cộng thừa `+1` chỉ số frame trong `tools/render_tracks_video.py`.<br>- **WP2 (`AFD` toàn cục):** Áp dụng Adaptive Forced Detection cho `periodic_est`/`reuse` → camera `< 15 FPS` (`AICC22` 10 FPS) tự giảm `k=2 → 0`.<br>- **WP2 (`R4` skip-aware confirmation):** Xác nhận sớm track mới trên luồng skip khi `score >= 0.45` (`skip_confirm_thresh=0.45`), giảm mạnh `FN` mà không tăng `FP`.<br>- **WP3:** Mở rộng `jetson_final_smoke.sh` thêm kịch bản `RT4_AICC22_B3_k2`. | `results/orin-phase9-smoke`, `sample_outputs/phase9_orin_smoke/` |
 | **Phase 10** *(đã merge `main`)* | **Đối chiếu Slide VKIST & Tối ưu Nguồn Live GStreamer/NVDEC** | - Đánh giá hệ thống 11 kỹ thuật từ slide `VKIST_EdgeAI_2.pptx.pdf` + 7 điểm bổ sung trong `PHASE10.md`.<br>- **Mục #1 (`--reuse_buffers 1`):** Tái sử dụng tensor staging & letterbox trong `preprocess_gpu` (`bit_exact`, `max_diff=0.0`).<br>- **Mục #2 (`--source_hw 360 640`, opt-in):** Resize sớm `1080p → 360×640` ngay tại chip phần cứng VIC (`nvvidconv`) của Orin (giảm `88.9%` dữ liệu frame qua CPU/upload) và truyền `orig_hw` để scale ngược BBox về `1080p`.<br>- **Mục #3 (Fine-tune `YOLOv8/YOLO11`):** Hoãn sang phase sau theo quyết định người dùng. | `results/orin-phase10`, `sample_outputs/phase10_orin/`, `sample_outputs/phase10_smoke/` |
+
+---
+
+## 1.5. Chi tiết Phase 7 — Các phép thử loại trừ (`1088×1920` & A/B ORU `fast` vs `exact`)
+
+Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hiện **2 phép thử đối chứng lớn trên Jetson Orin AGX** để trả lời 2 câu hỏi kỹ thuật cốt lõi: *(A) Có nên tăng độ phân giải đầu vào YOLO lên gần Full HD `1088×1920` để bắt xe nhỏ tốt hơn không?* và *(B) Có nên bật cơ chế ORU đầy đủ (`skip_oru=True`) cho các frame bị EMO skip không?* Cả hai phương án đều được **đo thực tế và loại bỏ có bằng chứng**.
+
+### A. Phép thử A — Độ phân giải đầu vào `384×640` vs `1088×1920` (1 luồng)
+*Nguồn dữ liệu Orin: `results/orin-exp-res-1920x1088` (`outputs/exp_res_20261208_162323`, TensorRT FP16 GPU pre/post).*
+
+#### 1) Tốc độ Detector thuần (Batch 1, `VNTraffic`)
+| Độ phân giải | Đường xử lý | Pre (ms) | Infer (ms) | Post (ms) | Tổng (ms) | FPS tối đa |
+|---|---|---:|---:|---:|---:|---:|
+| **`384×640` (Chọn)** | GPU pre/post | **1.58** | **8.43** | **3.47** | **13.49** | **74.2 FPS** |
+| `1088×1920` (Loại) | GPU pre/post | 1.94 | **50.35** *(chậm ~6×)* | 3.50 | **55.78** | **17.9 FPS** |
+
+#### 2) Kết quả Tracking 1 luồng (`--tracker_procs 1`)
+| Kịch bản | Input HW | `drop%` | FPS | `p95` (ms) | HOTA | MOTA | FP (báo giả) | FN (bỏ sót) | GPU Power |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `AICC22_OFF_B1` (offline) | **`384×640`** | 0.00% | 54.9 | — | **65.39** | **48.27** | **503** | **110** | 20.25 W |
+| `AICC22_OFF_B1` (offline) | `1088×1920` | 0.00% | 12.9 | — | 50.68 *(-14.71)* | **-35.87** | **1485** *(2.95×)* | 125 *(tăng)* | 35.71 W |
+| `VNTraffic_OFF_B1` (offline) | **`384×640`** | 0.00% | 42.0 | — | **75.37** | **87.29** | **563** | **1426** | 17.46 W |
+| `VNTraffic_OFF_B1` (offline) | `1088×1920` | 0.00% | 14.4 | — | 63.57 *(-11.80)* | 66.95 | **3792** *(6.74×)* | 1460 *(tăng)* | 39.35 W |
+| `VNTraffic_RT1_B1` (1×30 FPS) | **`384×640`** | 0.39% | 29.9 | 22.7 | **74.87** | **86.58** | **552** | **1551** | 14.25 W |
+| `VNTraffic_RT1_B1` (1×30 FPS) | `1088×1920` | **55.29%** | 13.4 | **105.6** | **30.75** | 30.18 | 1487 | 9655 | 37.08 W |
+| `VNTraffic_RT1_B3_k2` (1×30 FPS, skip) | **`384×640`** | 0.39% | 29.9 | 24.9 | **71.31** | — | — | 2449 | — |
+| `VNTraffic_RT1_B3_k2` (1×30 FPS, skip) | `1088×1920` | **24.71%** | 22.6 | **72.5** | **47.67** | — | — | 5697 | — |
+
+- **Phân tích nguyên nhân & Lý do LOẠI BỎ `1088×1920`:**
+  1. **Lệch miền tỷ lệ huấn luyện (Scale-Domain Mismatch):** Weights `yolov5x.pt` được huấn luyện trên tập COCO ở kích thước chuẩn `640`. Khi ép chạy ở `1088×1920`, các anchor và receptive field bị lệch kích thước vật thể, sinh ra lượng báo giả **FP tăng vọt `2.95×` (`AICC22`) đến `6.74×` (`VNTraffic`)**, khiến `MOTA` rơi xuống âm (`-35.87`) và `HOTA` tụt `-11.80` đến `-14.71` điểm — trong khi **FN (bỏ sót) thậm chí còn tăng nhẹ** (`110→125`, `1426→1460`), hoàn toàn không đạt mục tiêu bắt xe nhỏ.
+  2. **Vỡ ngân sách Real-time & Điện năng:** Thời gian infer tăng `~6×` (`8.43 → 50.35 ms`), ngay cả **1 luồng** 30 FPS đã rơi `24.7%–55.3%` frame (không thể mở rộng 4–5 luồng), còn công suất GPU tăng hơn gấp đôi (`17.5 → 39.4 W`).
+  3. **Quyết định:** **LOẠI BỎ `1088×1920`** (và không thử `640×1280` với weights COCO-640); giữ cố định **`384×640`**.
+
+---
+
+### B. Phép thử B — A/B cơ chế ORU (`--skip_oru False` giữ nguyên `fast` vs `--skip_oru True` thay đổi `exact`)
+*Nguồn dữ liệu Orin: `results/orin-exp-oru-ab` (`outputs/exp_oru_ab_20261208_165929`, `n = 3` lượt xen kẽ trên Orin).*
+
+- **Giải thích 2 chế độ ORU (Observation-centric Re-Update trong OC-SORT):**
+  - **Giữ nguyên (`--skip_oru False`, chế độ `fast`):** Khi frame bị bỏ qua có chủ đích do EMO skip (`k=2`), tracker chỉ ngoại suy Kalman nhanh, **không** chạy quy trình đóng băng/rã đông (`freeze/unfreeze`) và vòng lặp nội suy quỹ đạo ảo ORU.
+  - **Thay đổi (`--skip_oru True`, chế độ `exact`):** Coi các frame EMO skip giống như bị khuất thật — đóng băng trạng thái Kalman trong các frame skip rồi kích hoạt vòng lặp nội suy ORU đầy đủ khi gặp frame detect tiếp theo.
+
+| Kịch bản (`n=3` ở RT) | HOTA (`fast → exact`) | `ΔHOTA` | `ΔIDF1` | `ΔIDSW` | `est` ms (`fast → exact`) | `track` ms (`fast → exact`) | `p95` ms (`fast → exact`) |
+|---|---|---:|---:|---:|---|---|---|
+| `OFF_CACHE_AICC22_k2` | 59.43 → 58.60 | **-0.83** | -0.16 | 0.0 | 0.570 → 0.674 | 1.177 → 1.722 | — |
+| `OFF_CACHE_AICC22_k3` | 58.13 → 57.12 | **-1.01** | **-2.97** | 0.0 | 0.888 → 0.993 | 1.134 → 1.559 | — |
+| `RT4_AICC22_B3_k2` (4×10 FPS) | 59.43 → 58.60 | **-0.83** | -0.16 | 0.0 | 0.700 → 0.837 | 1.374 → 1.901 *(+38%)* | 20.9 → 22.5 |
+| `RT4_AICC22_B3_k3` (4×10 FPS) | 58.13 → 57.12 | **-1.01** | **-2.97** | 0.0 | 1.056 → 1.193 | 1.286 → 1.709 *(+33%)* | 21.6 → 23.4 |
+| **`RT4_VNTraffic_B3_k2` (4×30 FPS)** | 70.00 → 70.43 | +0.43 | +0.06 | 0.0 | 1.528 → 1.958 *(+28%)* | **2.877 → 5.109 (+77.6%)** | **39.8 → 47.1 (+7.3 ms)** |
+| `RT5_VNTraffic_B3_k2` (5×30 FPS) | 70.61 → 71.04 | +0.43 | +0.03 | -0.2 | 1.504 → 1.946 *(+29%)* | **2.841 → 5.146 (+81.1%)** | 51.9 → 54.9 *(+3.0 ms)* |
+
+- **Phân tích nguyên nhân & Lý do LOẠI BỎ `--skip_oru True` (`exact`):**
+  1. **Không ổn định giữa các tập dữ liệu (được ít, mất nhiều):** Chỉ tăng nhẹ `+0.43` HOTA trên `VNTraffic` (`IDF1` gần như không đổi `≤ +0.06`, `IDSW` giữ nguyên), nhưng lại làm **giảm mạnh `-0.83` đến `-1.01` HOTA** và tụt tới **`-2.97` IDF1** trên `AICC22-Custom` (vì nội suy tuyến tính ORU trên bước nhảy thời gian dài ở camera 10 FPS tạo quỹ đạo giả sai hướng khi xe rẽ).
+  2. **Đội nặng chi phí CPU & độ trễ đuôi (`p95`):** Làm chậm bước `track` tới **`+77.6% – 81.1%`** (`2.88 → 5.11 ms/frame`), tăng `est` `+28%`, đẩy `p95` 4 luồng vượt ngưỡng mục tiêu `40 ms` (`39.8 → 47.1 ms`).
+  3. **Quyết định:** **LOẠI BỎ `--skip_oru True` (`exact`)**, giữ nguyên và chốt **`--skip_oru False` (`fast`)** làm mặc định Production.
+
+### C. Bảng tổng hợp nhanh các phương án đã thử/đánh giá và LOẠI BỎ (Tóm tắt cho Slide)
+| Phương án bị loại | Phase đánh giá | Lý do loại bỏ ngắn gọn (có số liệu) |
+|---|---|---|
+| Nâng input lên `1088×1920` (weights COCO-640) | Phase 7 A | Scale-Domain Mismatch: FP tăng `2.95×–6.74×`, HOTA tụt `-11.8..-14.7`, infer chậm `~6×`, 1 luồng đã rơi `24.7–55.3%`, GPU `39.4 W`. |
+| Bật `--skip_oru True` (`exact` ORU khi skip) | Phase 7 B | Tụt `-0.83..-1.01` HOTA trên `AICC22`, làm chậm `track` `+78–81%`, đẩy `p95` 4 luồng `39.8 → 47.1 ms` (`+7.3 ms`). |
+| Hạ `imgsz` xuống `256×256` / `320×320` | Phase 10 | Orin đã đạt `0%` drop ở `384×640` (`det_busy ~0.43`); hạ tiếp làm tụt thêm `DetA` vật thể nhỏ mà không có lợi tốc độ. |
+| Đổi runtime sang OpenVINO / thay Kalman bằng Depth Correction | Phase 10 | OpenVINO cho CPU (kém xa TensorRT FP16 trên GPU Orin); tracker OC-SORT đã đạt `IDSW=0` trên `AICC22`. |
 
 ---
 

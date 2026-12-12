@@ -260,10 +260,11 @@
 
   <nav class="tabs">
     <button class="tab-btn active" onclick="showTab('overview', this)">1. Tổng quan &amp; Biểu đồ</button>
-    <button class="tab-btn" onclick="showTab('predecode', this)">2. So sánh Predecode (P6→P10)</button>
-    <button class="tab-btn" onclick="showTab('live', this)">3. Nguồn Live NVDEC (Phase 10)</button>
-    <button class="tab-btn" onclick="showTab('sysmon', this)">4. Tài nguyên &amp; Công suất Orin</button>
-    <button class="tab-btn" onclick="showTab('glossary', this)">5. Giải thích các Đại lượng</button>
+    <button class="tab-btn" onclick="showTab('phase7', this)">2. Phase 7: Loại trừ (1088p &amp; ORU)</button>
+    <button class="tab-btn" onclick="showTab('predecode', this)">3. Predecode (P6→P10)</button>
+    <button class="tab-btn" onclick="showTab('live', this)">4. Nguồn Live NVDEC (P10)</button>
+    <button class="tab-btn" onclick="showTab('sysmon', this)">5. Tài nguyên Orin</button>
+    <button class="tab-btn" onclick="showTab('glossary', this)">6. Giải thích Đại lượng</button>
   </nav>
 
   <!-- TAB 1: OVERVIEW -->
@@ -346,7 +347,69 @@
     </div>
   </section>
 
-  <!-- TAB 2: PREDECODE -->
+  <!-- TAB 2: PHASE 7 REJECTED EXPERIMENTS -->
+  <section id="tab-phase7" class="tab-panel">
+    <div class="card">
+      <h2>🚫 Phase 7 Phép thử A — Độ phân giải `384×640` vs `1088×1920` (LOẠI BỎ `1088×1920`)</h2>
+      <p class="note">Kiểm tra giả thuyết tăng độ phân giải đầu vào để bắt vật thể nhỏ trên weights <code>yolov5x.pt</code> (COCO-640). Kết quả: <strong>Scale-Domain Mismatch</strong> làm FP tăng vọt <code>2.95×–6.74×</code>, infer chậm <code>~6×</code> (<code>8.43 → 50.35 ms</code>), HOTA tụt <code>-11.8..-14.7</code>, điện GPU lên <code>39.4 W</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kịch bản (1 luồng)</th>
+              <th>Input HW</th>
+              <th class="num">Drop%</th>
+              <th class="num">FPS</th>
+              <th class="num">p95 (ms)</th>
+              <th class="num">HOTA</th>
+              <th class="num">MOTA</th>
+              <th class="num">FP</th>
+              <th class="num">FN</th>
+              <th class="num">GPU W</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>AICC22_OFF_B1</td><td><strong>384×640</strong></td><td class="num hi-green">0.00%</td><td class="num">54.9</td><td class="num">—</td><td class="num hi-green">65.39</td><td class="num">48.27</td><td class="num">503</td><td class="num">110</td><td class="num">20.25 W</td></tr>
+            <tr><td>AICC22_OFF_B1</td><td>1088×1920</td><td class="num">0.00%</td><td class="num">12.9</td><td class="num">—</td><td class="num" style="color:var(--red);font-weight:700">50.68 (-14.7)</td><td class="num" style="color:var(--red)">-35.87</td><td class="num" style="color:var(--red)">1485 (2.95×)</td><td class="num">125</td><td class="num hi-amber">35.71 W</td></tr>
+            <tr><td>VNTraffic_OFF_B1</td><td><strong>384×640</strong></td><td class="num hi-green">0.00%</td><td class="num">42.0</td><td class="num">—</td><td class="num hi-green">75.37</td><td class="num">87.29</td><td class="num">563</td><td class="num">1426</td><td class="num">17.46 W</td></tr>
+            <tr><td>VNTraffic_OFF_B1</td><td>1088×1920</td><td class="num">0.00%</td><td class="num">14.4</td><td class="num">—</td><td class="num" style="color:var(--red);font-weight:700">63.57 (-11.8)</td><td class="num">66.95</td><td class="num" style="color:var(--red)">3792 (6.74×)</td><td class="num">1460</td><td class="num hi-amber">39.35 W</td></tr>
+            <tr><td>VNTraffic_RT1_B1</td><td><strong>384×640</strong></td><td class="num">0.39%</td><td class="num">29.9</td><td class="num">22.7</td><td class="num hi-green">74.87</td><td class="num">86.58</td><td class="num">552</td><td class="num">1551</td><td class="num">14.25 W</td></tr>
+            <tr><td>VNTraffic_RT1_B1</td><td>1088×1920</td><td class="num" style="color:var(--red);font-weight:700">55.29%</td><td class="num">13.4</td><td class="num" style="color:var(--red)">105.6</td><td class="num" style="color:var(--red)">30.75</td><td class="num">30.18</td><td class="num">1487</td><td class="num">9655</td><td class="num hi-amber">37.08 W</td></tr>
+            <tr><td>VNTraffic_RT1_B3_k2</td><td><strong>384×640</strong></td><td class="num">0.39%</td><td class="num">29.9</td><td class="num">24.9</td><td class="num hi-green">71.31</td><td class="num">—</td><td class="num">—</td><td class="num">2449</td><td class="num">—</td></tr>
+            <tr><td>VNTraffic_RT1_B3_k2</td><td>1088×1920</td><td class="num" style="color:var(--red);font-weight:700">24.71%</td><td class="num">22.6</td><td class="num" style="color:var(--red)">72.5</td><td class="num" style="color:var(--red)">47.67</td><td class="num">—</td><td class="num">—</td><td class="num">5697</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🚫 Phase 7 Phép thử B — A/B ORU (`skip_oru=False` fast vs `True` exact — GIỮ NGUYÊN `fast`)</h2>
+      <p class="note"><strong>fast (<code>skip_oru=False</code>, giữ nguyên):</strong> bỏ qua bước đóng băng/nội suy ORU nặng trong các frame EMO skip. <strong>exact (<code>skip_oru=True</code>, thay đổi):</strong> kích hoạt đầy đủ <code>freeze/unfreeze</code> + ORU. Kết quả: <code>exact</code> làm <strong>tụt -0.83 đến -1.01 HOTA</strong> trên AICC22, làm chậm <code>track</code> <strong>+78–81%</strong> và tăng <code>p95</code> 4 luồng thêm <strong>+7.3 ms</strong> → <strong>Loại bỏ <code>exact</code>, chốt <code>fast</code></strong>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kịch bản (`n=3` ở RT)</th>
+              <th class="num">HOTA (fast → exact)</th>
+              <th class="num">ΔHOTA</th>
+              <th class="num">ΔIDF1</th>
+              <th class="num">est ms (fast → exact)</th>
+              <th class="num">track ms (fast → exact)</th>
+              <th class="num">p95 ms (fast → exact)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>RT4_AICC22_B3_k2</td><td class="num">59.43 → 58.60</td><td class="num" style="color:var(--red);font-weight:700">-0.83</td><td class="num">-0.16</td><td class="num">0.700 → 0.837</td><td class="num">1.374 → 1.901 (+38%)</td><td class="num">20.9 → 22.5</td></tr>
+            <tr><td>RT4_AICC22_B3_k3</td><td class="num">58.13 → 57.12</td><td class="num" style="color:var(--red);font-weight:700">-1.01</td><td class="num" style="color:var(--red)">-2.97</td><td class="num">1.056 → 1.193</td><td class="num">1.286 → 1.709 (+33%)</td><td class="num">21.6 → 23.4</td></tr>
+            <tr><td><strong>RT4_VNTraffic_B3_k2</strong></td><td class="num">70.00 → 70.43</td><td class="num hi-green">+0.43</td><td class="num">+0.06</td><td class="num">1.528 → 1.958 (+28%)</td><td class="num" style="color:var(--red);font-weight:700">2.877 → 5.109 (+77.6%)</td><td class="num" style="color:var(--red);font-weight:700">39.8 → 47.1 (+7.3 ms)</td></tr>
+            <tr><td>RT5_VNTraffic_B3_k2</td><td class="num">70.61 → 71.04</td><td class="num hi-green">+0.43</td><td class="num">+0.03</td><td class="num">1.504 → 1.946 (+29%)</td><td class="num" style="color:var(--red);font-weight:700">2.841 → 5.146 (+81.1%)</td><td class="num hi-amber">51.9 → 54.9 (+3.0 ms)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: PREDECODE -->
   <section id="tab-predecode" class="tab-panel">
     <div class="card">
       <h2>📊 So sánh Cổng Smoke Test (`predecode`) — Phase 6 → 8 → 9 → 10</h2>

@@ -1,0 +1,3 @@
+exp,mode,async,closed_form,drops_count,graph,swi_ms,streams,policy,k,sim,oru,drop%,skip%_of_processed,detect%_of_all,throughput_fps,demand_fps,ms_decision,ms_advance,ms_est,ms_det,ms_track,ms_tick,det_ms_b1,det_ms_b4,latency_ms,latency_p95_ms,HOTA,DetA,AssA,MOTA,IDF1,IDSW,FN
+GST4_base,realtime,1,1,0,1,0.5,4,periodic_est,2,,fast,0.0,66.7,33.3,114.0,120.0,0.0,0.0,1.65,4.426,3.009,0.055,15.01,,14.6,44.7,70.94±0.00,71.17,71.02,82.98,84.5,21.0,2084.0
+GST4_src360p,realtime,1,1,0,1,0.5,4,periodic_est,2,,fast,0.0,66.7,33.3,114.2,120.0,0.0,0.0,1.645,4.531,2.979,0.052,13.59,,10.8,28.9,70.93±0.00,71.16,71.02,82.98,84.5,21.0,2084.0

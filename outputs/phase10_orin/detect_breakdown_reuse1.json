@@ -1,0 +1,241 @@
+{
+  "source": "/home/orin/emo/Vehicle_Tracking_MOT/videos/VNTraffic.mp4",
+  "input_hw": [
+    384,
+    640
+  ],
+  "batches": [
+    1,
+    4,
+    5
+  ],
+  "warmup_frames": 20,
+  "measured_frames": 200,
+  "modes": {
+    "gpu": {
+      "1": {
+        "batch": 1,
+        "fps": 74.11,
+        "stages": {
+          "upload_uint8": {
+            "mean_ms": 0.8632,
+            "p50_ms": 0.8588,
+            "p95_ms": 0.8966
+          },
+          "gpu_resize_pad_norm": {
+            "mean_ms": 0.7384,
+            "p50_ms": 0.7384,
+            "p95_ms": 0.7465
+          },
+          "infer": {
+            "mean_ms": 8.4217,
+            "p50_ms": 8.4167,
+            "p95_ms": 8.4545
+          },
+          "gpu_batched_nms": {
+            "mean_ms": 2.6319,
+            "p50_ms": 2.6338,
+            "p95_ms": 2.685
+          },
+          "gpu_scale_boxes": {
+            "mean_ms": 0.7973,
+            "p50_ms": 0.7938,
+            "p95_ms": 0.8287
+          },
+          "cpu_numpy": {
+            "mean_ms": 0.1273,
+            "p50_ms": 0.1262,
+            "p95_ms": 0.1421
+          },
+          "pre_total": {
+            "mean_ms": 1.6016,
+            "p50_ms": 1.5992,
+            "p95_ms": 1.6364
+          },
+          "post_total": {
+            "mean_ms": 3.5565,
+            "p50_ms": 3.5582,
+            "p95_ms": 3.606
+          },
+          "total": {
+            "mean_ms": 13.5799,
+            "p50_ms": 13.583,
+            "p95_ms": 13.664
+          }
+        },
+        "end_to_end": {
+          "pre": {
+            "mean_ms": 1.5042,
+            "p50_ms": 1.4998,
+            "p95_ms": 1.534
+          },
+          "infer": {
+            "mean_ms": 8.4252,
+            "p50_ms": 8.4179,
+            "p95_ms": 8.4558
+          },
+          "post": {
+            "mean_ms": 3.4963,
+            "p50_ms": 3.4944,
+            "p95_ms": 3.5426
+          },
+          "total": {
+            "mean_ms": 13.4927,
+            "p50_ms": 13.4891,
+            "p95_ms": 13.5783
+          }
+        }
+      },
+      "4": {
+        "batch": 4,
+        "fps": 111.64,
+        "stages": {
+          "upload_uint8": {
+            "mean_ms": 3.2771,
+            "p50_ms": 3.2753,
+            "p95_ms": 3.3209
+          },
+          "gpu_resize_pad_norm": {
+            "mean_ms": 2.7044,
+            "p50_ms": 2.7168,
+            "p95_ms": 2.7284
+          },
+          "infer": {
+            "mean_ms": 25.7604,
+            "p50_ms": 25.7592,
+            "p95_ms": 25.7847
+          },
+          "gpu_batched_nms": {
+            "mean_ms": 3.0821,
+            "p50_ms": 3.0755,
+            "p95_ms": 3.1755
+          },
+          "gpu_scale_boxes": {
+            "mean_ms": 0.8135,
+            "p50_ms": 0.8105,
+            "p95_ms": 0.8487
+          },
+          "cpu_numpy": {
+            "mean_ms": 0.2566,
+            "p50_ms": 0.253,
+            "p95_ms": 0.2852
+          },
+          "pre_total": {
+            "mean_ms": 5.9815,
+            "p50_ms": 5.987,
+            "p95_ms": 6.0429
+          },
+          "post_total": {
+            "mean_ms": 4.1522,
+            "p50_ms": 4.1486,
+            "p95_ms": 4.2395
+          },
+          "total": {
+            "mean_ms": 35.8941,
+            "p50_ms": 35.8831,
+            "p95_ms": 36.0265
+          }
+        },
+        "end_to_end": {
+          "pre": {
+            "mean_ms": 5.8936,
+            "p50_ms": 5.9083,
+            "p95_ms": 5.9649
+          },
+          "infer": {
+            "mean_ms": 25.7621,
+            "p50_ms": 25.7618,
+            "p95_ms": 25.7873
+          },
+          "post": {
+            "mean_ms": 4.0963,
+            "p50_ms": 4.087,
+            "p95_ms": 4.1962
+          },
+          "total": {
+            "mean_ms": 35.8288,
+            "p50_ms": 35.8298,
+            "p95_ms": 35.9794
+          }
+        }
+      },
+      "5": {
+        "batch": 5,
+        "fps": 115.09,
+        "stages": {
+          "upload_uint8": {
+            "mean_ms": 4.0891,
+            "p50_ms": 4.0999,
+            "p95_ms": 4.1227
+          },
+          "gpu_resize_pad_norm": {
+            "mean_ms": 3.3592,
+            "p50_ms": 3.3021,
+            "p95_ms": 3.3112
+          },
+          "infer": {
+            "mean_ms": 31.7422,
+            "p50_ms": 31.7401,
+            "p95_ms": 31.7723
+          },
+          "gpu_batched_nms": {
+            "mean_ms": 3.2819,
+            "p50_ms": 3.281,
+            "p95_ms": 3.3493
+          },
+          "gpu_scale_boxes": {
+            "mean_ms": 0.8177,
+            "p50_ms": 0.8142,
+            "p95_ms": 0.8529
+          },
+          "cpu_numpy": {
+            "mean_ms": 0.268,
+            "p50_ms": 0.2657,
+            "p95_ms": 0.289
+          },
+          "pre_total": {
+            "mean_ms": 7.4483,
+            "p50_ms": 7.4034,
+            "p95_ms": 7.4296
+          },
+          "post_total": {
+            "mean_ms": 4.3675,
+            "p50_ms": 4.3671,
+            "p95_ms": 4.4434
+          },
+          "total": {
+            "mean_ms": 43.558,
+            "p50_ms": 43.5006,
+            "p95_ms": 43.5971
+          }
+        },
+        "end_to_end": {
+          "pre": {
+            "mean_ms": 7.3108,
+            "p50_ms": 7.318,
+            "p95_ms": 7.3397
+          },
+          "infer": {
+            "mean_ms": 31.7444,
+            "p50_ms": 31.7441,
+            "p95_ms": 31.7739
+          },
+          "post": {
+            "mean_ms": 4.3112,
+            "p50_ms": 4.3093,
+            "p95_ms": 4.3854
+          },
+          "total": {
+            "mean_ms": 43.4445,
+            "p50_ms": 43.4408,
+            "p95_ms": 43.5347
+          }
+        }
+      }
+    }
+  },
+  "weights": "/home/orin/emo/engines",
+  "backend": "tensorrt",
+  "device": "cuda:0",
+  "fp16": true
+}

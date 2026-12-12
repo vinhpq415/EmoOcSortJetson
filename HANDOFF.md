@@ -12,7 +12,7 @@ Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `
   - **Mục #2 (`--source_hw 360 640` tại `nvvidconv` VIC — `GST4_base` vs `GST4_src360p`):** `p95` tổng giảm `-36.7%` (`42.5 -> 26.9 ms`), worst-stream `44.7 -> 28.9 ms`, `first_lat_max` `29.97 -> 20.11 ms`, `det_pre_b1` `2.03 -> 0.73 ms`, CPU `max_core_mean` `27.73% -> 18.43%`, công suất `-1.41 W`, PSS `-137 MB`, `HOTA 70.94 -> 70.93` (`Δ=-0.01`), `drop 0%`, `pts_check 4/4`, `orphans 0`.
   - **Mục #1 (`reuse_buffers=1`):** `bit_exact` (`max_diff=0.0`); trên Orin giảm nhẹ `b1` `p95` (`1.824 -> 1.534 ms`), trung tính ở `b4/b5`, 0 hồi quy.
   - **Smoke gate (`sample_outputs/phase10_smoke`):** PASS 100%, khớp tuyệt đối Phase 9 (`RT4_VN HOTA 70.94 / p95 33.2 ms`, `RT5_VN HOTA 71.01 / p95 55.7 ms`, `RT4_AICC22 HOTA 65.47 / p95 25.5 ms`, `drop 0%`, `orphans 0`, `Tj max <= 50.5 °C`).
-  - **Video kiểm chứng & Báo cáo:** Đã xuất & chuyển về local 3 video Phase 10 (`outputs/phase10_orin/GST4_base_s0.mp4`, `GST4_src360p_s0.mp4` — đã chuyển mã `h264 yuv420p` để phát được trên trình duyệt, và `GST4_base_vs_src360p_sbs.mp4`); cập nhật `outputs/comparison_vids/dual_video_player.html` và tạo bộ báo cáo `docs/PHASE8_9_10_REPORT.md` + `docs/PHASE8_9_10_COMPARISON.html`.
+  - **Video kiểm chứng & Báo cáo:** Đã xuất & chuyển về local 3 video Phase 10 (`outputs/phase10_orin/GST4_base_s0.mp4`, `GST4_src360p_s0.mp4` — đã chuyển mã `h264 yuv420p` để phát được trên trình duyệt, và `GST4_base_vs_src360p_sbs.mp4`); cập nhật `outputs/comparison_vids/dual_video_player.html` và tạo bộ báo cáo `docs/PHASE7_8_9_10_REPORT.md` + `docs/PHASE7_8_9_10_COMPARISON.html`.
   - **Mục #3 (fine-tune `YOLOv8/YOLO11` ở `384×640`):** Hoãn sang phase sau theo quyết định người dùng.
 
 ## Key Files (Phase 10 merged)
@@ -23,7 +23,7 @@ Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `
 - `tools/run_multi.py` - thêm cờ CLI `--reuse_buffers` (mặc định `1`) và `--source_hw H W` (opt-in cho `gst_file`/`rtsp`/`cv_file`).
 - `tests/test_detector.py`, `tests/test_sources.py` - unit tests cho `preprocess_gpu` buffer reuse bit-exact, pipeline `resize_hw` và scale ngược `orig_hw`.
 - `sample_outputs/phase10_orin/`, `sample_outputs/phase10_smoke/` - bảng tổng hợp, sysmon và breakdown JSON đã xác thực trên Orin AGX.
-- `docs/PHASE8_9_10_REPORT.md` & `docs/PHASE8_9_10_COMPARISON.html` - báo cáo tổng hợp, bảng so sánh Phase 6–10, giải thích đại lượng và dashboard HTML tương tác.
+- `docs/PHASE7_8_9_10_REPORT.md` & `docs/PHASE7_8_9_10_COMPARISON.html` - báo cáo tổng hợp Phase 7–10 (bao gồm 1088×1920, ORU fast vs exact & Q&A số lần gọi ORU), giải thích đại lượng và dashboard HTML tương tác.
 - `outputs/comparison_vids/dual_video_player.html` - đã bổ sung tuỳ chọn phát đối chiếu video Phase 10 (`GST4_src360p` & `GST4_base`).
 
 ## Decisions

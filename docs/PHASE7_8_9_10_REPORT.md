@@ -3,7 +3,7 @@
 **Mục đích tài liệu:** Báo cáo kỹ thuật đầy đủ phục vụ làm slide thuyết trình & nghiệm thu (đầy đủ số liệu thực đo, phân tích phương án chọn/loại và giải thích đại lượng).  
 **Thiết bị nghiệm thu:** NVIDIA Jetson Orin AGX (`sm_87`, 30 GB unified RAM, `MAXN` + `jetson_clocks`, TensorRT `10.3` FP16 `b1..b5`, PyTorch `2.8`, CUDA `12.6`, GStreamer NVDEC)  
 **Tập dữ liệu chuẩn:** `VNTraffic` (`1920×1080`, 30 FPS, 510 frames) và `AICC22-Custom` (`1920×1080`, 10 FPS, 200 frames)  
-**Xem trực quan trên trình duyệt:** [docs/PHASE8_9_10_COMPARISON.html](PHASE8_9_10_COMPARISON.html) · [outputs/comparison_vids/dual_video_player.html](../outputs/comparison_vids/dual_video_player.html)
+**Xem trực quan trên trình duyệt:** [docs/PHASE7_8_9_10_COMPARISON.html](PHASE7_8_9_10_COMPARISON.html) · [outputs/comparison_vids/dual_video_player.html](../outputs/comparison_vids/dual_video_player.html)
 
 ---
 

@@ -15,7 +15,33 @@ def _import_cv2():
     return cv2
 
 
-def build_gst_file_pipeline(path, codec="h264", use_nvdec=True, sync=True):
+def _normalize_hw(hw, name="resize_hw"):
+    if hw is None:
+        return None
+    if len(hw) != 2:
+        raise ValueError(f"{name} must be (height, width), got {hw!r}")
+    h, w = int(hw[0]), int(hw[1])
+    if h <= 0 or w <= 0:
+        raise ValueError(f"{name} dimensions must be positive, got {(h, w)}")
+    return (h, w)
+
+
+def _build_conv_chain(use_nvdec, resize_hw=None):
+    hw = _normalize_hw(resize_hw)
+    if hw is None:
+        if use_nvdec:
+            return "nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR"
+        return "videoconvert ! video/x-raw,format=BGR"
+    h_r, w_r = hw
+    if use_nvdec:
+        return (
+            f"nvvidconv ! video/x-raw,width={w_r},height={h_r},format=BGRx ! "
+            "videoconvert ! video/x-raw,format=BGR"
+        )
+    return f"videoscale ! video/x-raw,width={w_r},height={h_r} ! videoconvert ! video/x-raw,format=BGR"
+
+
+def build_gst_file_pipeline(path, codec="h264", use_nvdec=True, sync=True, resize_hw=None):
     """Build an OpenCV CAP_GSTREAMER pipeline for reading a local video file."""
     loc = str(path)
     codec_l = (codec or "h264").lower()
@@ -31,11 +57,7 @@ def build_gst_file_pipeline(path, codec="h264", use_nvdec=True, sync=True):
     else:
         raise ValueError(f"unsupported codec: {codec}")
 
-    conv = (
-        "nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR"
-        if use_nvdec and codec_l != "auto"
-        else "videoconvert ! video/x-raw,format=BGR"
-    )
+    conv = _build_conv_chain(use_nvdec and codec_l != "auto", resize_hw=resize_hw)
     sync_str = "true" if sync else "false"
     parts = [f"filesrc location={loc}", parser]
     if dec:
@@ -45,7 +67,7 @@ def build_gst_file_pipeline(path, codec="h264", use_nvdec=True, sync=True):
     return " ! ".join(parts)
 
 
-def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvdec=True, sync=False):
+def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvdec=True, sync=False, resize_hw=None):
     """Build an OpenCV CAP_GSTREAMER pipeline for an RTSP stream."""
     proto = (protocol or "tcp").lower()
     if proto not in ("tcp", "udp"):
@@ -60,11 +82,7 @@ def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvd
     else:
         raise ValueError(f"unsupported codec: {codec}")
 
-    conv = (
-        "nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! video/x-raw,format=BGR"
-        if use_nvdec
-        else "videoconvert ! video/x-raw,format=BGR"
-    )
+    conv = _build_conv_chain(use_nvdec, resize_hw=resize_hw)
     sync_str = "true" if sync else "false"
     return (
         f"rtspsrc location={url} latency={int(latency_ms)} protocols={proto} ! "
@@ -89,6 +107,7 @@ class FramePacket:
     arrival_s: float
     pts_ms: float | None = None
     decode_ms: float = 0.0
+    orig_hw: tuple[int, int] | None = None
 
 
 class BaseFrameSource:
@@ -129,6 +148,8 @@ class ThreadedCaptureSource(BaseFrameSource):
         pace_wall_clock=False,
         expected_total=None,
         sample_indices=None,
+        orig_hw=None,
+        frame_transform=None,
     ):
         self._open_fn = open_fn
         self.fps = float(fps)
@@ -140,6 +161,8 @@ class ThreadedCaptureSource(BaseFrameSource):
         self.pace_wall_clock = bool(pace_wall_clock)
         self._expected_total = expected_total
         self._sample_indices = set(sample_indices or ())
+        self.orig_hw = _normalize_hw(orig_hw, name="orig_hw")
+        self._frame_transform = frame_transform
         self.samples = []
 
         self._lock = threading.Lock()
@@ -236,12 +259,17 @@ class ThreadedCaptureSource(BaseFrameSource):
                 if self.max_frames is not None and idx >= self.max_frames:
                     break
 
+                pkt_orig_hw = self.orig_hw
+                if self._frame_transform is not None:
+                    frame, pkt_orig_hw = self._frame_transform(frame, pkt_orig_hw)
+
                 pkt = FramePacket(
                     frame_idx=idx,
                     frame=frame,
                     arrival_s=arrival_s,
                     pts_ms=pts_ms,
                     decode_ms=decode_ms,
+                    orig_hw=pkt_orig_hw,
                 )
                 with self._lock:
                     if self._latest is not None and self._latest.frame_idx < idx:
@@ -321,9 +349,14 @@ class GstFileSource(ThreadedCaptureSource):
         sync=True,
         expected_total=None,
         sample_indices=None,
+        resize_hw=None,
+        orig_hw=None,
     ):
         self.path = str(path)
-        self.pipeline = build_gst_file_pipeline(self.path, codec=codec, use_nvdec=use_nvdec, sync=sync)
+        self.resize_hw = _normalize_hw(resize_hw)
+        self.pipeline = build_gst_file_pipeline(
+            self.path, codec=codec, use_nvdec=use_nvdec, sync=sync, resize_hw=self.resize_hw
+        )
 
         def _open():
             cv2 = _import_cv2()
@@ -339,6 +372,7 @@ class GstFileSource(ThreadedCaptureSource):
             pace_wall_clock=False,
             expected_total=expected_total,
             sample_indices=sample_indices,
+            orig_hw=orig_hw,
         )
 
 
@@ -356,8 +390,11 @@ class RtspSource(ThreadedCaptureSource):
         protocol="tcp",
         codec="h264",
         use_nvdec=True,
+        resize_hw=None,
+        orig_hw=None,
     ):
         self.url = str(url)
+        self.resize_hw = _normalize_hw(resize_hw)
         self.pipeline = build_rtsp_pipeline(
             self.url,
             latency_ms=latency_ms,
@@ -365,6 +402,7 @@ class RtspSource(ThreadedCaptureSource):
             codec=codec,
             use_nvdec=use_nvdec,
             sync=False,
+            resize_hw=self.resize_hw,
         )
 
         def _open():
@@ -381,6 +419,7 @@ class RtspSource(ThreadedCaptureSource):
             anchor_base_pts=True,
             pace_wall_clock=False,
             expected_total=None,
+            orig_hw=orig_hw,
         )
 
 
@@ -395,12 +434,26 @@ class CvFileSource(ThreadedCaptureSource):
         max_frames=None,
         expected_total=None,
         sample_indices=None,
+        resize_hw=None,
+        orig_hw=None,
     ):
         self.path = str(path)
+        self.resize_hw = _normalize_hw(resize_hw)
 
         def _open():
             cv2 = _import_cv2()
             return cv2.VideoCapture(self.path)
+
+        def _transform(frame, cur_orig_hw):
+            resolved_orig = cur_orig_hw
+            if hasattr(frame, "shape") and len(frame.shape) >= 2:
+                if resolved_orig is None:
+                    resolved_orig = (int(frame.shape[0]), int(frame.shape[1]))
+                if self.resize_hw is not None and frame.shape[:2] != self.resize_hw:
+                    cv2 = _import_cv2()
+                    frame = cv2.resize(frame, (self.resize_hw[1], self.resize_hw[0]),
+                                       interpolation=cv2.INTER_LINEAR)
+            return frame, resolved_orig
 
         super().__init__(
             open_fn=_open,
@@ -412,6 +465,8 @@ class CvFileSource(ThreadedCaptureSource):
             pace_wall_clock=True,
             expected_total=expected_total,
             sample_indices=sample_indices,
+            orig_hw=orig_hw,
+            frame_transform=_transform if self.resize_hw is not None else None,
         )
 
 
@@ -463,6 +518,22 @@ def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None)
     finally:
         cap.release()
 
+    def _align_ref(ref_frame, target_frame):
+        if (
+            hasattr(target_frame, "shape")
+            and hasattr(ref_frame, "shape")
+            and len(target_frame.shape) >= 2
+            and len(ref_frame.shape) >= 2
+            and target_frame.shape[:2] != ref_frame.shape[:2]
+        ):
+            cv2 = _import_cv2()
+            return cv2.resize(
+                ref_frame,
+                (int(target_frame.shape[1]), int(target_frame.shape[0])),
+                interpolation=cv2.INTER_LINEAR,
+            )
+        return ref_frame
+
     details = []
     matched = 0
     for idx, captured in samples:
@@ -470,11 +541,11 @@ def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None)
         if ref is None:
             details.append({"frame_idx": idx, "ok": False, "reason": "missing_reference"})
             continue
-        mae_exact = _mean_abs_diff(captured, ref)
+        mae_exact = _mean_abs_diff(captured, _align_ref(ref, captured))
         nbr_maes = {}
         for nbr in (idx - 1, idx + 1):
             if wanted.get(nbr) is not None:
-                nbr_maes[nbr] = _mean_abs_diff(captured, wanted[nbr])
+                nbr_maes[nbr] = _mean_abs_diff(captured, _align_ref(wanted[nbr], captured))
         best_nbr = min(nbr_maes.values()) if nbr_maes else float("inf")
         ok = mae_exact <= max_mae and mae_exact <= best_nbr
         if ok:

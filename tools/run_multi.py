@@ -125,6 +125,10 @@ def parse():
     ap.add_argument("--rtsp_latency", type=int, default=0, help="rtspsrc latency in ms")
     ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
                     help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
+    ap.add_argument("--source_hw", type=int, nargs=2, default=None,
+                    help="optional early capture resize H W in source (e.g. 360 640 via nvvidconv), preserving original box coordinates")
+    ap.add_argument("--reuse_buffers", type=int, choices=[0, 1], default=1,
+                    help="reuse pre-allocated GPU preprocess buffers across batches (default 1)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -179,8 +183,17 @@ def run_experiment(a, tracker_pool=None):
     seq_meta = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]
     fps = seq_meta["fps"]
     expected_seq_frames = seq_meta.get("seq_length")
+    seq_orig_hw = (
+        (int(seq_meta["height"]), int(seq_meta["width"]))
+        if "height" in seq_meta and "width" in seq_meta
+        else None
+    )
+    source_hw = tuple(int(v) for v in a.source_hw) if getattr(a, "source_hw", None) is not None else None
+    reuse_buffers = bool(getattr(a, "reuse_buffers", 1))
     sources = None
     if a.source == "predecode":
+        if source_hw is not None:
+            raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
         frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
         source_frames_count = len(frames)
         if a.duration_s is not None:
@@ -191,6 +204,8 @@ def run_experiment(a, tracker_pool=None):
     else:
         if a.use_cache:
             raise SystemExit("--use_cache is only supported with --source predecode")
+        if source_hw is not None and seq_orig_hw is None:
+            raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
         from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource
         frames, decode_ms = None, 0.0
         source_frames_count = expected_seq_frames or 0
@@ -200,7 +215,8 @@ def run_experiment(a, tracker_pool=None):
             sources = [
                 GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
                               codec=a.codec, expected_total=expected_seq_frames,
-                              sample_indices=sample_indices if i == 0 else None)
+                              sample_indices=sample_indices if i == 0 else None,
+                              resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
                 for i in range(a.streams)
             ]
         elif a.source == "cv_file":
@@ -208,7 +224,8 @@ def run_experiment(a, tracker_pool=None):
             sources = [
                 CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
                              expected_total=expected_seq_frames,
-                             sample_indices=sample_indices if i == 0 else None)
+                             sample_indices=sample_indices if i == 0 else None,
+                             resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
                 for i in range(a.streams)
             ]
         elif a.source == "rtsp":
@@ -218,7 +235,8 @@ def run_experiment(a, tracker_pool=None):
             sources = [
                 RtspSource(urls[i], fps, offset_s=0.0, max_frames=a.max_frames,
                            duration_s=a.duration_s, latency_ms=a.rtsp_latency,
-                           protocol=a.rtsp_protocol, codec=a.codec)
+                           protocol=a.rtsp_protocol, codec=a.codec,
+                           resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
                 for i in range(a.streams)
             ]
     det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
@@ -227,8 +245,10 @@ def run_experiment(a, tracker_pool=None):
     warmup_hw = None
     if frames:
         warmup_hw = tuple(int(v) for v in frames[0].shape[:2])
-    elif "height" in seq_meta and "width" in seq_meta:
-        warmup_hw = (int(seq_meta["height"]), int(seq_meta["width"]))
+    elif source_hw is not None:
+        warmup_hw = source_hw
+    elif seq_orig_hw is not None:
+        warmup_hw = seq_orig_hw
     if a.use_cache:
         det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
     else:
@@ -236,7 +256,8 @@ def run_experiment(a, tracker_pool=None):
         det = YoloV5Detector(weights=a.weights, device=device, fp16=fp16,
                              input_hw=tuple(a.imgsz), cuda_graph=bool(a.cuda_graph),
                              gpu_preprocess=bool(a.gpu_preprocess),
-                             gpu_postprocess=bool(a.gpu_postprocess))
+                             gpu_postprocess=bool(a.gpu_postprocess),
+                             reuse_buffers=reuse_buffers)
     log_path = os.environ.get("EMO_TEGRASTATS_LOG")
     initial_tegra = None
     if log_path and Path(log_path).is_file():
@@ -258,7 +279,8 @@ def run_experiment(a, tracker_pool=None):
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
-              "gpu_postprocess": bool(a.gpu_postprocess), "input_hw": list(a.imgsz),
+              "gpu_postprocess": bool(a.gpu_postprocess), "reuse_buffers": reuse_buffers,
+              "input_hw": list(a.imgsz), "source_hw": list(source_hw) if source_hw else None,
               "weights_override": a.weights, "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),

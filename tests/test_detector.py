@@ -230,6 +230,50 @@ class TestDetectorPrePost(unittest.TestCase):
             self.assertEqual([arr.shape for arr in seen[0]], [(0, 6), (0, 6)])
             self.assertEqual([arr.shape for arr in seen[1]], [(2, 6), (2, 6)])
 
+    def test_preprocess_buffer_reuse_bit_exact(self):
+        rng = np.random.default_rng(2026)
+        det_alloc = _make_stub_detector(gpu_preprocess=True)
+        det_alloc.reuse_buffers = False
+        det_reuse = _make_stub_detector(gpu_preprocess=True)
+        det_reuse.reuse_buffers = True
+
+        batches = [
+            [rng.integers(0, 256, size=(1080, 1920, 3), dtype=np.uint8) for _ in range(4)],
+            [rng.integers(0, 256, size=(1080, 1920, 3), dtype=np.uint8) for _ in range(4)],
+            [rng.integers(0, 256, size=(1080, 1080, 3), dtype=np.uint8) for _ in range(4)],
+            [rng.integers(0, 256, size=(360, 640, 3), dtype=np.uint8) for _ in range(4)],
+            [
+                rng.integers(0, 256, size=(1080, 1920, 3), dtype=np.uint8),
+                rng.integers(0, 256, size=(720, 1280, 3), dtype=np.uint8),
+            ],
+            [
+                rng.integers(0, 256, size=(1080, 1080, 3), dtype=np.uint8),
+                rng.integers(0, 256, size=(360, 640, 3), dtype=np.uint8),
+            ],
+        ]
+        for frames in batches:
+            x_ref = det_alloc.preprocess_gpu(frames)
+            x_got = det_reuse.preprocess_gpu(frames).clone()
+            self.assertTrue(torch.equal(x_ref, x_got))
+
+    def test_early_resized_frames_rescale_boxes_to_orig_hw(self):
+        pred = torch.zeros((2, 6, 85), dtype=torch.float32)
+        pred[:, 0, :4] = torch.tensor([320.0, 192.0, 120.0, 60.0])
+        pred[:, 0, 4] = 0.9
+        pred[:, 0, 5 + 2] = 0.9
+
+        full_frames = [np.zeros((1080, 1920, 3), dtype=np.uint8) for _ in range(2)]
+        small_frames = [np.zeros((360, 640, 3), dtype=np.uint8) for _ in range(2)]
+        orig_shapes = [(1080, 1920), (1080, 1920)]
+
+        for gpu_post in (True, False):
+            det = _make_stub_detector(gpu_preprocess=True, gpu_postprocess=gpu_post)
+            det._forward = lambda x: pred[:x.shape[0]].clone()
+            out_full = det(full_frames)
+            out_small = det(small_frames, orig_shapes=orig_shapes)
+            for a, b in zip(out_full, out_small):
+                np.testing.assert_allclose(a, b, rtol=1e-5, atol=1e-5)
+
     @unittest.skipUnless(HAS_DEPS and torch.cuda.is_available(), "CUDA required for GPU test")
     def test_cuda_preprocess_and_postprocess(self):
         det = _make_stub_detector(device="cuda:0", fp16=True, gpu_preprocess=True, gpu_postprocess=True)

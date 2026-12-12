@@ -4,14 +4,15 @@
 Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `OC-SORT` + `EMO` skip) trên **Jetson Orin AGX** (TensorRT FP16 `b1..b5`), giữ `0%` rơi frame ở 4–5 luồng 30 FPS, tối ưu `HOTA` trên `VNTraffic` (30 FPS) & `AICC22-Custom` (10 FPS), và chuẩn bị triển khai nguồn thật GStreamer/RTSP ở Phase 10.
 
 ## Branch & HEAD
-- Nhánh chính: `main` (đã merge `work/phase10` sau khi xác thực trên Jetson Orin AGX; kết quả gốc lưu tại nhánh `results/orin-phase10` và bản tóm tắt tại `sample_outputs/phase10_orin/` + `sample_outputs/phase10_smoke/`). Baseline trước đó: **tag `phase9` @ `28c3827`**.
+- Nhánh chính: `main` (đã merge `work/phase10` sau khi xác thực trên Jetson Orin AGX; kết quả gốc lưu tại `results/orin-phase10`, bản tóm tắt tại `sample_outputs/phase10_orin/` + `sample_outputs/phase10_smoke/`). Baseline trước đó: **tag `phase9` @ `28c3827`**.
 
 ## State
 - **Phase 1–9 (DONE — Baseline trên Orin AGX):** `FINAL SMOKE PASSED` (`sample_outputs/phase9_orin_smoke`).
-- **Phase 10 (DONE — Đã xác thực trên Orin AGX & merge vào `main`):**
+- **Phase 10 (DONE — Đã xác thực trên Orin AGX, merge vào `main` & hoàn thiện báo cáo/video):**
   - **Mục #2 (`--source_hw 360 640` tại `nvvidconv` VIC — `GST4_base` vs `GST4_src360p`):** `p95` tổng giảm `-36.7%` (`42.5 -> 26.9 ms`), worst-stream `44.7 -> 28.9 ms`, `first_lat_max` `29.97 -> 20.11 ms`, `det_pre_b1` `2.03 -> 0.73 ms`, CPU `max_core_mean` `27.73% -> 18.43%`, công suất `-1.41 W`, PSS `-137 MB`, `HOTA 70.94 -> 70.93` (`Δ=-0.01`), `drop 0%`, `pts_check 4/4`, `orphans 0`.
   - **Mục #1 (`reuse_buffers=1`):** `bit_exact` (`max_diff=0.0`); trên Orin giảm nhẹ `b1` `p95` (`1.824 -> 1.534 ms`), trung tính ở `b4/b5`, 0 hồi quy.
   - **Smoke gate (`sample_outputs/phase10_smoke`):** PASS 100%, khớp tuyệt đối Phase 9 (`RT4_VN HOTA 70.94 / p95 33.2 ms`, `RT5_VN HOTA 71.01 / p95 55.7 ms`, `RT4_AICC22 HOTA 65.47 / p95 25.5 ms`, `drop 0%`, `orphans 0`, `Tj max <= 50.5 °C`).
+  - **Video kiểm chứng & Báo cáo:** Đã xuất & chuyển về local 3 video Phase 10 (`outputs/phase10_orin/GST4_base_s0.mp4`, `GST4_src360p_s0.mp4` — đã chuyển mã `h264 yuv420p` để phát được trên trình duyệt, và `GST4_base_vs_src360p_sbs.mp4`); cập nhật `outputs/comparison_vids/dual_video_player.html` và tạo bộ báo cáo `docs/PHASE8_9_10_REPORT.md` + `docs/PHASE8_9_10_COMPARISON.html`.
   - **Mục #3 (fine-tune `YOLOv8/YOLO11` ở `384×640`):** Hoãn sang phase sau theo quyết định người dùng.
 
 ## Key Files (Phase 10 merged)
@@ -38,6 +39,6 @@ Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `
 - `skip_oru=True` / policy `ncc` real-time / `drops_count=True` / bật mặc định `--pin_trackers` - làm tụt `HOTA` hoặc gây quá tải CPU/dao động nhịp detect (`docs/PHASE7_RESULTS_SUMMARY.md`).
 
 ## Next Steps
-1. (Tuỳ chọn) Xuất video kiểm chứng trực quan `GST4_src360p` (và side-by-side với `GST4_base`) trên Orin bằng `tools/render_tracks_video.py` và chuyển về local để xem trực quan.
-2. Push nhánh `main` lên `origin` (`git push origin main`).
+1. Push nhánh `main` lên `origin` (`git push origin main`) và gắn tag `phase10` nếu muốn chốt mốc mới.
+2. (Tuỳ chọn) Lưu ý: `tools/render_tracks_video.py` xuất codec `mpeg4` (`mp4v`) của OpenCV — khi đưa vào trình duyệt HTML cần chuyển mã `ffmpeg -c:v libx264 -pix_fmt yuv420p -movflags +faststart`.
 3. (Phase sau) Xem xét Mục #3 (fine-tune `YOLOv8m/l` hoặc `YOLO11m/l` ở `384×640` trên dữ liệu giao thông VN) nếu cần nâng `DetA` vật thể nhỏ trên `AICC22-Custom`.

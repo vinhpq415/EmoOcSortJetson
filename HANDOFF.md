@@ -29,6 +29,7 @@ Theo dõi phương tiện đa luồng trên 1 GPU (`YOLOv5x` COCO `384×640` + `
 - Giữ nguyên mặc định Production Phase 9 (`384×640`, TensorRT FP16 `b1..b5`, `periodic_est k=2`, `afd=1`, `tracker_procs=1`, `skip_mode=V1`, `skip_oru=False`, `skip_confirm_thresh=0.45`, `gpu_pre/post=1`, `async_gpu=1`, `closed_form=1`).
 - Để `--source_hw` dạng opt-in (`default=None`) nhằm bảo toàn 100% đường đi Phase 9 cho đến khi đo xác nhận `p95` & `HOTA` với VIC `nvvidconv` trên Orin thật.
 - **Hoãn Mục #3 (fine-tune `YOLOv8/YOLO11` ở `384×640`) sang phase sau**; Phase 10 tập trung kiểm chứng thực tế Mục #1 (`reuse_buffers`) và Mục #2 (`--source_hw`) trên Orin AGX.
+- **Quy ước video minh hoạ đa luồng (`*_s0.mp4`):** Các bài đo `GST4_base`/`GST4_src360p` (và `RT4`/`RT5`) luôn chạy đồng thời 4–5 luồng độc lập lệch pha (`s0..s3` / `s0..s4`, tổng `120–150 FPS`); video `*_s0.mp4` dựng từ `raw/s0.txt` là 1 luồng đại diện phản ánh kết quả thật dưới tải đa luồng đầy đủ (`0.00%` drop trên mọi luồng).
 
 ## Tried and Rejected
 - `1088×1920` với weights COCO-640 `yolov5x.pt` - lệch miền scale (`FP` tăng `2.95×–6.74×`, `HOTA` tụt `-11.8..-14.7`, infer chậm `~6×`).

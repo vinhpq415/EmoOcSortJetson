@@ -85,6 +85,10 @@
 
 - **Điểm nổi bật:** Trước Phase 10, khi chuyển từ `predecode` sang nguồn thật `gst_file`/`rtsp`, độ trễ `p95` bị đội lên `42.5–51.4 ms` do CPU phải gánh 4 luồng ảnh `1920×1080` (`6.22 MB/frame`). Với `--source_hw 360 640`, chip VIC `nvvidconv` thu gọn khung hình ngay sau NVDEC xuống `0.69 MB/frame` (`-88.9%`), kéo `p95` xuống **`26.9 ms`** (thấp hơn cả `predecode` `33.2 ms`!), giảm 1/3 tải CPU và `1.41 W` điện năng mà không đánh đổi độ chính xác.
 
+#### Cách hiểu các video minh hoạ đa luồng (`*_s0.mp4` & Side-by-Side)
+- Trong cả 2 kịch bản `GST4_base` và `GST4_src360p`, Jetson Orin AGX luôn chạy **đồng thời 4 luồng `VNTraffic` 30 FPS** (tổng nhu cầu `120 FPS`, lệch pha khởi chạy `0.0s / 0.25s / 0.5s / 0.75s`) qua **4 pipeline GStreamer + NVDEC độc lập**, và xuất ra **4 file tọa độ track riêng**: `raw/s0.txt`, `raw/s1.txt`, `raw/s2.txt`, `raw/s3.txt`. *(Tương tự, `RT5_VNTraffic` chạy đồng thời 5 luồng `s0..s4`, tổng `150 FPS`).*
+- Khi xuất video kiểm tra trực quan (`GST4_src360p_s0.mp4`, `GST4_base_s0.mp4`), màn hình hiển thị **1 luồng đại diện (`s0`)** (hoặc ghép 2 khung cạnh nhau trong file `*_sbs.mp4`), nhưng toàn bộ BBox và ID trong video đó là **kết quả thật được sinh ra khi GPU đang gánh đủ 4 luồng 30 FPS song song** (`drop = 0.00%` trên cả 4 luồng).
+
 ---
 
 ### 2.3. Tài nguyên hệ thống, Công suất & Nhiệt độ trên Jetson Orin AGX

@@ -432,6 +432,9 @@
     <div class="card">
       <h2>🎥 A/B Nguồn Live GStreamer NVDEC (`GST4_base` vs `GST4_src360p`) — Phase 10</h2>
       <p class="note">4 luồng × 30 FPS <code>VNTraffic</code> đọc trực tiếp qua GStreamer <code>nvv4l2decoder</code> (NVDEC). <code>GST4_src360p</code> bật thêm <code>--source_hw 360 640</code> để resize sớm ngay tại chip phần cứng VIC (<code>nvvidconv</code>) và scale ngược BBox về <code>1080p</code>.</p>
+      <p class="note" style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:10px 12px;color:#dbeafe;">
+        <strong>Lưu ý về video kiểm chứng (<code>*_s0.mp4</code>):</strong> Cả <code>GST4_base</code> và <code>GST4_src360p</code> đều chạy <strong>đồng thời 4 luồng NVDEC độc lập</strong> (lệch pha <code>0.0 / 0.25 / 0.5 / 0.75s</code>, tổng <code>120 FPS</code>) và xuất 4 file <code>raw/s0.txt..s3.txt</code>. Video <code>*_s0.mp4</code> chỉ dựng lại 1 luồng đại diện <code>s0</code> để kiểm tra trực quan BBox/ID, nhưng phản ánh kết quả thật khi Orin đang gánh đủ 4 luồng song song (<code>drop = 0.00%</code> trên cả 4 luồng).
+      </p>
       <div class="table-wrap">
         <table>
           <thead>

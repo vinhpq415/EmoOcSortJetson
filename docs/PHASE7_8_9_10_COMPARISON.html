@@ -229,7 +229,7 @@
     <div class="kpi-card">
       <div class="kpi-label">Tỷ lệ rơi frame (4–5 luồng)</div>
       <div class="kpi-value">0.00%</div>
-      <div class="kpi-sub">Đạt tuyệt đối từ Phase 8 → 10</div>
+      <div class="kpi-sub">0/2040 · 0/2550 · 0/800 (P8 → P10)</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">HOTA VNTraffic (4 / 5 luồng)</div>
@@ -335,6 +335,16 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>🔍 Kiểm toán kết quả <code>0.00%</code> drop, biên an toàn độ trễ &amp; giới hạn artifact</h2>
+      <ul class="conclusion-list">
+        <li><strong>Xác nhận bằng số nguyên <code>frames_dropped</code>:</strong> Toàn bộ artifact Phase 8–10 đều ghi nhận <code>frames_dropped = 0</code> (<code>0/2040</code> ở 4 luồng VNTraffic, <code>0/2550</code> ở 5 luồng VNTraffic, <code>0/800</code> ở 4 luồng AICC22; live <code>gst_file</code> đọc/xử lý đủ <code>510/510</code> frame/luồng, <code>pts_fallback_count = 0</code>, <code>pts_check = 4/4</code>).</li>
+        <li><strong>Tại sao <code>p95 &gt; 33.3 ms</code> vẫn <code>0</code> drop &amp; biên an toàn (<code>latency_ms_max</code> vs ngưỡng <code>66.67 ms</code>):</strong> Frame chỉ rơi khi frame <code>i+2</code> kịp đến trong lúc frame <code>i</code> chưa xong (<code>≥ 66.67 ms</code> ở 30 FPS). Với <code>k=2</code>, 2 frame skip kế tiếp chỉ tốn <code>~1.5 ms</code> nên hàng đợi xả sạch nếu <code>max &lt; 66.67 ms</code>: <strong>RT4</strong> (<code>max 39.0–39.6 ms</code>, dư <code>~27 ms</code>), <strong>GST4_base / src360p</strong> (<code>50.6 / 38.2 ms</code>, dư <code>16.1 / 28.5 ms</code>), nhưng <strong>RT5 5 luồng</strong> có <code>max 61.0–63.4 ms</code> — <strong>biên an toàn mỏng (<code>3.3–5.7 ms</code>)</strong>, dễ rơi frame nếu chạy dài hoặc bật decode live 5 luồng.</li>
+        <li><strong>Tách bạch 2 chặng tăng HOTA:</strong> Chặng 1 (Phase 5 → 6 A1, giảm drop <code>41.47% → 7.99% → 0.10%</code>) trực tiếp kéo HOTA tăng mạnh (<code>39.12 → 70.00</code> trên RT4; <code>43.39 → 70.22</code> trên RT5). Chặng 2 (Phase 6 → 8 xóa 2 frame drop đầu) không tự tăng HOTA (<code>70.00 → 69.53</code> do đồng pha &amp; lộ Bug #1); mức tăng <code>+1.41</code> (VNTraffic) và <code>+6.04</code> (AICC22) ở Phase 9 đến từ sửa bug tracking (<code>det_frame_count</code>, <code>R4</code>, <code>AFD</code>).</li>
+        <li><strong>Giới hạn artifact cũ &amp; bản vá kiểm toán mới:</strong> Artifact cũ có <code>config.json</code> ghi <code>frames_per_stream: 500</code> trên <code>GST4</code> (dù video/summary là <code>510</code>) và không lưu <code>frame_events.jsonl</code> trong Git. Mã nguồn đã được vá cho các lượt chạy tới: giữ <code>drop_ratio</code> không làm tròn + in số nguyên, probe số frame thực đối chiếu EOF (<code>denominator.status</code>), báo khoảng frame thiếu 1-based đầu/giữa/cuối (<code>unprocessed_frame_ranges</code>, <code>max_frame_gap</code>), và tách <code>source_missing</code> khỏi <code>processing_dropped</code> cùng <code>unread_frames_overwritten</code>.</li>
+      </ul>
     </div>
 
     <div class="card">
@@ -452,32 +462,32 @@
             </tr>
             <tr>
               <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p8">Phase 8</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">28.06</td><td class="num">115.1</td><td class="num">33.6</td>
+              <td class="num hi-green">0.00% (0/2040)</td><td class="num">28.06</td><td class="num">115.1</td><td class="num">33.6</td>
               <td class="num">69.53</td><td class="num">69.72</td><td class="num">69.66</td><td class="num">80.94</td><td class="num">83.17</td><td class="num">22</td><td class="num">2436</td>
             </tr>
             <tr>
               <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p9">Phase 9</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">27.92</td><td class="num">115.1</td><td class="num">33.3</td>
+              <td class="num hi-green">0.00% (0/2040)</td><td class="num">27.92</td><td class="num">115.1</td><td class="num">33.3</td>
               <td class="num hi-cyan">70.94</td><td class="num">71.29</td><td class="num">70.93</td><td class="num">83.05</td><td class="num">84.20</td><td class="num">23</td><td class="num hi-green">2066</td>
             </tr>
             <tr>
               <td>RT4_VNTraffic (4×30)</td><td><span class="badge b-p10">Phase 10</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">27.98</td><td class="num">115.1</td><td class="num hi-green">33.2</td>
+              <td class="num hi-green">0.00% (0/2040)</td><td class="num">27.98</td><td class="num">115.1</td><td class="num hi-green">33.2</td>
               <td class="num hi-green">70.94</td><td class="num">71.29</td><td class="num">70.93</td><td class="num">83.05</td><td class="num">84.20</td><td class="num">23</td><td class="num hi-green">2066</td>
             </tr>
             <tr>
               <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p8">Phase 8</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">49.79</td><td class="num">143.5</td><td class="num">55.6</td>
+              <td class="num hi-green">0.00% (0/2550)</td><td class="num">49.79</td><td class="num">143.5</td><td class="num">55.6</td>
               <td class="num">69.59</td><td class="num">69.76</td><td class="num">69.76</td><td class="num">81.00</td><td class="num">83.21</td><td class="num">22</td><td class="num">2424</td>
             </tr>
             <tr>
               <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p9">Phase 9</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">49.15</td><td class="num">143.5</td><td class="num">55.6</td>
+              <td class="num hi-green">0.00% (0/2550)</td><td class="num">49.15</td><td class="num">143.5</td><td class="num">55.6</td>
               <td class="num hi-cyan">71.01</td><td class="num">71.34</td><td class="num">71.02</td><td class="num">83.10</td><td class="num">84.24</td><td class="num">23</td><td class="num hi-green">2055</td>
             </tr>
             <tr>
               <td>RT5_VNTraffic (5×30)</td><td><span class="badge b-p10">Phase 10</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">49.75</td><td class="num">143.5</td><td class="num">55.7</td>
+              <td class="num hi-green">0.00% (0/2550)</td><td class="num">49.75</td><td class="num">143.5</td><td class="num">55.7</td>
               <td class="num hi-green">71.01</td><td class="num">71.34</td><td class="num">71.02</td><td class="num">83.10</td><td class="num">84.24</td><td class="num">23</td><td class="num hi-green">2055</td>
             </tr>
             <tr>
@@ -487,12 +497,12 @@
             </tr>
             <tr>
               <td>RT4_AICC22 (4×10)</td><td><span class="badge b-p9">Phase 9 (AFD)</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">22.59</td><td class="num">38.7</td><td class="num">25.6</td>
+              <td class="num hi-green">0.00% (0/800)</td><td class="num">22.59</td><td class="num">38.7</td><td class="num">25.6</td>
               <td class="num hi-cyan">65.47</td><td class="num">57.42</td><td class="num">75.09</td><td class="num">48.61</td><td class="num">77.99</td><td class="num hi-green">0</td><td class="num">106</td>
             </tr>
             <tr>
               <td>RT4_AICC22 (4×10)</td><td><span class="badge b-p10">Phase 10 (AFD)</span></td>
-              <td class="num hi-green">0.00%</td><td class="num">22.99</td><td class="num">38.7</td><td class="num">25.5</td>
+              <td class="num hi-green">0.00% (0/800)</td><td class="num">22.99</td><td class="num">38.7</td><td class="num">25.5</td>
               <td class="num hi-green">65.47</td><td class="num">57.42</td><td class="num">75.09</td><td class="num">48.61</td><td class="num">77.99</td><td class="num hi-green">0</td><td class="num">106</td>
             </tr>
           </tbody>
@@ -521,7 +531,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td>Tỷ lệ rơi frame (`drop%`)</td><td class="num hi-amber">0.10%</td><td class="num hi-green">0.00%</td><td class="num hi-green">0.00%</td><td class="num">0.00%</td></tr>
+            <tr><td>Tỷ lệ rơi frame (<code>frames_dropped</code> / <code>drop%</code>)</td><td class="num hi-amber">0.10% (2f)</td><td class="num hi-green">0.00% (0/2040)</td><td class="num hi-green">0.00% (0/2040)</td><td class="num">0/2040 (0.00%)</td></tr>
             <tr><td>Ánh xạ PTS (`pts_check`)</td><td class="num">4/4</td><td class="num hi-green">4/4</td><td class="num hi-green">4/4</td><td class="num">Khớp 100%</td></tr>
             <tr><td>First-frame latency max</td><td class="num hi-amber">~125 ms</td><td class="num">29.97 ms</td><td class="num hi-green">20.11 ms</td><td class="num hi-green">-32.9%</td></tr>
             <tr><td>Latency mean</td><td class="num">—</td><td class="num">14.6 ms</td><td class="num hi-green">10.8 ms</td><td class="num hi-green">-26.0%</td></tr>
@@ -614,7 +624,7 @@
 
       <h3>2. Hiệu năng Real-time &amp; Độ trễ</h3>
       <div class="glossary-grid">
-        <div class="g-item"><strong>drop% &amp; startup_drops</strong><p>Tỷ lệ frame bị rơi do xử lý không kịp tốc độ camera. <code>startup_drops</code> bắt lỗi rơi frame ở 5 frame đầu (cold-start).</p></div>
+        <div class="g-item"><strong>frames_dropped, drop% &amp; denominator.status</strong><p>Số nguyên và tỷ lệ frame chưa xử lý so với mẫu số kỳ vọng (luôn đối chiếu số nguyên để tránh làm tròn <code>1/2040 = 0.049%</code> thành <code>0.0%</code>). <code>startup_drops</code> bắt rơi frame ở 5 frame đầu; <code>denominator.status</code> xác thực mẫu số video thực với EOF.</p></div>
         <div class="g-item"><strong>first_frame_latency (ms)</strong><p>Độ trễ của frame đầu tiên ở mỗi luồng; kiểm chứng hiệu quả warmup CUDA kernel và worker trước <code>t0</code>.</p></div>
         <div class="g-item"><strong>p95 / p99 / max latency (ms)</strong><p>Độ trễ ở phân vị 95%, 99% và cực đại (tail latency) — phản ánh độ mượt ổn định thực tế quan trọng hơn trung bình.</p></div>
         <div class="g-item"><strong>det_busy_ratio &amp; skip%</strong><p><code>det_busy</code> là tỷ lệ thời gian GPU bận (0.4–0.5 = còn dư nửa công suất). <code>skip%</code> là tỷ lệ frame nội suy Kalman thay vì chạy YOLO.</p></div>

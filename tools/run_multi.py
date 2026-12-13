@@ -182,7 +182,7 @@ def run_experiment(a, tracker_pool=None):
         sys.setswitchinterval(a.switch_interval)
     seq_meta = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]
     fps = seq_meta["fps"]
-    expected_seq_frames = seq_meta.get("seq_length")
+    seq_length = seq_meta.get("seq_length")
     seq_orig_hw = (
         (int(seq_meta["height"]), int(seq_meta["width"]))
         if "height" in seq_meta and "width" in seq_meta
@@ -190,45 +190,73 @@ def run_experiment(a, tracker_pool=None):
     )
     source_hw = tuple(int(v) for v in a.source_hw) if getattr(a, "source_hw", None) is not None else None
     reuse_buffers = bool(getattr(a, "reuse_buffers", 1))
+    probed_video_frames, probed_method = None, None
+    expected_frames_source = None
+    expected_seq_frames = seq_length
     sources = None
     if a.source == "predecode":
         if source_hw is not None:
             raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
-        frames, decode_ms = predecode(paths.video_path(a.seq), a.max_frames)
+        from emo_ocsort.sources import probe_video_frame_count
+        vpath = paths.video_path(a.seq)
+        probed_video_frames, probed_method = probe_video_frame_count(vpath)
+        frames, decode_ms = predecode(vpath, a.max_frames)
         source_frames_count = len(frames)
+        expected_seq_frames = source_frames_count
+        expected_frames_source = "predecode_eof" if a.max_frames is None else "predecode_max_frames"
         if a.duration_s is not None:
             if source_frames_count == 0:
                 raise RuntimeError("cannot build a duration run because the decoded source has no frames")
             target_frames = max(1, math.ceil(a.duration_s * fps))
             frames = [frames[i % source_frames_count] for i in range(target_frames)]
+            expected_seq_frames = len(frames)
+            expected_frames_source = "duration_loop"
     else:
         if a.use_cache:
             raise SystemExit("--use_cache is only supported with --source predecode")
         if source_hw is not None and seq_orig_hw is None:
             raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
-        from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource
+        from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource, probe_video_frame_count
         frames, decode_ms = None, 0.0
-        source_frames_count = expected_seq_frames or 0
         sample_indices = (0, 30, 120, 240) if a.verify_pts and a.source in ("gst_file", "cv_file") else None
-        if a.source == "gst_file":
+        if a.source in ("gst_file", "cv_file"):
             vpath = paths.video_path(a.seq)
-            sources = [
-                GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
-                              codec=a.codec, expected_total=expected_seq_frames,
-                              sample_indices=sample_indices if i == 0 else None,
-                              resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
-                for i in range(a.streams)
-            ]
-        elif a.source == "cv_file":
-            vpath = paths.video_path(a.seq)
-            sources = [
-                CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
-                             expected_total=expected_seq_frames,
-                             sample_indices=sample_indices if i == 0 else None,
-                             resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
-                for i in range(a.streams)
-            ]
+            probed_video_frames, probed_method = probe_video_frame_count(vpath)
+            if probed_video_frames is not None:
+                expected_seq_frames = probed_video_frames
+                expected_frames_source = "video_probe"
+            elif seq_length is not None:
+                expected_seq_frames = seq_length
+                expected_frames_source = "sequences_json"
+            else:
+                expected_seq_frames = None
+                expected_frames_source = "observed_only"
+            if a.max_frames is not None:
+                expected_seq_frames = (
+                    min(expected_seq_frames, a.max_frames) if expected_seq_frames is not None else a.max_frames
+                )
+                expected_frames_source = f"{expected_frames_source}_capped_max_frames"
+            source_frames_count = expected_seq_frames or 0
+            if a.source == "gst_file":
+                sources = [
+                    GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                                  codec=a.codec, expected_total=expected_seq_frames,
+                                  sample_indices=sample_indices if i == 0 else None,
+                                  resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
+                    for i in range(a.streams)
+                ]
+            else:
+                sources = [
+                    CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
+                                 expected_total=expected_seq_frames,
+                                 sample_indices=sample_indices if i == 0 else None,
+                                 resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
+                    for i in range(a.streams)
+                ]
         elif a.source == "rtsp":
+            expected_seq_frames = a.max_frames
+            expected_frames_source = "rtsp_max_frames" if a.max_frames is not None else "rtsp_live_unbounded"
+            source_frames_count = expected_seq_frames or 0
             urls = a.rtsp_urls if a.rtsp_urls else [f"{a.rtsp_base}{i}" for i in range(a.streams)]
             if len(urls) < a.streams:
                 raise SystemExit("--rtsp_urls needs one URL per stream")
@@ -276,6 +304,16 @@ def run_experiment(a, tracker_pool=None):
               "source": a.source, "fps": fps,
               "frames_per_stream": len(frames) if frames is not None else expected_seq_frames,
               "source_frames_count": source_frames_count,
+              "frame_count_metadata": {
+                  "seq_length": seq_length,
+                  "probed_video_frames": probed_video_frames,
+                  "probed_method": probed_method,
+                  "actual_frames_read_to_eof": source_frames_count if a.source == "predecode" else None,
+                  "expected_frames": len(frames) if frames is not None else expected_seq_frames,
+                  "expected_frames_source": expected_frames_source,
+                  "max_frames": a.max_frames,
+                  "duration_s": a.duration_s,
+              },
               "requested_duration_s": a.duration_s, "policy": pol_cfg, "tracker": trk_cfg, "fp16": fp16,
               "async_gpu": bool(a.async_gpu), "closed_form_advance": bool(a.closed_form),
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
@@ -424,15 +462,43 @@ def run_experiment(a, tracker_pool=None):
     }
     if getattr(a, "tracker_worker_pids", None):
         summ["tracker_worker_pids"] = a.tracker_worker_pids
+    from emo_ocsort.multistream import assess_denominator
+    if sources is not None:
+        actual_reads = [st.get("frames_read") for st in summ.get("source_stats", [])]
+    else:
+        actual_reads = [source_frames_count] * a.streams
+    denom = assess_denominator(
+        source_kind=a.source,
+        expected_frames=len(frames) if frames is not None else expected_seq_frames,
+        expected_frames_source=expected_frames_source,
+        seq_length=seq_length,
+        probed_video_frames=probed_video_frames,
+        probed_method=probed_method,
+        actual_frames_read_per_stream=actual_reads,
+        observed_frames_per_stream=[s.n for s in runner.streams],
+        max_frames=a.max_frames,
+        duration_s=a.duration_s,
+    )
+    summ["denominator"] = denom
+    config["frame_count_metadata"]["actual_frames_read_to_eof"] = actual_reads
+    config["frame_count_metadata"]["denominator_status"] = denom["status"]
+    config["frame_count_metadata"]["denominator_warnings"] = denom["warnings"]
+    (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
     (out / "summary.json").write_text(json.dumps(summ, indent=2), newline="\n")
     if a.sysmon:
         from emo_ocsort.sysmon import summarize_capture
         summarize_capture(out, t_start_wall, t_end_wall, a.sysmon_interval, a.long_window_s,
                           a.temp_threshold_c, log_path=log_path if log_path and Path(log_path).is_file() else None,
                           runner_summary=summ, config=config, frame_events=frame_events)
+    drop_detail = f"dropped {summ['frames_dropped']}/{summ['frames_total']} ({summ['drop_ratio']:.2%})"
+    if summ.get("frames_source_missing") is not None and summ.get("frames_processing_dropped") is not None:
+        drop_detail += (f" [src_missing={summ['frames_source_missing']}, "
+                        f"proc_dropped={summ['frames_processing_dropped']}]")
     print(f"[{a.exp}] wall {summ['wall_s']} s | processed {summ['frames_processed']}/{summ['frames_total']} "
-          f"(dropped {summ['drop_ratio']:.1%}) | skip {summ['skip_ratio_of_processed']:.1%} of processed | "
+          f"({drop_detail}) | skip {summ['skip_ratio_of_processed']:.1%} of processed | "
           f"throughput {summ['throughput_fps']} FPS (demand {summ['demand_fps']}) | batches {summ['batch_hist']}")
+    if not denom["reliable"]:
+        print(f"[{a.exp}] [WARN] denominator status={denom['status']} warnings={denom['warnings']}")
     print(f"[{a.exp}] ms per processed frame: {summ['ms_per_processed_frame']}")
     print(f"[{a.exp}] det ms per batch: {summ['det_ms_per_batch']} (forward {summ['det_infer_ms_per_batch']})")
     print(f"[{a.exp}] detector pre/post ms per batch: {summ['det_pre_ms_per_batch']} / {summ['det_post_ms_per_batch']}")

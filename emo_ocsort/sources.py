@@ -100,6 +100,28 @@ def pts_ms_to_frame_idx(pts_ms, fps, base_pts_ms=0.0):
     return int(round(rel_s * float(fps)))
 
 
+def probe_video_frame_count(path):
+    """Best-effort frame count probe via OpenCV CAP_PROP_FRAME_COUNT.
+
+    Returns (count_or_None, method_str). Callers should cross-check this against
+    actual frames read to EOF because container headers can be inaccurate.
+    """
+    try:
+        cv2 = _import_cv2()
+        cap = cv2.VideoCapture(str(Path(path)))
+        if not cap.isOpened():
+            return None, "cv2.CAP_PROP_FRAME_COUNT:open_failed"
+        try:
+            raw = cap.get(getattr(cv2, "CAP_PROP_FRAME_COUNT", 7))
+        finally:
+            cap.release()
+        if raw is not None and not math.isnan(raw) and raw > 0:
+            return int(round(raw)), "cv2.CAP_PROP_FRAME_COUNT"
+        return None, "cv2.CAP_PROP_FRAME_COUNT:unavailable"
+    except Exception:
+        return None, "cv2.CAP_PROP_FRAME_COUNT:error"
+
+
 @dataclass
 class FramePacket:
     frame_idx: int
@@ -171,11 +193,18 @@ class ThreadedCaptureSource(BaseFrameSource):
         self._cap = None
         self._t0 = None
         self._latest = None
+        self._latest_consumed = True
         self._exhausted = False
         self._error = None
 
         self._frames_read = 0
-        self._frames_overwritten = 0
+        self._unique_frames_delivered = 0
+        self._min_frame_idx = None
+        self._max_frame_idx = -1
+        self._source_gap_missing = 0
+        self._source_gap_ranges = []
+        self._latest_slot_updates = 0
+        self._unread_overwritten = 0
         self._decode_ms_sum = 0.0
         self._pts_fallback_count = 0
 
@@ -273,9 +302,23 @@ class ThreadedCaptureSource(BaseFrameSource):
                 )
                 with self._lock:
                     if self._latest is not None and self._latest.frame_idx < idx:
-                        self._frames_overwritten += 1
+                        self._latest_slot_updates += 1
+                        if not self._latest_consumed:
+                            self._unread_overwritten += 1
                     if self._latest is None or idx > self._latest.frame_idx:
+                        if self._max_frame_idx < 0:
+                            if idx > 0:
+                                self._source_gap_ranges.append([1, idx])
+                                self._source_gap_missing += idx
+                        elif idx > self._max_frame_idx + 1:
+                            self._source_gap_ranges.append([self._max_frame_idx + 2, idx])
+                            self._source_gap_missing += idx - self._max_frame_idx - 1
+                        if self._min_frame_idx is None:
+                            self._min_frame_idx = idx
+                        self._max_frame_idx = idx
+                        self._unique_frames_delivered += 1
                         self._latest = pkt
+                        self._latest_consumed = False
                     self._frames_read += 1
                     self._decode_ms_sum += decode_ms
 
@@ -301,6 +344,7 @@ class ThreadedCaptureSource(BaseFrameSource):
                 raise self._error
             if self._latest is None or self._latest.frame_idx <= after_idx:
                 return None
+            self._latest_consumed = True
             return self._latest
 
     def done(self, last_idx):
@@ -318,7 +362,15 @@ class ThreadedCaptureSource(BaseFrameSource):
             n = self._frames_read
             return {
                 "frames_read": n,
-                "frames_overwritten": self._frames_overwritten,
+                "unique_frames_delivered": self._unique_frames_delivered,
+                "min_frame_idx": self._min_frame_idx,
+                "max_frame_idx": self._max_frame_idx if self._max_frame_idx >= 0 else None,
+                "source_gap_missing": self._source_gap_missing,
+                "source_gap_ranges_1based": [list(r) for r in self._source_gap_ranges],
+                "unread_frames_overwritten": self._unread_overwritten,
+                "latest_slot_updates": self._latest_slot_updates,
+                # Legacy alias now reflecting true unread overwrites (not every slot update).
+                "frames_overwritten": self._unread_overwritten,
                 "decode_ms_mean": round(self._decode_ms_sum / max(n, 1), 3),
                 "pts_fallback_count": self._pts_fallback_count,
             }
@@ -562,4 +614,136 @@ def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None)
         "matched": matched,
         "all_matched": matched == len(samples),
         "details": details,
+    }
+
+
+def summarize_missing_frames(processed_1based, expected_n, max_explicit_indices=200, short_clip_limit=1000):
+    """Audit processed 1-based frame indices against the full expected range [1, expected_n].
+
+    Includes leading (start), internal (middle), and trailing (end) missing frames.
+    Returns compact closed 1-based intervals [[start, end], ...] plus explicit indices
+    for short clips when the missing count is small.
+    """
+    expected_n = max(int(expected_n), 0)
+    proc_sorted = sorted({int(f) for f in processed_1based if 1 <= int(f) <= expected_n})
+    proc_set = set(proc_sorted)
+
+    ranges = []
+    missing_count = 0
+    explicit = [] if expected_n <= short_clip_limit else None
+    run_start = None
+    for fid in range(1, expected_n + 1):
+        if fid not in proc_set:
+            missing_count += 1
+            if explicit is not None:
+                if len(explicit) < max_explicit_indices:
+                    explicit.append(fid)
+                else:
+                    explicit = None
+            if run_start is None:
+                run_start = fid
+        elif run_start is not None:
+            ranges.append([run_start, fid - 1])
+            run_start = None
+    if run_start is not None:
+        ranges.append([run_start, expected_n])
+
+    max_gap = max((end - start + 1 for start, end in ranges), default=0)
+    first_frame = proc_sorted[0] if proc_sorted else None
+    last_frame = proc_sorted[-1] if proc_sorted else None
+    start_missing = (first_frame - 1) if first_frame is not None else expected_n
+    end_missing = (expected_n - last_frame) if last_frame is not None else 0
+
+    return {
+        "index_base": 1,
+        "expected_frames": expected_n,
+        "first_frame": first_frame,
+        "last_frame": last_frame,
+        "unprocessed": missing_count,
+        "start_missing": start_missing,
+        "end_missing": end_missing,
+        "max_frame_gap": max_gap,
+        "unprocessed_frame_ranges": ranges,
+        "unprocessed_frame_indices": explicit,
+    }
+
+
+def assess_denominator(
+    *,
+    source_kind,
+    expected_frames,
+    expected_frames_source,
+    seq_length=None,
+    probed_video_frames=None,
+    probed_method=None,
+    actual_frames_read_per_stream=None,
+    observed_frames_per_stream=None,
+    max_frames=None,
+    duration_s=None,
+):
+    """Cross-check denominator provenance and flag mismatches or uncertainty."""
+    warnings = []
+    reads = [int(v) for v in (actual_frames_read_per_stream or []) if v is not None]
+    observed = [int(v) for v in (observed_frames_per_stream or []) if v is not None]
+    bounded_run = max_frames is not None or duration_s is not None
+
+    if source_kind == "rtsp" or duration_s is not None or expected_frames is None:
+        status = "uncertain"
+        warnings.append("open_ended_or_live_source_without_eof_reference")
+    else:
+        mismatch = False
+        if reads and len(set(reads)) > 1:
+            mismatch = True
+            warnings.append(f"streams_read_different_frame_counts:{reads}")
+        if not bounded_run:
+            if probed_video_frames is not None and reads and any(r != probed_video_frames for r in reads):
+                mismatch = True
+                warnings.append(
+                    f"probed_video_frames({probed_video_frames})!=actual_frames_read({reads})"
+                )
+            if reads and any(r != expected_frames for r in reads):
+                mismatch = True
+                warnings.append(
+                    f"expected_frames({expected_frames})!=actual_frames_read({reads})"
+                )
+            if observed and any(o != expected_frames for o in observed):
+                mismatch = True
+                warnings.append(
+                    f"expected_frames({expected_frames})!=observed_frames({observed})"
+                )
+            if seq_length is not None and expected_frames != seq_length:
+                warnings.append(
+                    f"seq_length_metadata({seq_length})!=expected_frames({expected_frames})"
+                )
+        else:
+            if reads and any(r != expected_frames for r in reads):
+                mismatch = True
+                warnings.append(
+                    f"bounded_expected_frames({expected_frames})!=actual_frames_read({reads})"
+                )
+
+        if mismatch:
+            status = "mismatch"
+        elif not reads and source_kind != "predecode":
+            status = "uncertain"
+            warnings.append("missing_actual_frames_read_count")
+        elif warnings:
+            status = "verified_with_metadata_warning"
+        else:
+            status = "verified"
+
+    return {
+        "status": status,
+        "reliable": status in ("verified", "verified_with_metadata_warning"),
+        "source_kind": source_kind,
+        "seq_length": seq_length,
+        "probed_video_frames": probed_video_frames,
+        "probed_method": probed_method,
+        "expected_frames": expected_frames,
+        "expected_frames_source": expected_frames_source,
+        "actual_frames_read_per_stream": reads if reads else None,
+        "observed_frames_per_stream": observed if observed else None,
+        "max_frames": max_frames,
+        "duration_s": duration_s,
+        "warnings": warnings,
     }

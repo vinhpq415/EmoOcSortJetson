@@ -170,6 +170,25 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 
 ---
 
+### 2.2.5. Kiểm toán kết quả `0.00%` drop, biên an toàn độ trễ & giới hạn artifact
+
+1. **Xác nhận bằng số nguyên `frames_dropped` (không chỉ dựa trên `%` làm tròn):**
+   - Trong toàn bộ artifact Phase 8–10 (`sample_outputs/phase9_orin_smoke/`, `sample_outputs/phase10_smoke/`, `sample_outputs/phase10_orin/`), trường nguyên `frames_dropped` đều bằng **`0`** (`2040/2040` ở 4 luồng `VNTraffic`, `2550/2550` ở 5 luồng `VNTraffic`, `800/800` ở 4 luồng `AICC22-Custom`), và ở live `gst_file` có `frames_read = 510/luồng`, `pts_fallback_count = 0`, `pts_check = 4/4`.
+2. **Tại sao `p95 > 33.3 ms` nhưng vẫn `0` drop — và biên an toàn (`headroom`) thực tế:**
+   - Theo cơ chế real-time trong `emo_ocsort/multistream.py`, một frame chỉ bị bỏ rơi khi frame `i+2` đã kịp đến trong lúc frame `i` chưa xử lý xong (`latency >= 2 × 33.33 ms = 66.67 ms` ở 30 FPS). Với `periodic_est k=2`, chỉ 1/3 frame là detect, còn 2 frame kế tiếp là skip (`~1.5 ms/frame`), nên miễn `latency_ms_max < 66.67 ms`, hàng đợi được xả sạch ngay trước frame `i+2`.
+   - Đối chiếu `latency_ms_max` thực đo:
+     - **4 luồng `VNTraffic` (`predecode` `RT4`):** `max = 39.0–39.6 ms` → biên an toàn rộng **`~27 ms`**.
+     - **4 luồng Live NVDEC (`GST4_base` / `GST4_src360p`):** `max = 50.6 ms` / `38.2 ms` → biên an toàn **`16.1 ms` / `28.5 ms`**.
+     - **5 luồng `VNTraffic` (`predecode` `RT5`):** `max = 61.0–63.4 ms` → biên an toàn **rất mỏng (chỉ còn `3.3–5.7 ms`)**; `0` drop là thật trên `predecode`, nhưng nếu chạy dài hơn hoặc bật decode live NVDEC ở 5 luồng có thể bắt đầu rơi frame khi có jitter `+5 ms`.
+3. **Tách bạch nguyên nhân tăng `HOTA` qua 2 chặng giảm drop:**
+   - **Chặng 1 — Giảm drop lớn (`41.47% → 7.99% → 0.10%`, Phase 5 → Phase 6 A1):** Đây là chặng giảm drop trực tiếp kéo `HOTA` tăng mạnh nhờ xóa bỏ sót `FN`: 4 luồng `VNTraffic` tăng `39.12 → 64.85 → 70.00` (`+25.73` rồi `+5.67` so với `proc0` `64.33`); 5 luồng `RT5` tăng `43.39 → 70.22` (`+26.83`).
+   - **Chặng 2 — Xóa 2 frame drop khởi động (`0.10% → 0.00%`, Phase 6 → Phase 8 → Phase 9):** Xóa 2 frame drop đầu ở Phase 8 không tự làm tăng `HOTA` (thậm chí giảm nhẹ `70.00 → 69.53` do cả 4 luồng đồng pha và làm lộ đầy đủ Bug #1 `frame 4..9`); bước nhảy tiếp theo `+1.41` (`VNTraffic`) và `+6.04` (`AICC22`) ở Phase 9 đến từ sửa bug tracking (`det_frame_count`, `R4`, `AFD`).
+4. **Giới hạn kiểm toán của bộ artifact Phase 8–10 cũ & bản vá kiểm toán mới:**
+   - *Giới hạn đã ghi nhận:* (i) `config.json` của `GST4_base`/`GST4_src360p` ghi `frames_per_stream: 500` (lấy từ `seq_length` trong `sequences.json`) dù video thật & `summary.json` đều đọc/xử lý đủ `510/510` frame mỗi luồng; (ii) `frame_events.jsonl` bị loại khỏi Git theo `.gitignore` nên không thể đọc lại từng dòng sự kiện trong repo.
+   - *Bản vá kiểm toán đã bổ sung vào mã nguồn (áp dụng cho mọi lượt chạy tiếp theo):* giữ `drop_ratio` không làm tròn sớm và luôn in kèm số nguyên `frames_dropped`; probe số frame video thực đối chiếu với số frame đọc tới EOF để gắn trạng thái tin cậy `denominator.status`; xuất khoảng frame thiếu 1-based bao gồm đầu/giữa/cuối (`unprocessed_frame_ranges`, `max_frame_gap`); và tách rõ `source_missing` khỏi `processing_dropped` cùng `unread_frames_overwritten` vs `latest_slot_updates`.
+
+---
+
 ### 2.3. Tài nguyên hệ thống, Công suất & Nhiệt độ trên Jetson Orin AGX
 
 | Kịch bản | Phase | `det_busy` | CPU `max_core` | RAM max (MB) | PSS max (MB) | `VDD_GPU_SOC` | `VDD_CPU_CV` | `VIN_SYS_5V0` | Tổng công suất | `Tj max` (°C) | Throttle |
@@ -198,7 +217,7 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 - **`FP` (False Positives — càng thấp càng tốt):** Số khung dự đoán sai (báo nhầm nền hoặc trùng lặp không có xe thật).
 
 ### 3.2. Nhóm chỉ số Hiệu năng Real-time & Độ trễ
-- **`drop%` (`drop_ratio`):** Tỷ lệ khung hình bị bỏ rơi do hệ thống xử lý không kịp tốc độ đến của camera (mục tiêu Production: **`0.00%`**).
+- **`frames_dropped` & `drop%` (`drop_ratio`):** Số nguyên và tỷ lệ khung hình chưa được xử lý so với tổng số khung kỳ vọng (mục tiêu Production: **`frames_dropped = 0`**, `0.00%`). Luôn đối chiếu số nguyên `frames_dropped` (tránh làm tròn `1/2040 = 0.049%` thành `0.0%`) và kiểm tra trạng thái mẫu số `denominator.status` khi chạy nguồn live.
 - **`startup_drops` (5 frame đầu):** Số frame bị rơi ngay lúc khởi động ở 5 frame đầu tiên (dùng để phát hiện cold-start spike).
 - **`first_frame_latency` (ms):** Độ trễ xử lý của frame đầu tiên ở từng luồng (mốc đánh giá hiệu quả warmup trước `t0`).
 - **`latency_mean`, `p95`, `p99`, `max` (ms):** Độ trễ từ lúc frame đến cho đến khi có kết quả track; trong đó **`p95`** (phân vị thứ 95) và **`p99`** phản ánh độ ổn định thực tế ở đuôi phân phối (tail latency) — quan trọng hơn nhiều so với trung bình.
@@ -225,10 +244,10 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 - **Nguồn live GStreamer/RTSP (Khuyến nghị Phase 10):** Bật `--source_hw 360 640` để dùng chip VIC `nvvidconv` resize sớm và giữ `orig_hw` scale ngược BBox về `1080p`.
 
 ### 4.2. Chỉ số tổng đạt được trên Jetson Orin AGX
-- **4 luồng 30 FPS (`VNTraffic` — `predecode`):** `0.00%` drop, `115.1 FPS`, `first_lat 27.98 ms`, `p95 33.2 ms`, **`HOTA 70.94`**, `MOTA 83.05`, `IDF1 84.20`, `~23.1 W`, `Tj 48.9 °C`.
-- **5 luồng 30 FPS (`VNTraffic` — `predecode`):** `0.00%` drop, `143.5 FPS`, `first_lat 49.75 ms`, `p95 55.7 ms`, **`HOTA 71.01`**, `MOTA 83.10`, `IDF1 84.24`, `~26.1 W`, `Tj 50.5 °C`.
-- **4 luồng 10 FPS (`AICC22-Custom` — `predecode`):** `0.00%` drop, `38.7 FPS`, `first_lat 22.99 ms`, `p95 25.5 ms`, **`HOTA 65.47`**, `AssA 75.09`, **`IDSW 0`**, `~22.2 W`, `Tj 50.2 °C`.
-- **4 luồng 30 FPS nguồn Live NVDEC (`VNTraffic` — `gst_file --source_hw 360 640`):** `0.00%` drop, `pts_check 4/4`, `114.2 FPS`, `first_lat 20.11 ms`, **`p95 26.9 ms`** (worst-stream `28.9 ms`), **`HOTA 70.93`**, CPU `18.4%`, `~24.7 W`, PSS `1469 MB`.
+- **4 luồng 30 FPS (`VNTraffic` — `predecode`):** `0/2040` (`0.00%`) drop, `115.1 FPS`, `first_lat 27.98 ms`, `p95 33.2 ms` (`max 39.6 ms`), **`HOTA 70.94`**, `MOTA 83.05`, `IDF1 84.20`, `~23.1 W`, `Tj 48.9 °C`.
+- **5 luồng 30 FPS (`VNTraffic` — `predecode`):** `0/2550` (`0.00%`) drop, `143.5 FPS`, `first_lat 49.75 ms`, `p95 55.7 ms` (`max 61.0 ms`, biên an toàn mỏng `~5.7 ms` so với ngưỡng `66.67 ms`), **`HOTA 71.01`**, `MOTA 83.10`, `IDF1 84.24`, `~26.1 W`, `Tj 50.5 °C`.
+- **4 luồng 10 FPS (`AICC22-Custom` — `predecode`):** `0/800` (`0.00%`) drop, `38.7 FPS`, `first_lat 22.99 ms`, `p95 25.5 ms` (`max 26.7 ms`), **`HOTA 65.47`**, `AssA 75.09`, **`IDSW 0`**, `~22.2 W`, `Tj 50.2 °C`.
+- **4 luồng 30 FPS nguồn Live NVDEC (`VNTraffic` — `gst_file --source_hw 360 640`):** `0/2040` (`0.00%`) drop, `pts_check 4/4`, `114.2 FPS`, `first_lat 20.11 ms`, **`p95 26.9 ms`** (worst-stream `28.9 ms`, `max 38.2 ms`), **`HOTA 70.93`**, CPU `18.4%`, `~24.7 W`, PSS `1469 MB`.
 
 ---
 

@@ -25,6 +25,7 @@ import time
 import numpy as np
 
 from .emo_policy import SkipPolicy
+from .sources import assess_denominator, summarize_missing_frames
 from .tracker import OCSortTracker
 from .video import VideoReader
 
@@ -616,19 +617,22 @@ class MultiStreamRunner:
         T = self.ticks
         n_proc = sum(len(s.log) for s in self.streams)
         n_total = sum(s.n for s in self.streams)
+        n_unproc = max(0, n_total - n_proc)
         n_skip = sum(r["skipped"] for s in self.streams for r in s.log)
         # async: CPU events have batch 0 and are not detection ticks; keep only real batches in the histogram
         batches = [r["batch"] for r in T if not (self.async_gpu and r["batch"] == 0)]
         sm = lambda k: round(float(np.sum([r.get(k, 0.0) for r in T])) / max(n_proc, 1), 3)  # noqa: E731
+        drop_ratio = (n_unproc / n_total) if n_total > 0 else 0.0
         out = {
             "mode": self.mode, "async_gpu": self.async_gpu, "closed_form_advance": self.closed_form,
             "tracker_procs": self.tracker_procs,
             # async: "tick" = main-thread CPU time only (the detection runs in the worker thread)
             "streams": len(self.streams), "wall_s": round(self.wall_s, 2), "ticks": len(T),
-            "frames_total": n_total, "frames_processed": n_proc, "frames_dropped": n_total - n_proc,
-            "drop_ratio": round((n_total - n_proc) / n_total, 4),
+            "frames_total": n_total, "frames_processed": n_proc,
+            "frames_dropped": n_unproc, "frames_unprocessed": n_unproc,
+            "drop_ratio": drop_ratio,
             "skip_ratio_of_processed": round(n_skip / max(n_proc, 1), 4),
-            "detect_ratio_of_all": round((n_proc - n_skip) / n_total, 4),
+            "detect_ratio_of_all": round((n_proc - n_skip) / max(n_total, 1), 4),
             "throughput_fps": round(n_proc / self.wall_s, 1),
             "demand_fps": round(sum(s.fps for s in self.streams), 1),
             "det_busy_ratio": round(float(np.sum([r.get("det_ms", 0.0) for r in T])) /
@@ -649,22 +653,72 @@ class MultiStreamRunner:
             "per_stream": [],
         }
         all_latency = []
+        source_stats_list = []
+        src_missing_vals = []
+        proc_dropped_vals = []
+        max_gaps = []
         for s in self.streams:
             lat = [r["latency_ms"] for r in s.log if r["latency_ms"] is not None]
             all_latency.extend(lat)
+            expected_n = s.n
+            audit = summarize_missing_frames([r["frame"] for r in s.log], expected_n)
+            unproc_s = audit["unprocessed"]
+            max_gaps.append(audit["max_frame_gap"])
+            if s.source is None:
+                source_missing_s = 0
+                processing_dropped_s = unproc_s
+            else:
+                st = s.source.stats()
+                source_stats_list.append(st)
+                delivered = st.get("unique_frames_delivered")
+                if delivered is None and "frames_read" in st:
+                    delivered = st["frames_read"]
+                if delivered is not None:
+                    delivered_in_range = min(int(delivered), expected_n)
+                    source_missing_s = max(0, expected_n - delivered_in_range)
+                    processing_dropped_s = max(0, unproc_s - source_missing_s)
+                else:
+                    source_missing_s = None
+                    processing_dropped_s = None
+            src_missing_vals.append(source_missing_s)
+            proc_dropped_vals.append(processing_dropped_s)
             out["per_stream"].append({
-                "sid": s.sid, "offset_s": s.offset_s, "processed": len(s.log), "dropped": s.dropped,
+                "sid": s.sid, "offset_s": s.offset_s,
+                "expected_frames": expected_n,
+                "processed": len(s.log), "dropped": unproc_s, "unprocessed": unproc_s,
+                "source_missing": source_missing_s,
+                "processing_dropped": processing_dropped_s,
                 "skipped": sum(r["skipped"] for r in s.log),
+                "first_frame": audit["first_frame"],
+                "last_frame": audit["last_frame"],
+                "start_missing": audit["start_missing"],
+                "end_missing": audit["end_missing"],
+                "max_frame_gap": audit["max_frame_gap"],
+                "unprocessed_frame_ranges": audit["unprocessed_frame_ranges"],
+                "unprocessed_frame_indices": audit["unprocessed_frame_indices"],
                 "latency_ms_mean": round(float(np.mean(lat)), 1) if lat else None,
                 "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None,
                 "latency_ms_p99": round(float(np.percentile(lat, 99)), 1) if lat else None,
                 "latency_ms_max": round(float(np.max(lat)), 1) if lat else None})
+        if all(v is not None for v in src_missing_vals):
+            total_src_missing = int(sum(src_missing_vals))
+            total_proc_dropped = int(sum(proc_dropped_vals))
+            out["frames_source_missing"] = total_src_missing
+            out["frames_processing_dropped"] = total_proc_dropped
+            out["source_missing_ratio"] = (total_src_missing / n_total) if n_total > 0 else 0.0
+            out["processing_drop_ratio"] = (total_proc_dropped / n_total) if n_total > 0 else 0.0
+        else:
+            out["frames_source_missing"] = None
+            out["frames_processing_dropped"] = None
+            out["source_missing_ratio"] = None
+            out["processing_drop_ratio"] = None
+        out["max_frame_gap"] = max(max_gaps, default=0)
         out["latency_ms_mean"] = round(float(np.mean(all_latency)), 1) if all_latency else None
         out["latency_ms_p95"] = round(float(np.percentile(all_latency, 95)), 1) if all_latency else None
         out["latency_ms_p99"] = round(float(np.percentile(all_latency, 99)), 1) if all_latency else None
         out["latency_ms_max"] = round(float(np.max(all_latency)), 1) if all_latency else None
         if self._has_sources:
-            out["source_stats"] = [s.source.stats() for s in self.streams]
+            out["source_stats"] = source_stats_list
         if self.record_frame_events and self.mode == "realtime":
             out["frame_events"] = self.frame_events
         return out

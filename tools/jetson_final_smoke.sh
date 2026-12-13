@@ -108,8 +108,10 @@ for exp, max_drop_pct, max_first_lat_ms, max_p95_ms, min_hota in checks:
         failures.append(f"{exp}: startup_dropped_first_5_total={startup_drops} (expected 0)")
     if first_lat is None or first_lat >= max_first_lat_ms:
         failures.append(f"{exp}: first_frame_latency_ms_max={first_lat} (expected < {max_first_lat_ms} ms)")
+    if max_drop_pct == 0.0 and summ.get("frames_dropped", 0) != 0:
+        failures.append(f"{exp}: frames_dropped={summ.get('frames_dropped')} (expected 0)")
     if drop_pct > max_drop_pct:
-        failures.append(f"{exp}: drop%={drop_pct:.2f}% > {max_drop_pct:.2f}%")
+        failures.append(f"{exp}: drop%={drop_pct:.4f}% ({summ.get('frames_dropped')}/{summ.get('frames_total')}) > {max_drop_pct:.2f}%")
     if p95_ms is None or p95_ms >= max_p95_ms:
         failures.append(f"{exp}: p95={p95_ms} ms >= {max_p95_ms} ms")
     if hota < min_hota:

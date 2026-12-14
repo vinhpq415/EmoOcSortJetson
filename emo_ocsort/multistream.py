@@ -25,7 +25,7 @@ import time
 import numpy as np
 
 from .emo_policy import SkipPolicy
-from .sources import assess_denominator, summarize_missing_frames
+from .sources import assess_denominator, compute_observed_frames, summarize_missing_frames
 from .tracker import OCSortTracker
 from .video import VideoReader
 
@@ -54,12 +54,18 @@ class Stream:
         self.dropped = 0
 
     @property
+    def observed_frames(self):
+        if self.source is None:
+            return self._n
+        return compute_observed_frames(self.last, len(self.log), self.dropped, self.source.stats())
+
+    @property
     def n(self):
         if self.source is None:
             return self._n
         exp = self.source.expected_frames
-        observed = max(self.last + 1, len(self.log) + self.dropped, 0)
-        return max(exp, observed) if exp is not None else observed
+        obs = self.observed_frames
+        return max(exp, obs) if exp is not None else obs
 
     @property
     def done(self):
@@ -665,21 +671,31 @@ class MultiStreamRunner:
             unproc_s = audit["unprocessed"]
             max_gaps.append(audit["max_frame_gap"])
             if s.source is None:
+                frame_index_reliable = True
                 source_missing_s = 0
                 processing_dropped_s = unproc_s
             else:
                 st = s.source.stats()
                 source_stats_list.append(st)
-                delivered = st.get("unique_frames_delivered")
-                if delivered is None and "frames_read" in st:
-                    delivered = st["frames_read"]
-                if delivered is not None:
-                    delivered_in_range = min(int(delivered), expected_n)
-                    source_missing_s = max(0, expected_n - delivered_in_range)
-                    processing_dropped_s = max(0, unproc_s - source_missing_s)
-                else:
+                pts_ok = bool(st.get("pts_reliable", True))
+                frame_index_reliable = pts_ok
+                if (not pts_ok) and (s.source.expected_frames is None):
                     source_missing_s = None
                     processing_dropped_s = None
+                elif hasattr(s.source, "source_missing_in_range"):
+                    source_missing_s = s.source.source_missing_in_range(expected_n)
+                    processing_dropped_s = max(0, unproc_s - source_missing_s)
+                else:
+                    delivered = st.get("unique_frames_delivered")
+                    if delivered is None and "frames_read" in st:
+                        delivered = st["frames_read"]
+                    if delivered is not None:
+                        delivered_in_range = min(int(delivered), expected_n)
+                        source_missing_s = max(0, expected_n - delivered_in_range)
+                        processing_dropped_s = max(0, unproc_s - source_missing_s)
+                    else:
+                        source_missing_s = None
+                        processing_dropped_s = None
             src_missing_vals.append(source_missing_s)
             proc_dropped_vals.append(processing_dropped_s)
             out["per_stream"].append({
@@ -688,6 +704,7 @@ class MultiStreamRunner:
                 "processed": len(s.log), "dropped": unproc_s, "unprocessed": unproc_s,
                 "source_missing": source_missing_s,
                 "processing_dropped": processing_dropped_s,
+                "frame_index_reliable": frame_index_reliable,
                 "skipped": sum(r["skipped"] for r in s.log),
                 "first_frame": audit["first_frame"],
                 "last_frame": audit["last_frame"],
@@ -700,6 +717,7 @@ class MultiStreamRunner:
                 "latency_ms_p95": round(float(np.percentile(lat, 95)), 1) if lat else None,
                 "latency_ms_p99": round(float(np.percentile(lat, 99)), 1) if lat else None,
                 "latency_ms_max": round(float(np.max(lat)), 1) if lat else None})
+        out["frame_index_reliable"] = all(p["frame_index_reliable"] for p in out["per_stream"])
         if all(v is not None for v in src_missing_vals):
             total_src_missing = int(sum(src_missing_vals))
             total_proc_dropped = int(sum(proc_dropped_vals))

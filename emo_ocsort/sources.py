@@ -207,6 +207,8 @@ class ThreadedCaptureSource(BaseFrameSource):
         self._unread_overwritten = 0
         self._decode_ms_sum = 0.0
         self._pts_fallback_count = 0
+        self._pts_valid_count = 0
+        self._duplicate_idx_dropped = 0
 
     @property
     def expected_frames(self):
@@ -271,13 +273,12 @@ class ThreadedCaptureSource(BaseFrameSource):
                 if pts_ms is not None and (prev_pts_ms is None or pts_ms > prev_pts_ms):
                     idx = pts_ms_to_frame_idx(pts_ms, self.fps, base_pts_ms or 0.0)
                     prev_pts_ms = pts_ms
+                    self._pts_valid_count += 1
                 else:
-                    if self.use_pts and prev_pts_ms is not None:
+                    if self.use_pts:
                         self._pts_fallback_count += 1
                     seq_idx += 1
                     idx = seq_idx
-                    if self.pace_wall_clock:
-                        idx = max(idx, seq_idx)
 
                 if self.pace_wall_clock:
                     target = self._t0 + self.offset_s + idx / self.fps
@@ -319,6 +320,8 @@ class ThreadedCaptureSource(BaseFrameSource):
                         self._unique_frames_delivered += 1
                         self._latest = pkt
                         self._latest_consumed = False
+                    elif self._latest is not None and idx <= self._latest.frame_idx:
+                        self._duplicate_idx_dropped += 1
                     self._frames_read += 1
                     self._decode_ms_sum += decode_ms
 
@@ -357,9 +360,32 @@ class ThreadedCaptureSource(BaseFrameSource):
                 return True
             return last_idx >= self._latest.frame_idx
 
+    def source_missing_in_range(self, expected_n):
+        """Count source-missing frames strictly within 1-based [1, expected_n]."""
+        expected_n = max(int(expected_n), 0)
+        if expected_n == 0:
+            return 0
+        with self._lock:
+            if self._max_frame_idx < 0:
+                return expected_n
+            reached = min(self._max_frame_idx + 1, expected_n)
+            in_range_gaps = sum(
+                min(end, reached) - start + 1
+                for start, end in self._source_gap_ranges
+                if start <= reached
+            )
+            tail_missing = max(0, expected_n - reached)
+            return in_range_gaps + tail_missing
+
     def stats(self):
         with self._lock:
             n = self._frames_read
+            pts_reliable = (not self.use_pts) or (
+                n > 0
+                and self._pts_fallback_count == 0
+                and self._pts_valid_count == n
+                and self._duplicate_idx_dropped == 0
+            )
             return {
                 "frames_read": n,
                 "unique_frames_delivered": self._unique_frames_delivered,
@@ -373,6 +399,9 @@ class ThreadedCaptureSource(BaseFrameSource):
                 "frames_overwritten": self._unread_overwritten,
                 "decode_ms_mean": round(self._decode_ms_sum / max(n, 1), 3),
                 "pts_fallback_count": self._pts_fallback_count,
+                "pts_valid_count": self._pts_valid_count,
+                "duplicate_idx_dropped": self._duplicate_idx_dropped,
+                "pts_reliable": pts_reliable,
             }
 
     def close(self):
@@ -668,6 +697,18 @@ def summarize_missing_frames(processed_1based, expected_n, max_explicit_indices=
     }
 
 
+def compute_observed_frames(last_idx, log_len, internal_dropped, source_stats=None):
+    """Compute observed frame count for a stream without masking early stops with expected_frames."""
+    if source_stats:
+        if source_stats.get("max_frame_idx") is not None:
+            src_max = int(source_stats["max_frame_idx"]) + 1
+        else:
+            src_max = int(source_stats.get("frames_read") or 0)
+    else:
+        src_max = 0
+    return max(int(last_idx) + 1, int(log_len) + int(internal_dropped), src_max, 0)
+
+
 def assess_denominator(
     *,
     source_kind,
@@ -680,11 +721,70 @@ def assess_denominator(
     observed_frames_per_stream=None,
     max_frames=None,
     duration_s=None,
+    pts_fallback_per_stream=None,
+    duplicate_idx_per_stream=None,
+    source_stats=None,
 ):
     """Cross-check denominator provenance and flag mismatches or uncertainty."""
     warnings = []
-    reads = [int(v) for v in (actual_frames_read_per_stream or []) if v is not None]
+    stats_list = list(source_stats) if source_stats is not None else []
+    if actual_frames_read_per_stream is not None:
+        reads = [int(v) for v in actual_frames_read_per_stream if v is not None]
+    elif stats_list:
+        reads = [int(st["frames_read"]) for st in stats_list if st.get("frames_read") is not None]
+    else:
+        reads = []
     observed = [int(v) for v in (observed_frames_per_stream or []) if v is not None]
+    if pts_fallback_per_stream is not None:
+        pts_fallbacks = [int(v) for v in pts_fallback_per_stream if v is not None]
+    elif stats_list:
+        pts_fallbacks = [int(st.get("pts_fallback_count", 0)) for st in stats_list]
+    else:
+        pts_fallbacks = []
+    if duplicate_idx_per_stream is not None:
+        dup_drops = [int(v) for v in duplicate_idx_per_stream if v is not None]
+    elif stats_list:
+        dup_drops = [int(st.get("duplicate_idx_dropped", 0)) for st in stats_list]
+    else:
+        dup_drops = []
+
+    stream_eof_info = []
+    for st in stats_list:
+        has_gap = ("source_gap_missing" in st) and ("frames_read" in st)
+        pts_ok = bool(st.get("pts_reliable", True))
+        if has_gap:
+            eof_i = (
+                int(st["frames_read"])
+                + int(st.get("source_gap_missing", 0))
+                - int(st.get("duplicate_idx_dropped", 0))
+            )
+            max_idx_1based = (
+                int(st["max_frame_idx"]) + 1 if st.get("max_frame_idx") is not None else None
+            )
+        else:
+            eof_i = None
+            max_idx_1based = None
+        stream_eof_info.append((has_gap and pts_ok, eof_i, max_idx_1based))
+
+    all_accountable = bool(stream_eof_info) and all(ok for ok, _, _ in stream_eof_info)
+    accounted_eofs = [eof_i for _, eof_i, _ in stream_eof_info] if all_accountable else []
+
+    def _reached_target(target_n):
+        if not reads and not stream_eof_info:
+            return True
+        n_streams = max(len(reads), len(stream_eof_info))
+        for i in range(n_streams):
+            if i < len(stream_eof_info) and stream_eof_info[i][0]:
+                _, eof_i, max_idx_1based = stream_eof_info[i]
+                if eof_i != target_n:
+                    return False
+                if target_n > 0 and max_idx_1based != target_n:
+                    return False
+            elif i < len(reads):
+                if reads[i] != target_n:
+                    return False
+        return True
+
     bounded_run = max_frames is not None or duration_s is not None
 
     if source_kind == "rtsp" or duration_s is not None or expected_frames is None:
@@ -692,16 +792,21 @@ def assess_denominator(
         warnings.append("open_ended_or_live_source_without_eof_reference")
     else:
         mismatch = False
-        if reads and len(set(reads)) > 1:
+        if all_accountable:
+            if len(set(accounted_eofs)) > 1:
+                mismatch = True
+                warnings.append(f"streams_read_different_frame_counts:{accounted_eofs}")
+        elif reads and len(set(reads)) > 1:
             mismatch = True
             warnings.append(f"streams_read_different_frame_counts:{reads}")
+
         if not bounded_run:
-            if probed_video_frames is not None and reads and any(r != probed_video_frames for r in reads):
+            if probed_video_frames is not None and (reads or stream_eof_info) and not _reached_target(probed_video_frames):
                 mismatch = True
                 warnings.append(
                     f"probed_video_frames({probed_video_frames})!=actual_frames_read({reads})"
                 )
-            if reads and any(r != expected_frames for r in reads):
+            if (reads or stream_eof_info) and not _reached_target(expected_frames):
                 mismatch = True
                 warnings.append(
                     f"expected_frames({expected_frames})!=actual_frames_read({reads})"
@@ -716,7 +821,7 @@ def assess_denominator(
                     f"seq_length_metadata({seq_length})!=expected_frames({expected_frames})"
                 )
         else:
-            if reads and any(r != expected_frames for r in reads):
+            if (reads or stream_eof_info) and not _reached_target(expected_frames):
                 mismatch = True
                 warnings.append(
                     f"bounded_expected_frames({expected_frames})!=actual_frames_read({reads})"
@@ -732,6 +837,17 @@ def assess_denominator(
         else:
             status = "verified"
 
+    if source_kind in ("gst_file", "rtsp", "cv_file"):
+        has_pts_issue = False
+        if any(v > 0 for v in pts_fallbacks):
+            warnings.append(f"pts_fallback_detected:{pts_fallbacks}")
+            has_pts_issue = True
+        if any(v > 0 for v in dup_drops):
+            warnings.append(f"duplicate_pts_idx_dropped:{dup_drops}")
+            has_pts_issue = True
+        if has_pts_issue and status != "mismatch":
+            status = "uncertain"
+
     return {
         "status": status,
         "reliable": status in ("verified", "verified_with_metadata_warning"),
@@ -743,6 +859,8 @@ def assess_denominator(
         "expected_frames_source": expected_frames_source,
         "actual_frames_read_per_stream": reads if reads else None,
         "observed_frames_per_stream": observed if observed else None,
+        "pts_fallback_per_stream": pts_fallbacks if pts_fallbacks else None,
+        "duplicate_idx_per_stream": dup_drops if dup_drops else None,
         "max_frames": max_frames,
         "duration_s": duration_s,
         "warnings": warnings,

@@ -118,6 +118,13 @@ for exp, max_drop_pct, max_first_lat_ms, max_p95_ms, min_hota in checks:
         failures.append(f"{exp}: HOTA={hota:.2f} < {min_hota:.2f}")
     if orphans != 0:
         failures.append(f"{exp}: orphan_tracker_processes_after_close={orphans}")
+    denom = summ.get("denominator") or {}
+    if denom and not denom.get("reliable", False):
+        failures.append(
+            f"{exp}: denominator not reliable (status={denom.get('status')}, warnings={denom.get('warnings')})"
+        )
+    if summ.get("frame_index_reliable") is False:
+        failures.append(f"{exp}: frame_index_reliable=False")
 
     rows.append(
         f"| {exp} | {startup_drops} | {first_lat} | {drop_pct:.2f}% | "

@@ -219,6 +219,135 @@ class TestSourceGapAndOverwriteSemantics(unittest.TestCase):
         self.assertEqual(st["unread_frames_overwritten"], 4)
         self.assertEqual(st["frames_overwritten"], 4)
 
+    def _run_source_to_eof(self, items, fps=30.0, expected_total=None, use_pts=True):
+        cap = _FakeCap(items, delay_s=0.0)
+        src = sources.ThreadedCaptureSource(
+            open_fn=lambda: cap,
+            fps=fps,
+            use_pts=use_pts,
+            expected_total=expected_total,
+        )
+        src.start(time.perf_counter())
+        last = -1
+        deadline = time.monotonic() + 2.0
+        while not src.done(last) and time.monotonic() < deadline:
+            pkt = src.get_latest(last)
+            if pkt is not None:
+                last = pkt.frame_idx
+            else:
+                time.sleep(0.001)
+        src.close()
+        return src
+
+    def test_pts_failure_from_frame_zero_is_flagged(self):
+        items = [(-1.0, [i]) for i in range(5)]
+        src = self._run_source_to_eof(items, fps=30.0, expected_total=5, use_pts=True)
+        st = src.stats()
+        self.assertEqual(st["frames_read"], 5)
+        self.assertEqual(st["pts_fallback_count"], 5)
+        self.assertEqual(st["pts_valid_count"], 0)
+        self.assertFalse(st["pts_reliable"])
+
+    def test_duplicate_quantized_pts_is_counted_and_marks_pts_unreliable(self):
+        # At 30 FPS, 33.4 ms and 45.0 ms both round to frame_idx=1
+        items = [(0.0, [0]), (33.4, [1]), (45.0, [2])]
+        src = self._run_source_to_eof(items, fps=30.0, expected_total=3, use_pts=True)
+        st = src.stats()
+        self.assertEqual(st["frames_read"], 3)
+        self.assertEqual(st["duplicate_idx_dropped"], 1)
+        self.assertFalse(st["pts_reliable"])
+
+        denom = sources.assess_denominator(
+            source_kind="gst_file",
+            expected_frames=3,
+            expected_frames_source="video_probe",
+            seq_length=3,
+            probed_video_frames=3,
+            actual_frames_read_per_stream=[st["frames_read"]],
+            source_stats=[st],
+        )
+        self.assertEqual(denom["status"], "uncertain")
+        self.assertFalse(denom["reliable"])
+        self.assertEqual(denom["duplicate_idx_per_stream"], [1])
+        self.assertTrue(any("duplicate_pts_idx_dropped" in w for w in denom["warnings"]))
+
+    def test_source_missing_in_range_ignores_out_of_range_pts_drift(self):
+        # Missing 1-based [3, 4] (0-based 2, 3), plus drifted out-of-range idx 10, 11 (> expected_n=10)
+        step_ms = 1000.0 / 30.0
+        indices = [0, 1, 4, 5, 6, 7, 8, 9, 10, 11]
+        items = [(idx * step_ms, [idx]) for idx in indices]
+        src = self._run_source_to_eof(items, fps=30.0, expected_total=10, use_pts=True)
+        self.assertEqual(src.source_missing_in_range(10), 2)
+
+    def test_appsink_midstream_drop_reaching_true_eof_keeps_denominator_verified(self):
+        step_ms = 1000.0 / 30.0
+        dropped_mid = {100, 101, 102}
+        items = [(idx * step_ms, [idx]) for idx in range(510) if idx not in dropped_mid]
+        src = self._run_source_to_eof(items, fps=30.0, expected_total=510, use_pts=True)
+        st = src.stats()
+        self.assertEqual(st["frames_read"], 507)
+        self.assertEqual(st["source_gap_missing"], 3)
+        self.assertEqual(st["max_frame_idx"], 509)
+        self.assertTrue(st["pts_reliable"])
+        self.assertEqual(src.source_missing_in_range(510), 3)
+
+        denom = sources.assess_denominator(
+            source_kind="gst_file",
+            expected_frames=510,
+            expected_frames_source="video_probe",
+            seq_length=510,
+            probed_video_frames=510,
+            actual_frames_read_per_stream=[st["frames_read"]],
+            observed_frames_per_stream=[510],
+            source_stats=[st],
+        )
+        self.assertEqual(denom["status"], "verified")
+        self.assertTrue(denom["reliable"])
+        self.assertEqual(denom["warnings"], [])
+
+    def test_early_eof_with_source_stats_marks_mismatch(self):
+        step_ms = 1000.0 / 30.0
+        items = [(idx * step_ms, [idx]) for idx in range(500)]
+        src = self._run_source_to_eof(items, fps=30.0, expected_total=510, use_pts=True)
+        st = src.stats()
+        self.assertEqual(st["frames_read"], 500)
+        self.assertEqual(st["source_gap_missing"], 0)
+        self.assertEqual(st["max_frame_idx"], 499)
+        self.assertTrue(st["pts_reliable"])
+        self.assertEqual(src.source_missing_in_range(510), 10)
+
+        denom = sources.assess_denominator(
+            source_kind="gst_file",
+            expected_frames=510,
+            expected_frames_source="video_probe",
+            seq_length=510,
+            probed_video_frames=510,
+            actual_frames_read_per_stream=[st["frames_read"]],
+            observed_frames_per_stream=[500],
+            source_stats=[st],
+        )
+        self.assertEqual(denom["status"], "mismatch")
+        self.assertFalse(denom["reliable"])
+
+    def test_compute_observed_frames_does_not_mask_early_stop(self):
+        # Early stop at 300 frames (< expected 510) must report 300, not 510
+        obs_early = sources.compute_observed_frames(
+            last_idx=299,
+            log_len=300,
+            internal_dropped=0,
+            source_stats={"max_frame_idx": 299, "frames_read": 300},
+        )
+        self.assertEqual(obs_early, 300)
+
+        # Runner stopped at last_idx=9 while source read up to max_frame_idx=14 -> 15
+        obs_src = sources.compute_observed_frames(
+            last_idx=9,
+            log_len=10,
+            internal_dropped=0,
+            source_stats={"max_frame_idx": 14, "frames_read": 15},
+        )
+        self.assertEqual(obs_src, 15)
+
 
 if __name__ == "__main__":
     unittest.main()

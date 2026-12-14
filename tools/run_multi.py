@@ -475,9 +475,10 @@ def run_experiment(a, tracker_pool=None):
         probed_video_frames=probed_video_frames,
         probed_method=probed_method,
         actual_frames_read_per_stream=actual_reads,
-        observed_frames_per_stream=[s.n for s in runner.streams],
+        observed_frames_per_stream=[s.observed_frames for s in runner.streams],
         max_frames=a.max_frames,
         duration_s=a.duration_s,
+        source_stats=summ.get("source_stats") if sources is not None else None,
     )
     summ["denominator"] = denom
     config["frame_count_metadata"]["actual_frames_read_to_eof"] = actual_reads
@@ -499,6 +500,8 @@ def run_experiment(a, tracker_pool=None):
           f"throughput {summ['throughput_fps']} FPS (demand {summ['demand_fps']}) | batches {summ['batch_hist']}")
     if not denom["reliable"]:
         print(f"[{a.exp}] [WARN] denominator status={denom['status']} warnings={denom['warnings']}")
+    if not summ.get("frame_index_reliable", True):
+        print(f"[{a.exp}] [WARN] frame_index_reliable=False (PTS fallback or duplicate PTS index detected)")
     print(f"[{a.exp}] ms per processed frame: {summ['ms_per_processed_frame']}")
     print(f"[{a.exp}] det ms per batch: {summ['det_ms_per_batch']} (forward {summ['det_infer_ms_per_batch']})")
     print(f"[{a.exp}] detector pre/post ms per batch: {summ['det_pre_ms_per_batch']} / {summ['det_post_ms_per_batch']}")

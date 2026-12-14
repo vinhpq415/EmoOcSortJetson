@@ -1,0 +1,4 @@
+exp,mode,async,closed_form,drops_count,graph,swi_ms,streams,policy,k,sim,oru,drop%,skip%_of_processed,detect%_of_all,throughput_fps,demand_fps,ms_decision,ms_advance,ms_est,ms_det,ms_track,ms_tick,det_ms_b1,det_ms_b4,latency_ms,latency_p95_ms,HOTA,DetA,AssA,MOTA,IDF1,IDSW,FN
+RT4_AICC22_B3_k2,realtime,1,1,0,1,0.5,4,periodic_est,2,,fast,0.0,0.0,100.0,38.7,40.0,0.0,0.0,0.0,10.08,3.034,0.014,13.39,,24.0,25.6,65.47±0.00,57.42,75.09,48.61,77.99,0.0,106.0
+RT4_VNTraffic_B3_k2,realtime,1,1,0,1,0.5,4,periodic_est,2,,fast,0.0,66.7,33.3,115.1,120.0,0.0,0.0,1.496,3.762,2.802,0.043,14.41,,12.7,33.5,70.94±0.00,71.29,70.93,83.05,84.2,23.0,2066.0
+RT5_VNTraffic_B3_k2,realtime,1,1,0,1,0.5,5,periodic_est,2,,fast,0.0,66.7,33.3,143.5,150.0,0.0,0.0,1.477,2.989,2.805,0.036,14.44,37.02,26.6,56.1,71.01±0.00,71.34,71.02,83.1,84.24,23.0,2055.0

@@ -1,0 +1,31 @@
+{
+  "checked": 4,
+  "matched": 4,
+  "all_matched": true,
+  "details": [
+    {
+      "frame_idx": 0,
+      "ok": true,
+      "mae_exact": 1.534,
+      "mae_best_neighbor": 4.498
+    },
+    {
+      "frame_idx": 30,
+      "ok": true,
+      "mae_exact": 1.535,
+      "mae_best_neighbor": 4.339
+    },
+    {
+      "frame_idx": 120,
+      "ok": true,
+      "mae_exact": 1.538,
+      "mae_best_neighbor": 3.473
+    },
+    {
+      "frame_idx": 240,
+      "ok": true,
+      "mae_exact": 1.526,
+      "mae_best_neighbor": 4.397
+    }
+  ]
+}

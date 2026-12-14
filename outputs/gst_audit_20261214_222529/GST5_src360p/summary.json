@@ -1,0 +1,208 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 5,
+  "wall_s": 17.92,
+  "ticks": 2712,
+  "frames_total": 2550,
+  "frames_processed": 2329,
+  "frames_dropped": 221,
+  "drop_ratio": 0.0867,
+  "skip_ratio_of_processed": 0.666,
+  "detect_ratio_of_all": 0.3051,
+  "throughput_fps": 130.0,
+  "demand_fps": 150.0,
+  "det_busy_ratio": 0.933,
+  "batch_hist": {
+    "1": 322,
+    "2": 219,
+    "3": 6
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.189,
+    "est": 1.57,
+    "det": 7.179,
+    "track": 3.044,
+    "ipc": 0.12,
+    "tick": 0.049
+  },
+  "det_ms_per_batch": {
+    "1": 24.07,
+    "2": 39.49,
+    "3": 53.62
+  },
+  "det_infer_ms_per_batch": {
+    "1": 18.86,
+    "2": 33.93,
+    "3": 47.61
+  },
+  "det_pre_ms_per_batch": {
+    "1": 0.62,
+    "2": 0.79,
+    "3": 0.99
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.54,
+    "2": 4.72,
+    "3": 4.97
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "offset_s": 0.0,
+      "processed": 464,
+      "dropped": 46,
+      "skipped": 309,
+      "latency_ms_mean": 26.5,
+      "latency_ms_p95": 69.9,
+      "latency_ms_p99": 77.0,
+      "latency_ms_max": 92.0
+    },
+    {
+      "sid": 1,
+      "offset_s": 0.2,
+      "processed": 464,
+      "dropped": 46,
+      "skipped": 309,
+      "latency_ms_mean": 27.8,
+      "latency_ms_p95": 71.0,
+      "latency_ms_p99": 80.5,
+      "latency_ms_max": 88.1
+    },
+    {
+      "sid": 2,
+      "offset_s": 0.4,
+      "processed": 469,
+      "dropped": 41,
+      "skipped": 312,
+      "latency_ms_mean": 26.8,
+      "latency_ms_p95": 71.0,
+      "latency_ms_p99": 83.7,
+      "latency_ms_max": 86.1
+    },
+    {
+      "sid": 3,
+      "offset_s": 0.6,
+      "processed": 468,
+      "dropped": 42,
+      "skipped": 312,
+      "latency_ms_mean": 26.8,
+      "latency_ms_p95": 71.5,
+      "latency_ms_p99": 83.5,
+      "latency_ms_max": 88.8
+    },
+    {
+      "sid": 4,
+      "offset_s": 0.8,
+      "processed": 464,
+      "dropped": 46,
+      "skipped": 309,
+      "latency_ms_mean": 27.6,
+      "latency_ms_p95": 70.8,
+      "latency_ms_p99": 79.3,
+      "latency_ms_max": 87.7
+    }
+  ],
+  "latency_ms_mean": 27.1,
+  "latency_ms_p95": 70.8,
+  "latency_ms_p99": 82.7,
+  "latency_ms_max": 92.0,
+  "source_stats": [
+    {
+      "frames_read": 510,
+      "frames_overwritten": 509,
+      "decode_ms_mean": 33.212,
+      "pts_fallback_count": 0
+    },
+    {
+      "frames_read": 510,
+      "frames_overwritten": 509,
+      "decode_ms_mean": 33.207,
+      "pts_fallback_count": 0
+    },
+    {
+      "frames_read": 510,
+      "frames_overwritten": 509,
+      "decode_ms_mean": 33.216,
+      "pts_fallback_count": 0
+    },
+    {
+      "frames_read": 510,
+      "frames_overwritten": 509,
+      "decode_ms_mean": 33.212,
+      "pts_fallback_count": 0
+    },
+    {
+      "frames_read": 510,
+      "frames_overwritten": 509,
+      "decode_ms_mean": 33.216,
+      "pts_fallback_count": 0
+    }
+  ],
+  "pts_check": {
+    "checked": 4,
+    "matched": 4,
+    "all_matched": true
+  },
+  "frame_events_file": "frame_events.jsonl",
+  "frame_events_count": 2550,
+  "t_start_wall": 1797262007.4864125,
+  "t_end_wall": 1797262025.411961,
+  "decode_ms_per_frame": 33.21,
+  "tracker_process_startup_s": 0.593200730000035,
+  "tracker_worker_warmup_s": 0.008088773000054061,
+  "tracker_worker_ping_ms": {
+    "mean": 0.254,
+    "max": 0.342,
+    "per_stream": [
+      0.342,
+      0.246,
+      0.232,
+      0.226,
+      0.222
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      31.51,
+      30.0,
+      29.3,
+      29.98,
+      56.35
+    ],
+    "first_frame_latency_ms_max": 56.35,
+    "startup_dropped_first_5_per_stream": [
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "startup_dropped_first_5_total": 1
+  },
+  "tracker_worker_pids": [
+    3876,
+    3877,
+    3878,
+    3879,
+    3880
+  ],
+  "tracker_worker_exitcodes": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

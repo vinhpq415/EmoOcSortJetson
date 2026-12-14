@@ -178,14 +178,23 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
    - Theo cơ chế real-time trong `emo_ocsort/multistream.py`, một frame chỉ bị bỏ rơi khi frame `i+2` đã kịp đến trong lúc frame `i` chưa xử lý xong (`latency >= 2 × 33.33 ms = 66.67 ms` ở 30 FPS). Với `periodic_est k=2`, chỉ 1/3 frame là detect, còn 2 frame kế tiếp là skip (`~1.5 ms/frame`), nên miễn `latency_ms_max < 66.67 ms`, hàng đợi được xả sạch ngay trước frame `i+2`.
    - Đối chiếu `latency_ms_max` thực đo:
      - **4 luồng `VNTraffic` (`predecode` `RT4`):** `max = 39.0–39.6 ms` → biên an toàn rộng **`~27 ms`**.
-     - **4 luồng Live NVDEC (`GST4_base` / `GST4_src360p`):** `max = 50.6 ms` / `38.2 ms` → biên an toàn **`16.1 ms` / `28.5 ms`**.
-     - **5 luồng `VNTraffic` (`predecode` `RT5`):** `max = 61.0–63.4 ms` → biên an toàn **rất mỏng (chỉ còn `3.3–5.7 ms`)**; `0` drop là thật trên `predecode`, nhưng nếu chạy dài hơn hoặc bật decode live NVDEC ở 5 luồng có thể bắt đầu rơi frame khi có jitter `+5 ms`.
+     - **4 luồng Live NVDEC (`GST4_base` / `GST4_src360p`):** `max = 37.3–50.6 ms` / `38.2–41.3 ms` → biên an toàn **`16.1–29.4 ms` / `25.4–28.5 ms`**.
+     - **5 luồng `VNTraffic` (`predecode` `RT5`):** `max = 61.0–63.4 ms` → biên an toàn **mỏng (`3.3–5.7 ms`)**.
+     - **5 luồng Live NVDEC (`GST5_src360p`, `--source_hw 360 640`, TRT FP16, commit `afa35da`):** `0/2550` drop, `p95 = 41.8 ms`, `max = 48.4 ms` → biên an toàn mở rộng lên **`+18.3 ms`** nhờ chip VIC giảm tải copy/preprocess và nhịp phát PTS đều giữa 5 luồng.
 3. **Tách bạch nguyên nhân tăng `HOTA` qua 2 chặng giảm drop:**
    - **Chặng 1 — Giảm drop lớn (`41.47% → 7.99% → 0.10%`, Phase 5 → Phase 6 A1):** Đây là chặng giảm drop trực tiếp kéo `HOTA` tăng mạnh nhờ xóa bỏ sót `FN`: 4 luồng `VNTraffic` tăng `39.12 → 64.85 → 70.00` (`+25.73` rồi `+5.67` so với `proc0` `64.33`); 5 luồng `RT5` tăng `43.39 → 70.22` (`+26.83`).
    - **Chặng 2 — Xóa 2 frame drop khởi động (`0.10% → 0.00%`, Phase 6 → Phase 8 → Phase 9):** Xóa 2 frame drop đầu ở Phase 8 không tự làm tăng `HOTA` (thậm chí giảm nhẹ `70.00 → 69.53` do cả 4 luồng đồng pha và làm lộ đầy đủ Bug #1 `frame 4..9`); bước nhảy tiếp theo `+1.41` (`VNTraffic`) và `+6.04` (`AICC22`) ở Phase 9 đến từ sửa bug tracking (`det_frame_count`, `R4`, `AFD`).
-4. **Giới hạn kiểm toán của bộ artifact Phase 8–10 cũ & bản vá kiểm toán mới:**
-   - *Giới hạn đã ghi nhận:* (i) `config.json` của `GST4_base`/`GST4_src360p` ghi `frames_per_stream: 500` (lấy từ `seq_length` trong `sequences.json`) dù video thật & `summary.json` đều đọc/xử lý đủ `510/510` frame mỗi luồng; (ii) `frame_events.jsonl` bị loại khỏi Git theo `.gitignore` nên không thể đọc lại từng dòng sự kiện trong repo.
-   - *Bản vá kiểm toán đã bổ sung vào mã nguồn (áp dụng cho mọi lượt chạy tiếp theo):* giữ `drop_ratio` không làm tròn sớm và luôn in kèm số nguyên `frames_dropped`; probe số frame video thực đối chiếu với số frame đọc tới EOF để gắn trạng thái tin cậy `denominator.status`; xuất khoảng frame thiếu 1-based bao gồm đầu/giữa/cuối (`unprocessed_frame_ranges`, `max_frame_gap`); và tách rõ `source_missing` khỏi `processing_dropped` cùng `unread_frames_overwritten` vs `latest_slot_updates`.
+4. **Nghiệm thu bản vá kiểm toán trên Jetson Orin AGX (commit `afa35da`, nhánh `results/orin-audit-afa35da`, TensorRT FP16):**
+   - Bản vá kiểm toán (`5255b98` + `afa35da`, 27/27 unit tests pure-Python pass) đã xử lý triệt để các giới hạn của artifact cũ: giữ nguyên `frames_dropped` & `drop_ratio` không làm tròn sớm, kiểm định mẫu số (`denominator.status`), tách `source_missing` vs `processing_dropped` trong phạm vi `[1, expected_n]`, phân biệt `unread_frames_overwritten` (đã sửa từ `509` về đúng `0`) với `latest_slot_updates`, và kiểm tra độ tin cậy chỉ số PTS (`pts_reliable`, `duplicate_idx_dropped`, `frame_index_reliable`).
+   - **Kết quả kiểm toán thực đo trên Jetson Orin AGX (`outputs/gst_audit_trt_20261214_224057/`):**
+
+| Kịch bản (`gst_file`, TRT FP16, `afa35da`) | `frames_dropped` | `src_miss` / `proc_drop` | `max_gap` | `unread_ovr` / `slot_upd` | `idx_ok` / `pts_check` | `denom_status` (`reliable`) | `p95` / `max` (ms) | FPS | HOTA |
+|---|---:|---:|---:|---:|---|---|---:|---:|---:|
+| **`GST4_base`** (4×30 FPS, 1080p) | **0 / 2040** | 0 / 0 | **0** | **0** / 509 | **1** / 4/4 | `verified_with_metadata_warning` (`True`*) | 30.2 / **37.3** | 114.0 | **70.93** |
+| **`GST4_src360p`** (4×30 FPS, VIC 360p) | **0 / 2040** | 0 / 0 | **0** | **0** / 509 | **1** / 4/4 | `verified_with_metadata_warning` (`True`*) | 35.2 / **41.3** | 114.1 | **70.93** |
+| **`GST5_src360p`** (5×30 FPS, VIC 360p) | **0 / 2550** | 0 / 0 | **0** | **0** / 509 | **1** / 4/4 | `verified_with_metadata_warning` (`True`*) | **41.8** / **48.4** | **142.3** | **70.94** |
+
+   *\*Cảnh báo metadata duy nhất là `seq_length_metadata(500)!=expected_frames(510)` do file `sequences.json` ghi `500` trong khi video thật `probed_video_frames = actual_frames_read = observed_frames = 510` trên mọi luồng (`pts_fallback = 0`, `duplicate_idx_dropped = 0`).*
 
 ---
 
@@ -201,6 +210,7 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 | `RT4_AICC22` | P10 | 0.391 | 16.5% | 4709 | 1968 | 15.99 W | 1.63 W | 4.53 W | 22.15 W | 50.2 | 0 |
 | `GST4_base` (live) | P10 | 0.505 | 27.7% | 4302 | 1606 | 16.95 W | 3.51 W | 5.62 W | 26.08 W | 48.6 | 0 |
 | **`GST4_src360p` (live)** | **P10** | 0.517 | **18.4%** | **4173** | **1469** | **16.62 W** | **2.93 W** | **5.12 W** | **24.67 W** | 49.1 | **0** |
+| **`GST5_src360p` (live, 5ch)** | **P10 (`afa35da`)** | **0.590** | **18.9%** | **4447** | **1546** | **19.39 W** | **3.20 W** | **5.51 W** | **28.10 W** | **52.0** | **0** |
 
 ---
 
@@ -248,6 +258,7 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 - **5 luồng 30 FPS (`VNTraffic` — `predecode`):** `0/2550` (`0.00%`) drop, `143.5 FPS`, `first_lat 49.75 ms`, `p95 55.7 ms` (`max 61.0 ms`, biên an toàn mỏng `~5.7 ms` so với ngưỡng `66.67 ms`), **`HOTA 71.01`**, `MOTA 83.10`, `IDF1 84.24`, `~26.1 W`, `Tj 50.5 °C`.
 - **4 luồng 10 FPS (`AICC22-Custom` — `predecode`):** `0/800` (`0.00%`) drop, `38.7 FPS`, `first_lat 22.99 ms`, `p95 25.5 ms` (`max 26.7 ms`), **`HOTA 65.47`**, `AssA 75.09`, **`IDSW 0`**, `~22.2 W`, `Tj 50.2 °C`.
 - **4 luồng 30 FPS nguồn Live NVDEC (`VNTraffic` — `gst_file --source_hw 360 640`):** `0/2040` (`0.00%`) drop, `pts_check 4/4`, `114.2 FPS`, `first_lat 20.11 ms`, **`p95 26.9 ms`** (worst-stream `28.9 ms`, `max 38.2 ms`), **`HOTA 70.93`**, CPU `18.4%`, `~24.7 W`, PSS `1469 MB`.
+- **5 luồng 30 FPS nguồn Live NVDEC (`VNTraffic` — `gst_file --source_hw 360 640`, kiểm toán `afa35da`):** `0/2550` (`0.00%`) drop (`src_missing=0`, `proc_dropped=0`, `max_gap=0`, `idx_ok=1`, `pts_check 4/4`), **`142.3 FPS`**, `first_lat 20.96 ms`, **`p95 41.8 ms`** (`max 48.4 ms`, biên an toàn **`+18.3 ms`**), **`HOTA 70.94`**, `det_busy 0.590`, CPU `18.9%`, `~28.1 W`, PSS `1546 MB`, `Tj 52.0 °C`.
 
 ---
 
@@ -255,6 +266,6 @@ Trước khi chốt cấu hình Production ở Phase 8, Phase 7 đã thực hi�
 1. **Hoàn thiện trọn vẹn chuỗi tối ưu Hệ thống → Thuật toán → Đường ống nguồn Live (Phase 8 → 9 → 10):**
    - **Phase 8** chốt kiến trúc real-time ổn định (`0.00%` drop ở 4–5 luồng, xoá sạch cold-start spike `122 ms`).
    - **Phase 9** giải quyết dứt điểm các lỗi tracking (`det_frame_count`, `render_tracks_video`) và bài toán đa FPS (`AFD` + `R4`), nâng `HOTA` lên `70.94–71.01` (`VNTraffic`) và `65.47` (`AICC22`, `+6.04` điểm, `IDSW=0`).
-   - **Phase 10** giải quyết triệt để nút thắt băng thông khi chạy nguồn video thật GStreamer/NVDEC: `--source_hw 360 640` kéo `p95` live giảm **36.7%** (`42.5 → 26.9 ms`), giảm **33.5%** tải CPU và **`1.41 W`** điện năng mà giữ nguyên chất lượng tracking (`ΔHOTA = -0.01`).
-2. **Độ tin cậy vận hành cao:** Toàn bộ cổng kiểm định không hồi quy (`jetson_final_smoke.sh`) PASS 100%, `0` tiến trình mồ côi, `0` thermal throttling (`Tj <= 50.5 °C`), GPU mới sử dụng `~40–52%` công suất.
+   - **Phase 10** giải quyết triệt để nút thắt băng thông khi chạy nguồn video thật GStreamer/NVDEC: `--source_hw 360 640` kéo `p95` live 4 luồng giảm **36.7%** (`42.5 → 26.9 ms`), giảm **33.5%** tải CPU và **`1.41 W`** điện năng mà giữ nguyên chất lượng tracking (`ΔHOTA = -0.01`); đồng thời mở rộng thành công sang **5 luồng live 30 FPS (`GST5_src360p`)** vẫn đạt **`0/2550` drop**, `p95 = 41.8 ms` (`max = 48.4 ms`), `HOTA = 70.94`, đã kiểm toán đầy đủ qua bản vá `afa35da`.
+2. **Độ tin cậy vận hành cao:** Toàn bộ cổng kiểm định không hồi quy (`jetson_final_smoke.sh`) và kiểm toán live (`gst_audit_trt`, `denom_status = verified_with_metadata_warning`, `idx_ok = 1`, `unread_overwritten = 0`) PASS 100%, `0` tiến trình mồ côi, `0` thermal throttling (`Tj <= 52.0 °C`), GPU mới sử dụng `~39–59%` công suất.
 3. **Hướng phát triển tiếp theo (Phase sau — đã hoãn có chủ đích):** Nút thắt duy nhất còn lại là `DetA = 57.42` đối với vật thể nhỏ ở xa trên `AICC22-Custom` (do dùng `YOLOv5x` pretrained COCO). Khi có nhu cầu nâng tiếp `HOTA` trên tập camera góc rộng/xe máy Việt Nam, hướng đi đúng đắn là **fine-tune `YOLOv8m/l` hoặc `YOLO11m/l` trực tiếp ở `384×640`** trên dữ liệu giao thông Việt Nam và export lại 5 TensorRT engines `b1..b5`.

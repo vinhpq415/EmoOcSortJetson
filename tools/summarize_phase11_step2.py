@@ -40,6 +40,7 @@ def _load_exp(exp_dir):
     sb = summ.get("stage_breakdown_ms", {})
     sb_pf = sb.get("per_processed_frame", {})
     sb_pb = sb.get("per_detect_batch", {})
+    disp_st = summ.get("display_stats") or {}
     # Compute p50 if available in per_stream or fallback to latency_ms_mean
     lat_mean = summ.get("latency_ms_mean")
     lat_p95 = summ.get("latency_ms_p95")
@@ -88,6 +89,8 @@ def _load_exp(exp_dir):
         "ocsort_pb_ms": sb_pb.get("ocsort_ms", 0.0),
         "display_pb_ms": sb_pb.get("display_ms", 0.0),
         "total_pb_ms": sb_pb.get("total_sequential_ms", 0.0),
+        "display_bg_ms": disp_st.get("bg_render_ms_mean"),
+        "display_async": disp_st.get("async_display"),
     }
 
 
@@ -97,6 +100,18 @@ def _mermaid_block(row):
         if row["source"] == "cv_file"
         else f"Source: {row['source']} (RAM)"
     )
+    disp_note = (
+        f"Display thread (async 30Hz): **{_fmt(row['display_bg_ms'])} ms/frame**"
+        if row.get("display_async") and row.get("display_bg_ms") is not None
+        else ""
+    )
+    tail = (
+        f"Tổng chuỗi chính (detect tick): **{_fmt(row['total_pb_ms'])} ms** "
+        f"| Trung bình trên mỗi frame xử lý: **{_fmt(row['total_pf_ms'])} ms/frame** "
+        f"| `e2e p95`: **{_fmt(row['lat_p95_ms'], 1)} ms** | `batch_hist`: `{row['batch_hist']}`."
+    )
+    if disp_note:
+        tail += f" ({disp_note})"
     return "\n".join([
         f"### Pipeline Nối tiếp — `{row['exp']}` ({src_note}, per-detect-tick / per-processed-frame)",
         "",
@@ -109,9 +124,7 @@ def _mermaid_block(row):
         f' --> DISP["5. Display 2x2\\n{_fmt(row["display_pb_ms"])} ms/batch\\n({_fmt(row["display_pf_ms"])} ms/f)"]',
         "```",
         "",
-        f"Tổng chuỗi nối tiếp (detect tick): **{_fmt(row['total_pb_ms'])} ms** "
-        f"| Trung bình trên mỗi frame xử lý: **{_fmt(row['total_pf_ms'])} ms/frame** "
-        f"| `e2e p95`: **{_fmt(row['lat_p95_ms'], 1)} ms** | `batch_hist`: `{row['batch_hist']}`.",
+        tail,
         "",
     ])
 

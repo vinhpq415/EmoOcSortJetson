@@ -836,6 +836,8 @@ class MultiStreamRunner:
         out["latency_ms_max"] = round(float(np.max(all_latency)), 1) if all_latency else None
         if self._has_sources:
             out["source_stats"] = source_stats_list
+        if self.display_sink is not None and hasattr(self.display_sink, "stats"):
+            out["display_stats"] = self.display_sink.stats()
         if self.record_frame_events and self.mode == "realtime":
             out["frame_events"] = self.frame_events
         return out

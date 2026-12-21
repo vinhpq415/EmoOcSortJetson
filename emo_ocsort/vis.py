@@ -1,5 +1,7 @@
 """Draw tracks for visual inspection videos and multi-stream tiled display."""
 import math
+import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -40,16 +42,24 @@ class VideoSink:
 
 
 class TiledDisplaySink:
-    """Compose N camera streams into a grid (2x2 for 4 streams) with track overlays."""
+    """Compose N camera streams into a grid (2x2 for 4 streams) with track overlays.
+
+    When async_display=True (default), update_tile() and present() only update the latest
+    per-stream slot (non-blocking, drop-oldest) while a dedicated background thread renders
+    tiles, composes the 2x2 canvas, and writes/shows frames at ~fps Hz so display never
+    blocks real-time tracking.
+    """
 
     def __init__(self, n_streams=4, tile_hw=(540, 960), fps=30.0, show_gui=False,
-                 save_path=None, seq_names=None, window_name="EMO-OC-SORT Phase 11 (2x2)"):
+                 save_path=None, seq_names=None, window_name="EMO-OC-SORT Phase 11 (2x2)",
+                 async_display=True):
         self.n_streams = max(1, int(n_streams))
         self.tile_h, self.tile_w = int(tile_hw[0]), int(tile_hw[1])
-        self.fps = float(fps)
+        self.fps = max(1.0, float(fps))
         self.show_gui = bool(show_gui)
         self.save_path = str(save_path) if save_path is not None else None
         self.window_name = window_name
+        self.async_display = bool(async_display)
         self.seq_names = (
             list(seq_names)
             if seq_names is not None and len(seq_names) == self.n_streams
@@ -72,7 +82,22 @@ class TiledDisplaySink:
                 (self.canvas_w, self.canvas_h),
             )
         self.frames_presented = 0
+        self.frames_enqueued = 0
+        self.frames_display_dropped = 0
+        self._bg_render_ms = []
         self._closed = False
+        self._lock = threading.Lock()
+        self._pending = [None] * self.n_streams
+        self._dirty = False
+        self._stop = False
+        self._wakeup = threading.Event()
+        self._stop_event = threading.Event()
+        self._thread = None
+        if self.async_display:
+            self._thread = threading.Thread(
+                target=self._worker_loop, name="emo-display", daemon=True
+            )
+            self._thread.start()
 
     def _make_placeholder(self, sid):
         tile = np.zeros((self.tile_h, self.tile_w, 3), dtype=np.uint8)
@@ -80,9 +105,7 @@ class TiledDisplaySink:
         cv2.putText(tile, label, (24, self.tile_h // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (180, 180, 180), 2)
         return tile
 
-    def update_tile(self, sid, frame, tracks, fid=None, skipped=False, orig_hw=None):
-        if frame is None or sid < 0 or sid >= self.n_streams:
-            return
+    def _render_tile(self, sid, frame, tracks, fid=None, skipped=False, orig_hw=None):
         fh, fw = frame.shape[:2]
         if orig_hw is not None:
             oh, ow = int(orig_hw[0]), int(orig_hw[1])
@@ -110,7 +133,7 @@ class TiledDisplaySink:
         cv2.putText(tile, header, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
         self._tiles[sid] = tile
 
-    def present(self):
+    def _compose_and_output(self):
         for i in range(self.n_streams):
             r = i // self.cols
             c = i % self.cols
@@ -125,10 +148,81 @@ class TiledDisplaySink:
         self.frames_presented += 1
         return self._canvas
 
+    def _drain_and_render(self):
+        with self._lock:
+            if not self._dirty:
+                return False
+            batch = self._pending
+            self._pending = [None] * self.n_streams
+            self._dirty = False
+        t0 = time.perf_counter()
+        for sid, item in enumerate(batch):
+            if item is not None:
+                frame, tracks, fid, skipped, orig_hw = item
+                self._render_tile(sid, frame, tracks, fid=fid, skipped=skipped, orig_hw=orig_hw)
+        self._compose_and_output()
+        self._bg_render_ms.append(1e3 * (time.perf_counter() - t0))
+        return True
+
+    def _worker_loop(self):
+        period = 1.0 / self.fps
+        while True:
+            self._wakeup.wait(timeout=period)
+            self._wakeup.clear()
+            t_start = time.perf_counter()
+            rendered = self._drain_and_render()
+            if self._stop:
+                break
+            if rendered:
+                rem = period - (time.perf_counter() - t_start)
+                if rem > 0.001:
+                    self._stop_event.wait(timeout=rem)
+
+    def update_tile(self, sid, frame, tracks, fid=None, skipped=False, orig_hw=None):
+        if frame is None or sid < 0 or sid >= self.n_streams or self._closed:
+            return
+        if not self.async_display:
+            self._render_tile(sid, frame, tracks, fid=fid, skipped=skipped, orig_hw=orig_hw)
+            return
+        # Store lightweight copy of tracks + reference to frame (non-blocking, drop-oldest).
+        tracks_copy = [tuple(t) for t in tracks] if tracks is not None else []
+        with self._lock:
+            if self._pending[sid] is not None:
+                self.frames_display_dropped += 1
+            self._pending[sid] = (frame, tracks_copy, fid, skipped, orig_hw)
+            self._dirty = True
+            self.frames_enqueued += 1
+
+    def present(self):
+        if self._closed:
+            return self._canvas
+        if not self.async_display:
+            return self._compose_and_output()
+        self._wakeup.set()
+        return self._canvas
+
+    def stats(self):
+        return {
+            "async_display": self.async_display,
+            "frames_enqueued": int(self.frames_enqueued),
+            "frames_presented": int(self.frames_presented),
+            "frames_display_dropped": int(self.frames_display_dropped),
+            "bg_render_ms_mean": round(float(np.mean(self._bg_render_ms)), 2) if self._bg_render_ms else 0.0,
+            "bg_render_ms_p95": round(float(np.percentile(self._bg_render_ms, 95)), 2) if self._bg_render_ms else 0.0,
+        }
+
     def close(self):
         if self._closed:
             return
         self._closed = True
+        if self._thread is not None:
+            self._stop = True
+            self._stop_event.set()
+            self._wakeup.set()
+            self._thread.join(timeout=5.0)
+            self._thread = None
+            # Flush any final pending update so short runs always write >= 1 valid tiled frame.
+            self._drain_and_render()
         if self._writer is not None:
             self._writer.release()
             self._writer = None

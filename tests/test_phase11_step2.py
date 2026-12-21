@@ -155,7 +155,10 @@ class TestPhase11Step2(unittest.TestCase):
             ).run()
             summ = runner.summary()
             self.assertIn("display", summ["ms_per_processed_frame"])
-            self.assertGreater(summ["ms_per_processed_frame"]["display"], 0.0)
+            self.assertGreaterEqual(summ["ms_per_processed_frame"]["display"], 0.0)
+            self.assertIn("display_stats", summ)
+            self.assertTrue(summ["display_stats"]["async_display"])
+            self.assertGreaterEqual(summ["display_stats"]["frames_presented"], 1)
             sb = summ["stage_breakdown_ms"]["per_detect_batch"]
             for key in ("preprocess_ms", "inference_ms", "postprocess_ms", "ocsort_ms", "display_ms", "total_sequential_ms"):
                 self.assertIn(key, sb)

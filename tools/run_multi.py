@@ -141,6 +141,10 @@ def parse():
                     help="show live 2x2 tiled OpenCV display window (default 0)")
     ap.add_argument("--save_tiled_video", default=None,
                     help="optional output MP4 path for 2x2 tiled display sink (works headless over SSH)")
+    ap.add_argument("--display_backend", choices=["auto", "gst", "opencv"], default="auto",
+                    help="display/writer backend for TiledDisplaySink: auto (GStreamer NVENC/sink with OpenCV fallback), gst, or opencv")
+    ap.add_argument("--tile_hw", type=int, nargs=2, default=None,
+                    help="per-tile H W for TiledDisplaySink (default: 540 960; set 360 640 to match --source_hw 360 640)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -352,19 +356,25 @@ def run_experiment(a, tracker_pool=None):
         jetson_clocks_status = _command_state(["jetson_clocks", "--show"])
     show_display = bool(getattr(a, "display", 0))
     save_tiled_video = getattr(a, "save_tiled_video", None)
+    display_backend = getattr(a, "display_backend", "auto")
+    raw_tile_hw = getattr(a, "tile_hw", None)
+    tile_hw = (int(raw_tile_hw[0]), int(raw_tile_hw[1])) if raw_tile_hw is not None else (540, 960)
     display_sink = None
     if show_display or save_tiled_video:
         from emo_ocsort.vis import TiledDisplaySink
         display_sink = TiledDisplaySink(
             n_streams=a.streams,
+            tile_hw=tile_hw,
             fps=fps,
             show_gui=show_display,
             save_path=save_tiled_video,
             seq_names=seqs,
+            backend=display_backend,
         )
     config = {"exp": a.exp, "seq": seqs[0], "seqs": seqs, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
               "source": a.source, "fps": fps, "fps_per_stream": fps_list,
               "display": show_display, "save_tiled_video": str(save_tiled_video) if save_tiled_video else None,
+              "display_backend": display_backend, "tile_hw": list(tile_hw),
               "frames_per_stream": len(frames) if frames is not None else expected_seq_frames,
               "source_frames_count": source_frames_count,
               "frame_count_metadata": {

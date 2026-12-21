@@ -39,8 +39,10 @@ def predecode(path, max_frames=None):
 
 
 class Stream:
-    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg, tracker=None, source=None):
+    def __init__(self, sid, frames, fps, offset_s, tracker_cfg, policy_cfg, tracker=None, source=None,
+                 seq_name=None):
         self.sid, self.frames, self.fps, self.offset_s = sid, frames, fps, offset_s
+        self.seq_name = seq_name
         self.source = source
         self._n = len(frames) if frames is not None else 0
         self._frame_cache = {}
@@ -93,7 +95,8 @@ class Stream:
 class MultiStreamRunner:
     def __init__(self, frames, fps, n_streams, offsets_s, detector, tracker_cfg, policy_cfg, mode="realtime",
                  async_gpu=False, closed_form_advance=True, tracker_procs=False, remote_trackers=None,
-                 record_frame_events=False, sources=None):
+                 record_frame_events=False, sources=None, frames_per_stream=None, fps_per_stream=None,
+                 seq_names=None, display_sink=None):
         if mode not in ("offline", "realtime"):
             raise ValueError("mode must be offline or realtime")
         if tracker_procs and not async_gpu:
@@ -105,11 +108,19 @@ class MultiStreamRunner:
                 raise ValueError("sources must contain one source per stream")
             if mode != "realtime":
                 raise ValueError("live sources require mode='realtime'")
-        self.mode, self.detector, self.fps = mode, detector, fps
+        if frames_per_stream is not None and len(frames_per_stream) != n_streams:
+            raise ValueError("frames_per_stream must contain one frame list per stream")
+        if fps_per_stream is not None and len(fps_per_stream) != n_streams:
+            raise ValueError("fps_per_stream must contain one fps value per stream")
+        if seq_names is not None and len(seq_names) != n_streams:
+            raise ValueError("seq_names must contain one sequence name per stream")
+        self.mode, self.detector = mode, detector
+        self.fps = float(fps_per_stream[0]) if fps_per_stream is not None else fps
         self.async_gpu, self.closed_form = async_gpu, closed_form_advance
         self.tracker_procs = bool(tracker_procs)
         self.record_frame_events = bool(record_frame_events)
         self._has_sources = sources is not None
+        self.display_sink = display_sink
         self._tracker_pool = None
         self._owns_tracker_pool = False
         if self.tracker_procs and remote_trackers is None:
@@ -122,10 +133,20 @@ class MultiStreamRunner:
             remote_trackers = remote_trackers.trackers
         if self.tracker_procs and len(remote_trackers) != n_streams:
             raise ValueError("remote_trackers must contain one worker per stream")
-        self.streams = [Stream(i, frames, fps, offsets_s[i], tracker_cfg, policy_cfg,
-                               tracker=remote_trackers[i] if self.tracker_procs else None,
-                               source=sources[i] if sources is not None else None)
-                        for i in range(n_streams)]
+        self.streams = [
+            Stream(
+                i,
+                frames_per_stream[i] if frames_per_stream is not None else frames,
+                float(fps_per_stream[i]) if fps_per_stream is not None else fps,
+                offsets_s[i],
+                tracker_cfg,
+                policy_cfg,
+                tracker=remote_trackers[i] if self.tracker_procs else None,
+                source=sources[i] if sources is not None else None,
+                seq_name=seq_names[i] if seq_names is not None else None,
+            )
+            for i in range(n_streams)
+        ]
         self.ticks = []
         self.frame_events = []
         self._det_executor = None
@@ -162,7 +183,7 @@ class MultiStreamRunner:
         self._runtime_warmed = False
 
     def close(self):
-        """Release async worker executor, pipes, owned tracker processes, and live sources."""
+        """Release async worker executor, pipes, owned tracker processes, live sources, and display sink."""
         self._close_async_runtime()
         if self._owns_tracker_pool and self._tracker_pool is not None:
             self._tracker_pool.close()
@@ -170,6 +191,8 @@ class MultiStreamRunner:
             for s in self.streams:
                 if s.source is not None:
                     s.source.close()
+        if self.display_sink is not None:
+            self.display_sink.close()
 
     def warmup_runtime(self, warmup_hw=None, batch_sizes=None, iters=1):
         """Pre-create the async detector worker thread/pipe and warm up detector state inside it before t0."""
@@ -220,7 +243,7 @@ class MultiStreamRunner:
         rec = {"n_streams": len(items), "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
                "est_ms": 0.0, "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
                "det_post_ms": 0.0, "track_ms": 0.0,
-               "ipc_ms": 0.0, "batch": 0}
+               "ipc_ms": 0.0, "display_ms": 0.0, "batch": 0}
         to_detect, to_skip = [], []
         for s, idx, gap in items:
             if gap:
@@ -257,6 +280,10 @@ class MultiStreamRunner:
                 tracks = s.tracker.update(d, s.get_orig_hw(idx))
                 rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                 self._finish(s, idx, tracks, False, info, rec, now_fn)
+        if self.display_sink is not None and items:
+            t_disp = time.perf_counter()
+            self.display_sink.present()
+            rec["display_ms"] += 1e3 * (time.perf_counter() - t_disp)
         rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
         return rec
 
@@ -270,9 +297,14 @@ class MultiStreamRunner:
 
     def _finish(self, s, idx, tracks, skipped, info, rec, now_fn):
         frame = s.get_frame(idx)
+        orig_hw = s.get_orig_hw(idx)
         rec["decision_ms"] += s.policy.commit(frame, skipped)
         s.last = idx
         s.emit(idx, tracks)
+        if self.display_sink is not None:
+            t_disp = time.perf_counter()
+            self.display_sink.update_tile(s.sid, frame, tracks, fid=idx + 1, skipped=skipped, orig_hw=orig_hw)
+            rec["display_ms"] = rec.get("display_ms", 0.0) + 1e3 * (time.perf_counter() - t_disp)
         if s.source is not None:
             arrival = s._frame_arrivals.pop(idx, s.offset_s + idx / s.fps)
             s._frame_cache.pop(idx, None)
@@ -343,7 +375,7 @@ class MultiStreamRunner:
                            "det_pre_ms": det_timing.get("pre_ms", 0.0),
                            "det_infer_ms": det_timing.get("infer_ms", 0.0),
                            "det_post_ms": det_timing.get("post_ms", 0.0), "track_ms": 0.0,
-                           "ipc_ms": 0.0, "batch": len(inflight[1])}
+                           "ipc_ms": 0.0, "display_ms": 0.0, "batch": len(inflight[1])}
                     t0 = time.perf_counter()
                     for (s, idx, info), d in zip(inflight[1], dets):
                         tt = time.perf_counter()
@@ -351,6 +383,10 @@ class MultiStreamRunner:
                         rec["track_ms"] += 1e3 * (time.perf_counter() - tt)
                         self._finish(s, idx, tracks, False, info, rec, now)
                         busy.discard(s.sid)
+                    if self.display_sink is not None and inflight[1]:
+                        t_disp = time.perf_counter()
+                        self.display_sink.present()
+                        rec["display_ms"] += 1e3 * (time.perf_counter() - t_disp)
                     rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
                     self.ticks.append(rec)
                     inflight, worked = None, True
@@ -358,8 +394,9 @@ class MultiStreamRunner:
                 t = now()
                 rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0, "est_ms": 0.0,
                        "det_ms": 0.0, "det_pre_ms": 0.0, "det_infer_ms": 0.0,
-                       "det_post_ms": 0.0, "track_ms": 0.0, "ipc_ms": 0.0, "batch": 0}
+                       "det_post_ms": 0.0, "track_ms": 0.0, "ipc_ms": 0.0, "display_ms": 0.0, "batch": 0}
                 t0 = time.perf_counter()
+                skipped_any = False
                 for s in self.streams:
                     if s.sid in busy:
                         continue
@@ -383,9 +420,14 @@ class MultiStreamRunner:
                         tracks = s.tracker.skip()
                         rec["est_ms"] += 1e3 * (time.perf_counter() - te)
                         self._finish(s, idx, tracks, True, info, rec, now)
+                        skipped_any = True
                     else:
                         pending.append((s, idx, info))
                         busy.add(s.sid)
+                if self.display_sink is not None and skipped_any:
+                    t_disp = time.perf_counter()
+                    self.display_sink.present()
+                    rec["display_ms"] += 1e3 * (time.perf_counter() - t_disp)
                 if rec["n_streams"]:
                     rec["tick_ms"] = 1e3 * (time.perf_counter() - t0)
                     self.ticks.append(rec)
@@ -458,7 +500,7 @@ class MultiStreamRunner:
                                "det_pre_ms": det_timing.get("pre_ms", 0.0),
                                "det_infer_ms": det_timing.get("infer_ms", 0.0),
                                "det_post_ms": det_timing.get("post_ms", 0.0),
-                               "track_ms": 0.0, "ipc_ms": 0.0,
+                               "track_ms": 0.0, "ipc_ms": 0.0, "display_ms": 0.0,
                                "batch": len(states), "tick_ms": 0.0}
                     self.ticks.append(det_rec)
                     for state, det in zip(states, dets):
@@ -470,6 +512,7 @@ class MultiStreamRunner:
                     inflight, worked = None, True
 
                 # Consume tracker acknowledgements without blocking the event loop.
+                last_finished_rec = None
                 for s in self.streams:
                     for req_id, command, tracks, parts, ipc_ms, completed_s in s.tracker.poll_results():
                         state = active.get(s.sid)
@@ -487,8 +530,15 @@ class MultiStreamRunner:
                             completed_now = (lambda value=completed_s: value) if completed_s is not None else now
                             self._finish(s, state["idx"], tracks, state["skipped"],
                                          state["info"], rec, completed_now)
+                            last_finished_rec = rec
                             active.pop(s.sid)
                             busy.discard(s.sid)
+                if self.display_sink is not None and last_finished_rec is not None:
+                    t_disp = time.perf_counter()
+                    self.display_sink.present()
+                    last_finished_rec["display_ms"] = last_finished_rec.get("display_ms", 0.0) + (
+                        1e3 * (time.perf_counter() - t_disp)
+                    )
 
                 # Each stream keeps ordered commands in its own pipe. A busy worker
                 # blocks only that stream; other streams can continue and form a new batch.
@@ -496,7 +546,7 @@ class MultiStreamRunner:
                 rec = {"n_streams": 0, "dropped": 0, "decision_ms": 0.0, "advance_ms": 0.0,
                        "est_ms": 0.0, "det_ms": 0.0, "det_pre_ms": 0.0,
                        "det_infer_ms": 0.0, "det_post_ms": 0.0, "track_ms": 0.0,
-                       "ipc_ms": 0.0, "batch": 0}
+                       "ipc_ms": 0.0, "display_ms": 0.0, "batch": 0}
                 t0 = time.perf_counter()
                 detect_states = []
                 for s in self.streams:
@@ -616,6 +666,8 @@ class MultiStreamRunner:
                 for s in self.streams:
                     if s.source is not None:
                         s.source.close()
+            if self.display_sink is not None:
+                self.display_sink.close()
         return self
 
     # ------------------------------------------------------------------ report
@@ -645,7 +697,8 @@ class MultiStreamRunner:
                                      max(self.wall_s * 1e3, 1e-9), 4),
             "batch_hist": {str(b): batches.count(b) for b in sorted(set(batches))},
             "ms_per_processed_frame": {k.replace("_ms", ""): sm(k) for k in
-                                       ("decision_ms", "advance_ms", "est_ms", "det_ms", "track_ms", "ipc_ms", "tick_ms")},
+                                       ("decision_ms", "advance_ms", "est_ms", "det_ms", "track_ms", "ipc_ms",
+                                        "display_ms", "tick_ms")},
             "det_ms_per_batch": {str(b): round(float(np.mean([r["det_ms"] for r in T if r["batch"] == b])), 2)
                                  for b in sorted(set(batches)) if b > 0},
             "det_infer_ms_per_batch": {str(b): round(float(np.mean([r["det_infer_ms"] for r in T if r["batch"] == b])), 2)
@@ -657,6 +710,52 @@ class MultiStreamRunner:
                                                                       if r["batch"] == b])), 2)
                                       for b in sorted(set(batches)) if b > 0},
             "per_stream": [],
+        }
+        det_ticks = [r for r in T if r.get("batch", 0) > 0]
+        n_det_ticks = len(det_ticks)
+        n_det_frames = max(n_proc - n_skip, 0)
+        per_frame_pre = sm("det_pre_ms")
+        per_frame_infer = sm("det_infer_ms")
+        per_frame_post = sm("det_post_ms")
+        per_frame_track = sm("track_ms")
+        per_frame_est = sm("est_ms")
+        per_frame_ocsort = round(sm("decision_ms") + sm("advance_ms") + per_frame_est + per_frame_track, 3)
+        per_frame_disp = sm("display_ms")
+        per_batch_pre = round(float(np.mean([r.get("det_pre_ms", 0.0) for r in det_ticks])), 3) if n_det_ticks else 0.0
+        per_batch_infer = round(float(np.mean([r.get("det_infer_ms", 0.0) for r in det_ticks])), 3) if n_det_ticks else 0.0
+        per_batch_post = round(float(np.mean([r.get("det_post_ms", 0.0) for r in det_ticks])), 3) if n_det_ticks else 0.0
+        per_det_track = round(float(np.sum([r.get("track_ms", 0.0) for r in T])) / max(n_det_frames, 1), 3) if n_det_frames else 0.0
+        per_skip_est = round(float(np.sum([r.get("est_ms", 0.0) for r in T])) / max(n_skip, 1), 3) if n_skip else 0.0
+        per_batch_ocsort = round(float(np.mean([
+            r.get("decision_ms", 0.0) + r.get("advance_ms", 0.0) + r.get("est_ms", 0.0) + r.get("track_ms", 0.0)
+            for r in det_ticks
+        ])), 3) if n_det_ticks else 0.0
+        per_batch_disp = round(float(np.mean([r.get("display_ms", 0.0) for r in det_ticks])), 3) if n_det_ticks else 0.0
+        out["stage_breakdown_ms"] = {
+            "per_processed_frame": {
+                "preprocess_ms": per_frame_pre,
+                "inference_ms": per_frame_infer,
+                "postprocess_ms": per_frame_post,
+                "ocsort_ms": per_frame_ocsort,
+                "ocsort_track_update_ms": per_frame_track,
+                "ocsort_kalman_skip_ms": per_frame_est,
+                "display_ms": per_frame_disp,
+                "total_sequential_ms": round(
+                    per_frame_pre + per_frame_infer + per_frame_post + per_frame_ocsort + per_frame_disp, 3
+                ),
+            },
+            "per_detect_batch": {
+                "preprocess_ms": per_batch_pre,
+                "inference_ms": per_batch_infer,
+                "postprocess_ms": per_batch_post,
+                "ocsort_ms": per_batch_ocsort,
+                "ocsort_track_update_per_det_frame_ms": per_det_track,
+                "ocsort_kalman_skip_per_skip_frame_ms": per_skip_est,
+                "display_ms": per_batch_disp,
+                "total_sequential_ms": round(
+                    per_batch_pre + per_batch_infer + per_batch_post + per_batch_ocsort + per_batch_disp, 3
+                ),
+            },
         }
         all_latency = []
         source_stats_list = []
@@ -699,7 +798,7 @@ class MultiStreamRunner:
             src_missing_vals.append(source_missing_s)
             proc_dropped_vals.append(processing_dropped_s)
             out["per_stream"].append({
-                "sid": s.sid, "offset_s": s.offset_s,
+                "sid": s.sid, "seq": s.seq_name, "offset_s": s.offset_s,
                 "expected_frames": expected_n,
                 "processed": len(s.log), "dropped": unproc_s, "unprocessed": unproc_s,
                 "source_missing": source_missing_s,

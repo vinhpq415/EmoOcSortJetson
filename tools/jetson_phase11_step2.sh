@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Phase 11 — Stage 1 (Step 2 & 3): 4 distinct videos (VNTraffic_p1..p4), manual offset 0.3s,
-# NO GStreamer (predecode realtime + cv_file realtime), with 2x2 TiledDisplaySink.
+# Phase 11 — Stage 1 (Step 2 & 3): 4 streams of full VNTraffic (510 frames, 17s @ 30 FPS),
+# manual offset 0.3s (0.0, 0.3, 0.6, 0.9), NO GStreamer (predecode realtime + cv_file realtime),
+# with non-blocking 30Hz 2x2 TiledDisplaySink.
 #
-# Runs 10 short experiments (~5.5s each):
+# Runs 10 experiments (~18s each):
 #   SEQ  (--async_gpu 0 --tracker_procs 0): predecode & cv_file x (k=3, k=2, k=0)
 #   ASYNC (--async_gpu 1 --tracker_procs 1): predecode & cv_file x (k=3, k=2)
-# Then summarizes results + generates sequential 5-stage pipeline diagrams.
+# Then summarizes results + generates sequential 5-stage pipeline diagrams + H.264 preview MP4s.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -37,12 +38,9 @@ if [[ "$SKIP_CLOCKS" != "1" ]] && command -v nvpmodel >/dev/null 2>&1; then
   export EMO_JETSON_CLOCKS_STATUS_FILE="$CLOCK_FILE"
 fi
 
-echo "=== [1/4] Ensure 4-way VNTraffic split & GT selfcheck ==="
-"$PY" tools/split_vntraffic_4way.py --skip_existing --verify --require_trackeval
-
 COMMON_ARGS=(
   --phase "$PHASE"
-  --seqs VNTraffic_p1 VNTraffic_p2 VNTraffic_p3 VNTraffic_p4
+  --seq VNTraffic
   --streams 4
   --offsets 0.0 0.3 0.6 0.9
   --mode realtime
@@ -60,7 +58,7 @@ run_case() {
     "$@"
 }
 
-echo "=== [2/4] Group SEQ: Strictly sequential baseline (--async_gpu 0 --tracker_procs 0) ==="
+echo "=== [1/4] Group SEQ: Strictly sequential baseline (--async_gpu 0 --tracker_procs 0) ==="
 run_case SEQ_PRE_k3 --source predecode --async_gpu 0 --tracker_procs 0 --policy periodic_est --k 3
 run_case SEQ_PRE_k2 --source predecode --async_gpu 0 --tracker_procs 0 --policy periodic_est --k 2
 run_case SEQ_PRE_k0 --source predecode --async_gpu 0 --tracker_procs 0 --policy none
@@ -69,12 +67,23 @@ run_case SEQ_CV_k3  --source cv_file   --async_gpu 0 --tracker_procs 0 --policy 
 run_case SEQ_CV_k2  --source cv_file   --async_gpu 0 --tracker_procs 0 --policy periodic_est --k 2
 run_case SEQ_CV_k0  --source cv_file   --async_gpu 0 --tracker_procs 0 --policy none
 
-echo "=== [3/4] Group ASYNC: Current repo default (--async_gpu 1 --tracker_procs 1) ==="
+echo "=== [2/4] Group ASYNC: Current repo default (--async_gpu 1 --tracker_procs 1) ==="
 run_case ASYNC_PRE_k3 --source predecode --async_gpu 1 --tracker_procs 1 --policy periodic_est --k 3
 run_case ASYNC_PRE_k2 --source predecode --async_gpu 1 --tracker_procs 1 --policy periodic_est --k 2
 
 run_case ASYNC_CV_k3  --source cv_file   --async_gpu 1 --tracker_procs 1 --policy periodic_est --k 3
 run_case ASYNC_CV_k2  --source cv_file   --async_gpu 1 --tracker_procs 1 --policy periodic_est --k 2
+
+echo "=== [3/4] Transcode preview videos (ASYNC_PRE_k3, ASYNC_CV_k3) to H.264 ==="
+if command -v ffmpeg >/dev/null 2>&1; then
+  for exp in ASYNC_PRE_k3 ASYNC_CV_k3; do
+    if [[ -f "$PHASE_DIR/$exp/tiled_2x2.mp4" ]]; then
+      ffmpeg -y -loglevel error -i "$PHASE_DIR/$exp/tiled_2x2.mp4" \
+        -c:v libx264 -crf 23 -pix_fmt yuv420p -movflags +faststart \
+        "$PHASE_DIR/$exp/tiled_2x2_h264.mp4"
+    fi
+  done
+fi
 
 echo "=== [4/4] Summarize Step 2 results & sequential pipeline diagrams ==="
 "$PY" tools/summarize_phase11_step2.py --dir "$PHASE_DIR"

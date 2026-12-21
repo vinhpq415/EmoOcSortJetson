@@ -54,6 +54,7 @@ def _load_exp(exp_dir):
             per_stream_hota.append(f"{seq_i}:{per_stream_met[key]['HOTA']:.2f}")
     return {
         "exp": exp_dir.name,
+        "seqs": cfg.get("seqs") or [cfg.get("seq", "-")],
         "source": cfg.get("source", "-"),
         "arch": arch,
         "k": k_val,
@@ -157,8 +158,16 @@ def summarize_dir(phase_dir):
         for r in ordered:
             w.writerow(r)
 
+    seq_title = "4 luồng"
+    if ordered:
+        seqs0 = ordered[0].get("seqs") or []
+        if seqs0 and len(set(seqs0)) == 1:
+            seq_title = f"{len(seqs0)} luồng `{seqs0[0]}`"
+        elif seqs0:
+            seq_title = f"{len(seqs0)} video (`{', '.join(seqs0)}`)"
+
     lines = [
-        "# Phase 11 — Bước 2 Summary (4 Video Khác nhau `VNTraffic_p1..p4`, Offset `0.3s`, Không GStreamer)",
+        f"# Phase 11 — Bước 2 Summary ({seq_title}, Offset `0.3s`, Không GStreamer)",
         "",
         "## 1. Bảng Tổng hợp Độ chính xác & Hiệu năng",
         "",

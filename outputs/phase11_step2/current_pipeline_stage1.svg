@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="680" viewBox="0 0 1440 680">
+  <defs>
+    <style>
+      .bg { fill: #FFFFFF; }
+      .title { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 12.5px; font-weight: 400; fill: #475569; }
+      .stage-hdr { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 12.5px; font-weight: 700; fill: #1E293B; }
+      .stage-sub { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 11px; font-weight: 400; fill: #64748B; }
+      .box-title { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 13.5px; font-weight: 600; fill: #0F172A; }
+      .box-sub { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 11px; font-weight: 400; fill: #475569; }
+      .warn-title { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #92400E; }
+      .warn-sub { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 10.8px; font-weight: 400; fill: #78350F; }
+      .edge-lbl { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 11px; font-weight: 600; fill: #1E293B; }
+      .legend-txt { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 11.5px; font-weight: 500; fill: #334155; }
+      .metric-bold { font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #0F172A; }
+
+      .grp { fill: #F8FAFC; stroke: #94A3B8; stroke-width: 1.5; stroke-dasharray: 5,4; rx: 10; }
+      .b-blue { fill: #EBF3FA; stroke: #2B5B84; stroke-width: 1.5; rx: 8; }
+      .b-green { fill: #EEF6F0; stroke: #2D6A4F; stroke-width: 1.5; rx: 8; }
+      .b-lav { fill: #F3F0FA; stroke: #5B4B8A; stroke-width: 1.5; rx: 8; }
+      .b-amber { fill: #FDF6E9; stroke: #B45309; stroke-width: 1.6; rx: 8; }
+      .strip { fill: #F8FAFC; stroke: #CBD5E1; stroke-width: 1.4; rx: 8; }
+
+      .line { fill: none; stroke: #334155; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .line-skip { fill: none; stroke: #5B4B8A; stroke-width: 1.8; stroke-dasharray: 6,4; stroke-linecap: round; stroke-linejoin: round; }
+      .pill { fill: #FFFFFF; stroke: #94A3B8; stroke-width: 1.1; rx: 4; }
+    </style>
+
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-skip" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#5B4B8A"/>
+    </marker>
+  </defs>
+
+  <!-- White Canvas -->
+  <rect class="bg" x="0" y="0" width="1440" height="680"/>
+
+  <!-- Header -->
+  <text class="title" x="720" y="34" text-anchor="middle">Kiến trúc Pipeline Tracking 4 Luồng Hiện Tại — Phase 11 Stage 1 (Chưa dùng GStreamer)</text>
+  <text class="subtitle" x="720" y="55" text-anchor="middle">Chế độ Bất đồng bộ (async_gpu=1, tracker_procs=1) trên Jetson Orin AGX • VNTraffic 4×30 FPS (113.8–114.2 FPS, Drop 0.0–0.2%, HOTA 70.0–72.7)</text>
+
+  <!-- ==================== COLUMN 1: VIDEO SOURCES ==================== -->
+  <rect class="grp" x="24" y="76" width="232" height="484"/>
+  <text class="stage-hdr" x="140" y="100" text-anchor="middle">1. NGUỒN &amp; DECODE (CPU)</text>
+  <text class="stage-sub" x="140" y="117" text-anchor="middle">CvFileSource / predecode</text>
+
+  <!-- 4 Stream boxes -->
+  <rect class="b-blue" x="40" y="136" width="200" height="62"/>
+  <text class="box-title" x="140" y="162" text-anchor="middle">Stream 0 (offset 0.0s)</text>
+  <text class="box-sub" x="140" y="182" text-anchor="middle">Reader Thread • Latest-Slot</text>
+
+  <rect class="b-blue" x="40" y="214" width="200" height="62"/>
+  <text class="box-title" x="140" y="240" text-anchor="middle">Stream 1 (offset 0.3s)</text>
+  <text class="box-sub" x="140" y="260" text-anchor="middle">Reader Thread • Latest-Slot</text>
+
+  <rect class="b-blue" x="40" y="292" width="200" height="62"/>
+  <text class="box-title" x="140" y="318" text-anchor="middle">Stream 2 (offset 0.6s)</text>
+  <text class="box-sub" x="140" y="338" text-anchor="middle">Reader Thread • Latest-Slot</text>
+
+  <rect class="b-blue" x="40" y="370" width="200" height="62"/>
+  <text class="box-title" x="140" y="396" text-anchor="middle">Stream 3 (offset 0.9s)</text>
+  <text class="box-sub" x="140" y="416" text-anchor="middle">Reader Thread • Latest-Slot</text>
+
+  <!-- CPU Bottleneck #1 -->
+  <rect class="b-amber" x="40" y="454" width="200" height="88"/>
+  <text class="warn-title" x="140" y="476" text-anchor="middle">Điểm nghẽn CPU #1</text>
+  <text class="warn-sub" x="140" y="496" text-anchor="middle">cv2.VideoCapture: ~5.5 ms/f</text>
+  <text class="warn-sub" x="140" y="514" text-anchor="middle">Mục tiêu Stage 2:</text>
+  <text class="warn-sub" x="140" y="530" text-anchor="middle">GStreamer NVDEC + nvvidconv</text>
+
+  <!-- ==================== COLUMN 2: SCHEDULER & EMO POLICY ==================== -->
+  <rect class="grp" x="298" y="76" width="232" height="484"/>
+  <text class="stage-hdr" x="414" y="100" text-anchor="middle">2. ĐIỀU PHỐI &amp; EMO SKIP</text>
+  <text class="stage-sub" x="414" y="117" text-anchor="middle">Main Loop (MultiStreamRunner)</text>
+
+  <rect class="b-lav" x="314" y="136" width="200" height="68"/>
+  <text class="box-title" x="414" y="164" text-anchor="middle">Lấy Frame &amp; Bù Rơi</text>
+  <text class="box-sub" x="414" y="184" text-anchor="middle">get_latest() • advance(gap)</text>
+
+  <rect class="b-lav" x="314" y="242" width="200" height="76"/>
+  <text class="box-title" x="414" y="272" text-anchor="middle">SkipPolicy.decide()</text>
+  <text class="box-sub" x="414" y="293" text-anchor="middle">periodic_est (k=2, 3) + AFD</text>
+
+  <rect class="b-lav" x="314" y="368" width="200" height="72"/>
+  <text class="box-title" x="414" y="397" text-anchor="middle">Nhánh Skip (Kalman)</text>
+  <text class="box-sub" x="414" y="418" text-anchor="middle">send_skip() / advance_skip()</text>
+
+  <!-- ==================== COLUMN 3: GPU DETECTOR THREAD ==================== -->
+  <rect class="grp" x="598" y="76" width="242" height="370"/>
+  <text class="stage-hdr" x="719" y="100" text-anchor="middle">3. GPU DETECTOR (ASYNC)</text>
+  <text class="stage-sub" x="719" y="117" text-anchor="middle">Thread emo-det • Batch B = 1..4</text>
+
+  <rect class="b-green" x="614" y="136" width="210" height="70"/>
+  <text class="box-title" x="719" y="164" text-anchor="middle">1. Preprocess (GPU)</text>
+  <text class="box-sub" x="719" y="185" text-anchor="middle">Letterbox 384×640 • 0.5–0.8 ms/f</text>
+
+  <rect class="b-green" x="614" y="236" width="210" height="70"/>
+  <text class="box-title" x="719" y="264" text-anchor="middle">2. YOLOv5x TensorRT</text>
+  <text class="box-sub" x="719" y="285" text-anchor="middle">FP16 Engine b1..b4 • 2.2 ms/f</text>
+
+  <rect class="b-green" x="614" y="336" width="210" height="70"/>
+  <text class="box-title" x="719" y="364" text-anchor="middle">3. Postprocess (GPU)</text>
+  <text class="box-sub" x="719" y="385" text-anchor="middle">Batched NMS + Scale • 0.6–1.3 ms/f</text>
+
+  <!-- ==================== COLUMN 4: OC-SORT TRACKER PROCESSES ==================== -->
+  <rect class="grp" x="890" y="76" width="236" height="484"/>
+  <text class="stage-hdr" x="1008" y="100" text-anchor="middle">4. OC-SORT (4 PROCESSES)</text>
+  <text class="stage-sub" x="1008" y="117" text-anchor="middle">TrackerProcessPool (mp.Pipe)</text>
+
+  <rect class="b-lav" x="906" y="136" width="204" height="62"/>
+  <text class="box-title" x="1008" y="162" text-anchor="middle">OC-SORT Worker 0</text>
+  <text class="box-sub" x="1008" y="182" text-anchor="middle">update(dets) / skip() • ~4.6 ms/f</text>
+
+  <rect class="b-lav" x="906" y="214" width="204" height="62"/>
+  <text class="box-title" x="1008" y="240" text-anchor="middle">OC-SORT Worker 1</text>
+  <text class="box-sub" x="1008" y="260" text-anchor="middle">update(dets) / skip() • ~4.6 ms/f</text>
+
+  <rect class="b-lav" x="906" y="292" width="204" height="62"/>
+  <text class="box-title" x="1008" y="318" text-anchor="middle">OC-SORT Worker 2</text>
+  <text class="box-sub" x="1008" y="338" text-anchor="middle">update(dets) / skip() • ~4.6 ms/f</text>
+
+  <rect class="b-lav" x="906" y="370" width="204" height="62"/>
+  <text class="box-title" x="1008" y="396" text-anchor="middle">OC-SORT Worker 3</text>
+  <text class="box-sub" x="1008" y="416" text-anchor="middle">update(dets) / skip() • ~4.6 ms/f</text>
+
+  <rect class="b-blue" x="906" y="454" width="204" height="88"/>
+  <text class="box-title" x="1008" y="484" text-anchor="middle">Xuất MOT &amp; TrackEval</text>
+  <text class="box-sub" x="1008" y="505" text-anchor="middle">raw/s0..s3.txt (1-based fid)</text>
+  <text class="box-sub" x="1008" y="524" text-anchor="middle">HOTA • MOTA • IDF1</text>
+
+  <!-- ==================== COLUMN 5: 2x2 TILED DISPLAY SINK ==================== -->
+  <rect class="grp" x="1174" y="76" width="242" height="484"/>
+  <text class="stage-hdr" x="1295" y="100" text-anchor="middle">5. DISPLAY 2×2 (ASYNC)</text>
+  <text class="stage-sub" x="1295" y="117" text-anchor="middle">TiledDisplaySink (emo-display)</text>
+
+  <rect class="b-lav" x="1190" y="136" width="210" height="68"/>
+  <text class="box-title" x="1295" y="164" text-anchor="middle">Latest-Slot Buffer (4 ô)</text>
+  <text class="box-sub" x="1295" y="184" text-anchor="middle">update_tile() • 0.05 ms/f</text>
+
+  <rect class="b-green" x="1190" y="242" width="210" height="76"/>
+  <text class="box-title" x="1295" y="272" text-anchor="middle">Ghép Lưới 2×2 (30 Hz)</text>
+  <text class="box-sub" x="1295" y="293" text-anchor="middle">Vẽ BBox + ID + Nhãn DET/SKIP</text>
+
+  <rect class="b-blue" x="1190" y="356" width="210" height="76"/>
+  <text class="box-title" x="1295" y="386" text-anchor="middle">Xuất MP4 / Cửa sổ GUI</text>
+  <text class="box-sub" x="1295" y="407" text-anchor="middle">cv2.VideoWriter (mp4v) / imshow</text>
+
+  <!-- CPU Bottleneck #2 -->
+  <rect class="b-amber" x="1190" y="454" width="210" height="88"/>
+  <text class="warn-title" x="1295" y="476" text-anchor="middle">Điểm nghẽn CPU #2</text>
+  <text class="warn-sub" x="1295" y="496" text-anchor="middle">CPU Render + mp4v: ~77 ms/f</text>
+  <text class="warn-sub" x="1295" y="514" text-anchor="middle">Mục tiêu Stage 2:</text>
+  <text class="warn-sub" x="1295" y="530" text-anchor="middle">GStreamer NVENC / EglGlesSink</text>
+
+  <!-- ==================== ARROWS & ROUTING ==================== -->
+
+  <!-- Col 1 (4 streams) -> Bus x=276 -> Col 2 Box 2A -->
+  <path class="line" d="M 240 167 L 276 167"/>
+  <path class="line" d="M 240 245 L 276 245"/>
+  <path class="line" d="M 240 323 L 276 323"/>
+  <path class="line" d="M 240 401 L 276 401"/>
+  <path class="line" d="M 276 167 L 276 401"/>
+  <path class="line" d="M 276 170 L 311 170" marker-end="url(#arrow)"/>
+
+  <!-- Col 2 internal: Box 2A -> Box 2B -->
+  <path class="line" d="M 414 204 L 414 239" marker-end="url(#arrow)"/>
+
+  <!-- Col 2 internal: Box 2B -> Box 2C (SKIP) -->
+  <path class="line-skip" d="M 414 318 L 414 365" marker-end="url(#arrow-skip)"/>
+  <rect class="pill" x="386" y="330" width="56" height="20"/>
+  <text class="edge-lbl" x="414" y="344" text-anchor="middle" fill="#5B4B8A">SKIP</text>
+
+  <!-- Col 2 Box 2B -> Col 3 Box 3A (DETECT Batch 1..4) -->
+  <path class="line" d="M 514 280 L 564 280 L 564 171 L 611 171" marker-end="url(#arrow)"/>
+  <rect class="pill" x="534" y="216" width="60" height="22"/>
+  <text class="edge-lbl" x="564" y="231" text-anchor="middle">DETECT</text>
+
+  <!-- Col 3 internal: Preprocess -> Inference -> Postprocess -->
+  <path class="line" d="M 719 206 L 719 233" marker-end="url(#arrow)"/>
+  <path class="line" d="M 719 306 L 719 333" marker-end="url(#arrow)"/>
+
+  <!-- Col 3 Postprocess -> IPC Bus x=865 -> 4 OC-SORT Workers -->
+  <path class="line" d="M 824 371 L 865 371"/>
+  <circle cx="865" cy="371" r="3.5" fill="#334155"/>
+
+  <!-- SKIP Bypass: Col 2 Box 2C -> below Col 3 (y=508) -> IPC Bus x=865 -->
+  <path class="line-skip" d="M 414 440 L 414 508 L 865 508 L 865 442"/>
+  <circle cx="865" cy="442" r="3.5" fill="#5B4B8A"/>
+  <rect class="pill" x="574" y="495" width="280" height="24"/>
+  <text class="edge-lbl" x="714" y="511" text-anchor="middle" fill="#5B4B8A">Nhánh SKIP bỏ qua GPU (k / (k+1) số frame)</text>
+
+  <!-- IPC Bus x=865 -> 4 OC-SORT Workers -->
+  <path class="line" d="M 865 167 L 865 442"/>
+  <path class="line" d="M 865 167 L 903 167" marker-end="url(#arrow)"/>
+  <path class="line" d="M 865 245 L 903 245" marker-end="url(#arrow)"/>
+  <path class="line" d="M 865 323 L 903 323" marker-end="url(#arrow)"/>
+  <path class="line" d="M 865 401 L 903 401" marker-end="url(#arrow)"/>
+
+  <!-- OC-SORT Workers -> MOT Output (dashed down from Worker 3 / bus) -->
+  <path class="line" d="M 1008 432 L 1008 451" marker-end="url(#arrow)"/>
+
+  <!-- OC-SORT Workers -> Bus x=1150 -> Col 5 Display Buffer -->
+  <path class="line" d="M 1110 167 L 1150 167"/>
+  <path class="line" d="M 1110 245 L 1150 245"/>
+  <path class="line" d="M 1110 323 L 1150 323"/>
+  <path class="line" d="M 1110 401 L 1150 401"/>
+  <path class="line" d="M 1150 167 L 1150 401"/>
+  <path class="line" d="M 1150 170 L 1187 170" marker-end="url(#arrow)"/>
+
+  <!-- Col 5 internal: Buffer -> Compose 2x2 -> MP4/GUI -->
+  <path class="line" d="M 1295 204 L 1295 239" marker-end="url(#arrow)"/>
+  <path class="line" d="M 1295 318 L 1295 353" marker-end="url(#arrow)"/>
+
+  <!-- ==================== BOTTOM LEGEND & METRICS BAR ==================== -->
+  <rect class="strip" x="24" y="580" width="1392" height="76"/>
+
+  <!-- Swatches row 1 -->
+  <rect class="b-blue" x="44" y="596" width="18" height="18"/>
+  <text class="legend-txt" x="70" y="610">Nguồn / Xuất dữ liệu</text>
+
+  <rect class="b-lav" x="230" y="596" width="18" height="18"/>
+  <text class="legend-txt" x="256" y="610">Điều phối CPU &amp; Tiến trình OC-SORT</text>
+
+  <rect class="b-green" x="515" y="596" width="18" height="18"/>
+  <text class="legend-txt" x="541" y="610">Xử lý GPU / Ghép hình 30Hz</text>
+
+  <rect class="b-amber" x="748" y="596" width="18" height="18"/>
+  <text class="legend-txt" x="774" y="610">2 Điểm nghẽn CPU còn lại (sẽ thay bằng GStreamer ở Stage 2)</text>
+
+  <!-- Metrics row 2 -->
+  <text class="metric-bold" x="44" y="640">Kết quả Orin AGX (Stage 1):</text>
+  <text class="legend-txt" x="258" y="640">• ASYNC_CV_k3 (100% b=1): 113.8 FPS | Drop 0.20% | Lat 12.5 / 34.2 ms (mean/p95) | HOTA 70.02 | MOTA 80.55</text>
+  <text class="legend-txt" x="965" y="640">• ASYNC_CV_k2 (b=4): 113.9 FPS | p95 54.7 ms | HOTA 72.67</text>
+</svg>

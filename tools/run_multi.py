@@ -46,24 +46,39 @@ from emo_ocsort.tracker import DEFAULT_OCSORT  # noqa: E402
 
 METRICS = ["HOTA", "DetA", "AssA", "LocA", "MOTA", "IDF1", "IDSW", "FP", "FN"]
 COCO_VEHICLES = (2, 3, 5, 7)
+PTS_SAMPLE_CANDIDATES = (0, 30, 120, 240, 480, 1200, 2400, 5000, 10000)
+
+
+def _pts_sample_indices(expected_total):
+    """Select 0-based PTS verification indices that fit within expected_total."""
+    if expected_total is None:
+        return (0, 30, 120, 240)
+    limit = int(expected_total)
+    return tuple(idx for idx in PTS_SAMPLE_CANDIDATES if idx < limit)
 
 
 class CachedMultiDetector:
     """Replay frame detections using the same batch interface as YoloV5Detector."""
 
-    def __init__(self, frames, cached):
-        self.frame_ids = {id(frame): i + 1 for i, frame in enumerate(frames)}
-        self.cached = cached
-        self.last_timing = {"infer_ms": 0.0}
+    def __init__(self, frames, cached, frames_per_stream=None, cached_per_stream=None):
+        self.frame_lookup = {}
+        if frames_per_stream is not None and cached_per_stream is not None:
+            for stream_frames, stream_cache in zip(frames_per_stream, cached_per_stream):
+                for i, frame in enumerate(stream_frames):
+                    self.frame_lookup[id(frame)] = (stream_cache, i + 1)
+        else:
+            for i, frame in enumerate(frames):
+                self.frame_lookup[id(frame)] = (cached, i + 1)
+        self.last_timing = {"pre_ms": 0.0, "infer_ms": 0.0, "post_ms": 0.0}
 
-    def __call__(self, frames):
+    def __call__(self, frames, orig_shapes=None):
         result = []
         for frame in frames:
-            fid = self.frame_ids[id(frame)]
-            if fid not in self.cached:
+            stream_cache, fid = self.frame_lookup[id(frame)]
+            if fid not in stream_cache:
                 raise KeyError(f"detection cache has no frame {fid}")
-            result.append(self.cached[fid])
-        self.last_timing = {"infer_ms": 0.0, "batch": len(frames)}
+            result.append(stream_cache[fid])
+        self.last_timing = {"pre_ms": 0.0, "infer_ms": 0.0, "post_ms": 0.0, "batch": len(frames)}
         return result
 
 
@@ -72,8 +87,12 @@ def parse():
     ap.add_argument("--exp", required=True)
     ap.add_argument("--phase", default="phase4")
     ap.add_argument("--seq", default="VNTraffic")
+    ap.add_argument("--seqs", nargs="+", default=None,
+                    help="optional per-stream sequence names (1 or --streams values; overrides --seq)")
     ap.add_argument("--streams", type=int, default=4)
     ap.add_argument("--offsets", type=float, nargs="+", default=[0.0, 0.25, 0.5, 0.75], help="start delay (s) per stream")
+    ap.add_argument("--offset_step_frames", type=int, default=None,
+                    help="start delay step in frames between streams (e.g. 7 for coprime stagger with k+1=2..6; overrides --offsets)")
     ap.add_argument("--mode", choices=["offline", "realtime"], default="realtime")
     ap.add_argument("--max_frames", type=int, default=None, help="debug: first N frames only (no eval)")
     ap.add_argument("--use_cache", action="store_true",
@@ -81,6 +100,8 @@ def parse():
     ap.add_argument("--precision", choices=["auto", "fp16", "fp32"], default="auto")
     ap.add_argument("--policy", choices=POLICIES, default="periodic_est")
     ap.add_argument("--k", type=int, default=2)
+    ap.add_argument("--skip_phase", type=int, default=0,
+                    help="periodic skip phase offset 0..k (0 = default; rotates detect grid across k+1 phases)")
     ap.add_argument("--sim_thresh", type=float, default=0.75)
     ap.add_argument("--afd", type=int, choices=[0, 1], default=1)
     ap.add_argument("--drops_count", type=int, choices=[0, 1], default=0,
@@ -126,9 +147,17 @@ def parse():
     ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
                     help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
     ap.add_argument("--source_hw", type=int, nargs=2, default=None,
-                    help="optional early capture resize H W in source (e.g. 360 640 via nvvidconv), preserving original box coordinates")
+                    help="early capture resize H W in source (e.g. 360 640 via nvvidconv), or 0 0 for auto-isotropic fit to --imgsz per stream")
     ap.add_argument("--reuse_buffers", type=int, choices=[0, 1], default=1,
                     help="reuse pre-allocated GPU preprocess buffers across batches (default 1)")
+    ap.add_argument("--display", type=int, choices=[0, 1], default=0,
+                    help="show live 2x2 tiled OpenCV display window (default 0)")
+    ap.add_argument("--save_tiled_video", default=None,
+                    help="optional output MP4 path for 2x2 tiled display sink (works headless over SSH)")
+    ap.add_argument("--display_backend", choices=["auto", "gst", "opencv"], default="auto",
+                    help="display/writer backend for TiledDisplaySink: auto (GStreamer NVENC/sink with OpenCV fallback), gst, or opencv")
+    ap.add_argument("--tile_hw", type=int, nargs=2, default=None,
+                    help="per-tile H W for TiledDisplaySink (default: 540 960; set 0 0 to auto-match resolved --source_hw for zero-resize)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -159,11 +188,56 @@ def _command_state(argv):
         return {"unavailable": str(exc)}
 
 
+def _resolve_offsets(raw_offsets, streams, fps, offset_step_frames=None):
+    if offset_step_frames is not None:
+        step = int(offset_step_frames)
+        if step < 0:
+            raise SystemExit(f"--offset_step_frames must be >= 0, got {step}")
+        return [round(i * step / float(fps), 6) for i in range(int(streams))]
+    offsets = [float(x) for x in raw_offsets]
+    if len(offsets) < int(streams):
+        raise SystemExit("--offsets needs one value per stream")
+    return offsets[:int(streams)]
+
+
+def _resolve_source_hws(raw_source_hw, source, seqs, seq_orig_hws, target_hw):
+    n = len(seqs)
+    if raw_source_hw is None:
+        return [None] * n, None, []
+    if source == "predecode":
+        raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
+    if len(raw_source_hw) != 2:
+        raise SystemExit("--source_hw must be positive H W or 0 0 for auto-isotropic")
+    h_s, w_s = int(raw_source_hw[0]), int(raw_source_hw[1])
+    if (h_s, w_s) == (0, 0):
+        if any(hw is None for hw in seq_orig_hws):
+            raise SystemExit("--source_hw 0 0 requires sequence height/width metadata in sequences.json")
+        from emo_ocsort.sources import compute_isotropic_source_hw
+        source_hws = [compute_isotropic_source_hw(seq_orig_hws[i], target_hw) for i in range(n)]
+        return source_hws, "auto_isotropic", []
+    if h_s <= 0 or w_s <= 0:
+        raise SystemExit("--source_hw must be positive H W or 0 0 for auto-isotropic")
+    if any(hw is None for hw in seq_orig_hws):
+        raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
+    source_hws = [(h_s, w_s)] * n
+    warnings = []
+    ar_src = float(w_s) / float(h_s)
+    for i in range(n):
+        oh, ow = seq_orig_hws[i]
+        ar_orig = float(ow) / float(oh)
+        if abs(ar_src - ar_orig) / ar_orig > 0.03:
+            msg = (
+                f"[WARN] stream {i} ({seqs[i]}): source_hw={source_hws[i]} aspect ratio "
+                f"{ar_src:.4f} differs from native {seq_orig_hws[i]} ({ar_orig:.4f}) by >3%"
+            )
+            print(msg)
+            warnings.append(msg)
+    return source_hws, "explicit", warnings
+
+
 def run_experiment(a, tracker_pool=None):
     if a.tracker_procs is None:
         a.tracker_procs = resolve_tracker_procs(a)
-    if len(a.offsets) < a.streams:
-        raise SystemExit("--offsets needs one value per stream")
     if a.use_cache and a.precision != "auto":
         device = "cpu"
         fp16 = a.precision == "fp16"
@@ -172,85 +246,120 @@ def run_experiment(a, tracker_pool=None):
         from emo_ocsort.detector import auto_fp16
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         fp16 = auto_fp16(device) if a.precision == "auto" else a.precision == "fp16"
-    trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
+    trk_cfg = {k: getattr(a, k, v) for k, v in DEFAULT_OCSORT.items()}
+    skip_phase = int(getattr(a, "skip_phase", 0))
     pol_cfg = {"name": a.policy, "k": a.k, "sim_thresh": a.sim_thresh, "afd": bool(a.afd),
-               "drops_count": bool(a.drops_count)}
+               "drops_count": bool(a.drops_count), "skip_phase": skip_phase}
     out = paths.output_root() / a.phase / a.exp
     out.mkdir(parents=True, exist_ok=True)
 
     if a.switch_interval > 0:
         sys.setswitchinterval(a.switch_interval)
-    seq_meta = json.loads(paths.sequences_json().read_text())["sequences"][a.seq]
-    fps = seq_meta["fps"]
+    raw_seqs = getattr(a, "seqs", None)
+    if raw_seqs is None:
+        seqs = [a.seq] * a.streams
+    elif len(raw_seqs) == 1:
+        seqs = [raw_seqs[0]] * a.streams
+    elif len(raw_seqs) == a.streams:
+        seqs = list(raw_seqs)
+    else:
+        raise SystemExit(f"--seqs needs 1 or {a.streams} sequence names, got {len(raw_seqs)}")
+    all_seq_meta = json.loads(paths.sequences_json().read_text())["sequences"]
+    seq_metas = [all_seq_meta[s] for s in seqs]
+    seq_meta = seq_metas[0]
+    fps_list = [float(m["fps"]) for m in seq_metas]
+    fps = fps_list[0]
+    offset_step_frames = getattr(a, "offset_step_frames", None)
+    offsets = _resolve_offsets(a.offsets, a.streams, fps, offset_step_frames=offset_step_frames)
     seq_length = seq_meta.get("seq_length")
-    seq_orig_hw = (
-        (int(seq_meta["height"]), int(seq_meta["width"]))
-        if "height" in seq_meta and "width" in seq_meta
-        else None
+    seq_orig_hws = [
+        (int(m["height"]), int(m["width"])) if "height" in m and "width" in m else None
+        for m in seq_metas
+    ]
+    seq_orig_hw = seq_orig_hws[0]
+    raw_source_hw = getattr(a, "source_hw", None)
+    source_hws, source_hw_mode, source_hw_aspect_warnings = _resolve_source_hws(
+        raw_source_hw, a.source, seqs, seq_orig_hws, tuple(a.imgsz)
     )
-    source_hw = tuple(int(v) for v in a.source_hw) if getattr(a, "source_hw", None) is not None else None
+    source_hw = source_hws[0]
     reuse_buffers = bool(getattr(a, "reuse_buffers", 1))
     probed_video_frames, probed_method = None, None
     expected_frames_source = None
     expected_seq_frames = seq_length
     sources = None
+    frames = None
+    frames_per_stream = None
     if a.source == "predecode":
-        if source_hw is not None:
-            raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
         from emo_ocsort.sources import probe_video_frame_count
-        vpath = paths.video_path(a.seq)
-        probed_video_frames, probed_method = probe_video_frame_count(vpath)
-        frames, decode_ms = predecode(vpath, a.max_frames)
+        decoded_by_seq = {}
+        decode_ms_list = []
+        for s_name in seqs:
+            if s_name not in decoded_by_seq:
+                vp = paths.video_path(s_name)
+                if probed_video_frames is None:
+                    probed_video_frames, probed_method = probe_video_frame_count(vp)
+                s_frames, s_decode_ms = predecode(vp, a.max_frames)
+                decoded_by_seq[s_name] = s_frames
+                decode_ms_list.append(s_decode_ms)
+        decode_ms = float(np.mean(decode_ms_list)) if decode_ms_list else 0.0
+        frames_per_stream = [decoded_by_seq[s_name] for s_name in seqs]
+        if a.duration_s is not None:
+            looped = []
+            for s_frames, s_fps in zip(frames_per_stream, fps_list):
+                if not s_frames:
+                    raise RuntimeError("cannot build a duration run because the decoded source has no frames")
+                target_frames = max(1, math.ceil(a.duration_s * s_fps))
+                looped.append([s_frames[i % len(s_frames)] for i in range(target_frames)])
+            frames_per_stream = looped
+            expected_frames_source = "duration_loop"
+        else:
+            expected_frames_source = "predecode_eof" if a.max_frames is None else "predecode_max_frames"
+        frames = frames_per_stream[0]
         source_frames_count = len(frames)
         expected_seq_frames = source_frames_count
-        expected_frames_source = "predecode_eof" if a.max_frames is None else "predecode_max_frames"
-        if a.duration_s is not None:
-            if source_frames_count == 0:
-                raise RuntimeError("cannot build a duration run because the decoded source has no frames")
-            target_frames = max(1, math.ceil(a.duration_s * fps))
-            frames = [frames[i % source_frames_count] for i in range(target_frames)]
-            expected_seq_frames = len(frames)
-            expected_frames_source = "duration_loop"
     else:
         if a.use_cache:
             raise SystemExit("--use_cache is only supported with --source predecode")
-        if source_hw is not None and seq_orig_hw is None:
-            raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
         from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource, probe_video_frame_count
         frames, decode_ms = None, 0.0
-        sample_indices = (0, 30, 120, 240) if a.verify_pts and a.source in ("gst_file", "cv_file") else None
         if a.source in ("gst_file", "cv_file"):
-            vpath = paths.video_path(a.seq)
-            probed_video_frames, probed_method = probe_video_frame_count(vpath)
+            vpaths = [paths.video_path(s_name) for s_name in seqs]
+            probed_list = [probe_video_frame_count(vp) for vp in vpaths]
+            probed_video_frames, probed_method = probed_list[0]
+            expected_per_stream = []
+            for i, ((p_cnt, _), m) in enumerate(zip(probed_list, seq_metas)):
+                exp_i = p_cnt if p_cnt is not None else m.get("seq_length")
+                if a.max_frames is not None:
+                    exp_i = min(exp_i, a.max_frames) if exp_i is not None else a.max_frames
+                expected_per_stream.append(exp_i)
+            expected_seq_frames = expected_per_stream[0]
             if probed_video_frames is not None:
-                expected_seq_frames = probed_video_frames
                 expected_frames_source = "video_probe"
             elif seq_length is not None:
-                expected_seq_frames = seq_length
                 expected_frames_source = "sequences_json"
             else:
-                expected_seq_frames = None
                 expected_frames_source = "observed_only"
             if a.max_frames is not None:
-                expected_seq_frames = (
-                    min(expected_seq_frames, a.max_frames) if expected_seq_frames is not None else a.max_frames
-                )
                 expected_frames_source = f"{expected_frames_source}_capped_max_frames"
             source_frames_count = expected_seq_frames or 0
+            sample_indices_per_stream = [
+                _pts_sample_indices(expected_per_stream[i]) if a.verify_pts else None
+                for i in range(a.streams)
+            ]
             if a.source == "gst_file":
                 sources = [
-                    GstFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
-                                  codec=a.codec, expected_total=expected_seq_frames,
-                                  sample_indices=sample_indices if i == 0 else None,
-                                  resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
+                    GstFileSource(vpaths[i], fps_list[i], offset_s=offsets[i], max_frames=a.max_frames,
+                                  codec=a.codec, expected_total=expected_per_stream[i],
+                                  sample_indices=sample_indices_per_stream[i],
+                                  resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                     for i in range(a.streams)
                 ]
             else:
                 sources = [
-                    CvFileSource(vpath, fps, offset_s=a.offsets[i], max_frames=a.max_frames,
-                                 expected_total=expected_seq_frames,
-                                 sample_indices=sample_indices if i == 0 else None,
-                                 resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
+                    CvFileSource(vpaths[i], fps_list[i], offset_s=offsets[i], max_frames=a.max_frames,
+                                 expected_total=expected_per_stream[i],
+                                 sample_indices=sample_indices_per_stream[i],
+                                 resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                     for i in range(a.streams)
                 ]
         elif a.source == "rtsp":
@@ -261,10 +370,10 @@ def run_experiment(a, tracker_pool=None):
             if len(urls) < a.streams:
                 raise SystemExit("--rtsp_urls needs one URL per stream")
             sources = [
-                RtspSource(urls[i], fps, offset_s=0.0, max_frames=a.max_frames,
+                RtspSource(urls[i], fps_list[i], offset_s=0.0, max_frames=a.max_frames,
                            duration_s=a.duration_s, latency_ms=a.rtsp_latency,
                            protocol=a.rtsp_protocol, codec=a.codec,
-                           resize_hw=source_hw, orig_hw=seq_orig_hw if source_hw else None)
+                           resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                 for i in range(a.streams)
             ]
     det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
@@ -278,7 +387,16 @@ def run_experiment(a, tracker_pool=None):
     elif seq_orig_hw is not None:
         warmup_hw = seq_orig_hw
     if a.use_cache:
-        det = CachedMultiDetector(frames, dets_cache.load(tag, a.seq))
+        if len(set(seqs)) == 1:
+            det = CachedMultiDetector(frames, dets_cache.load(tag, seqs[0]))
+        else:
+            loaded_caches = {s_name: dets_cache.load(tag, s_name) for s_name in set(seqs)}
+            det = CachedMultiDetector(
+                frames,
+                None,
+                frames_per_stream=frames_per_stream,
+                cached_per_stream=[loaded_caches[s_name] for s_name in seqs],
+            )
     else:
         from emo_ocsort.detector import YoloV5Detector
         det = YoloV5Detector(weights=a.weights, device=device, fp16=fp16,
@@ -300,8 +418,34 @@ def run_experiment(a, tracker_pool=None):
                                 "stdout": Path(clock_status_file).read_text(encoding="utf-8", errors="replace").strip()}
     else:
         jetson_clocks_status = _command_state(["jetson_clocks", "--show"])
-    config = {"exp": a.exp, "seq": a.seq, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
-              "source": a.source, "fps": fps,
+    show_display = bool(getattr(a, "display", 0))
+    save_tiled_video = getattr(a, "save_tiled_video", None)
+    display_backend = getattr(a, "display_backend", "auto")
+    raw_tile_hw = getattr(a, "tile_hw", None)
+    if raw_tile_hw is None:
+        tile_hw = (540, 960)
+    elif tuple(int(v) for v in raw_tile_hw) == (0, 0):
+        tile_hw = source_hws[0] if source_hws[0] is not None else (540, 960)
+    else:
+        tile_hw = (int(raw_tile_hw[0]), int(raw_tile_hw[1]))
+    display_sink = None
+    if show_display or save_tiled_video:
+        from emo_ocsort.vis import TiledDisplaySink
+        display_sink = TiledDisplaySink(
+            n_streams=a.streams,
+            tile_hw=tile_hw,
+            fps=fps,
+            show_gui=show_display,
+            save_path=save_tiled_video,
+            seq_names=seqs,
+            backend=display_backend,
+        )
+    config = {"exp": a.exp, "seq": seqs[0], "seqs": seqs, "streams": a.streams, "offsets_s": offsets,
+              "offset_step_frames": int(offset_step_frames) if offset_step_frames is not None else None,
+              "mode": a.mode,
+              "source": a.source, "fps": fps, "fps_per_stream": fps_list,
+              "display": show_display, "save_tiled_video": str(save_tiled_video) if save_tiled_video else None,
+              "display_backend": display_backend, "tile_hw": list(tile_hw),
               "frames_per_stream": len(frames) if frames is not None else expected_seq_frames,
               "source_frames_count": source_frames_count,
               "frame_count_metadata": {
@@ -319,6 +463,9 @@ def run_experiment(a, tracker_pool=None):
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
               "gpu_postprocess": bool(a.gpu_postprocess), "reuse_buffers": reuse_buffers,
               "input_hw": list(a.imgsz), "source_hw": list(source_hw) if source_hw else None,
+              "source_hw_mode": source_hw_mode,
+              "source_hw_per_stream": [list(x) if x is not None else None for x in source_hws],
+              "source_hw_aspect_warnings": source_hw_aspect_warnings,
               "weights_override": a.weights, "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
@@ -340,18 +487,22 @@ def run_experiment(a, tracker_pool=None):
                         "tegrastats_pid": os.environ.get("EMO_TEGRASTATS_PID")},
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
     (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
+    seq_label = seqs[0] if len(set(seqs)) == 1 else ",".join(seqs)
     n_frames_msg = len(frames) if frames is not None else (expected_seq_frames or "live")
-    print(f"[{a.exp}] {a.streams} x {a.seq} ({n_frames_msg} frames, {fps:g} FPS), mode={a.mode}, source={a.source}, policy={pol_cfg}, "
+    print(f"[{a.exp}] {a.streams} x [{seq_label}] ({n_frames_msg} frames, {fps:g} FPS), mode={a.mode}, source={a.source}, policy={pol_cfg}, "
           f"skip_mode={a.skip_mode}, skip_oru={a.skip_oru}, fp16={fp16}, async_gpu={bool(a.async_gpu)}, "
           f"tracker_procs={bool(a.tracker_procs)}, use_cache={bool(a.use_cache)}, "
           f"closed_form={bool(a.closed_form)}, cuda_graph={bool(a.cuda_graph)}, "
           f"gpu_pre={bool(a.gpu_preprocess)}, gpu_post={bool(a.gpu_postprocess)}, "
+          f"display={show_display}, save_tiled={bool(save_tiled_video)}, "
           f"switch_interval={sys.getswitchinterval()}")
 
-    runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,
+    runner = MultiStreamRunner(frames, fps, a.streams, offsets, det, trk_cfg, pol_cfg, a.mode,
                                async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form),
                                tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
-                               record_frame_events=bool(a.sysmon), sources=sources)
+                               record_frame_events=bool(a.sysmon), sources=sources,
+                               frames_per_stream=frames_per_stream, fps_per_stream=fps_list,
+                               seq_names=seqs, display_sink=display_sink)
     monitor = None
     stderr_file = None
     t_start_wall = None
@@ -412,12 +563,62 @@ def run_experiment(a, tracker_pool=None):
     if "source_stats" in summ and summ["source_stats"]:
         decode_ms = float(np.mean([st["decode_ms_mean"] for st in summ["source_stats"]]))
     if a.verify_pts and sources is not None and a.source in ("gst_file", "cv_file"):
-        from emo_ocsort.sources import verify_pts_frame_mapping
-        pts_res = verify_pts_frame_mapping(paths.video_path(a.seq), sources[0].samples)
+        from emo_ocsort.sources import load_pts_reference_frames, verify_pts_frame_mapping
+        indices_by_vpath = {}
+        stream_vpaths = [paths.video_path(seqs[i]) for i in range(len(sources))]
+        for vpath_i, src_i in zip(stream_vpaths, sources):
+            if src_i.samples:
+                indices_by_vpath.setdefault(vpath_i, set()).update(idx for idx, _ in src_i.samples)
+        ref_cache = {
+            vp: load_pts_reference_frames(vp, sorted(idxs))
+            for vp, idxs in indices_by_vpath.items()
+        }
+        per_stream_pts = []
+        all_details = []
+        total_checked = 0
+        total_matched = 0
+        for i in range(len(sources)):
+            vp_i = stream_vpaths[i]
+            res_i = verify_pts_frame_mapping(vp_i, sources[i].samples, ref_frames=ref_cache.get(vp_i))
+            total_checked += int(res_i["checked"])
+            total_matched += int(res_i["matched"])
+            per_stream_pts.append({
+                "sid": i,
+                "seq": seqs[i],
+                "checked": res_i["checked"],
+                "matched": res_i["matched"],
+                "all_matched": res_i["all_matched"],
+                "details": res_i["details"],
+            })
+            for d in res_i["details"]:
+                d_copy = dict(d)
+                d_copy["sid"] = i
+                d_copy["seq"] = seqs[i]
+                all_details.append(d_copy)
+        pts_res = {
+            "checked": total_checked,
+            "matched": total_matched,
+            "all_matched": total_matched == total_checked and all(p["all_matched"] for p in per_stream_pts),
+            "details": all_details,
+            "per_stream": per_stream_pts,
+        }
         (out / "pts_check.json").write_text(json.dumps(pts_res, indent=2), newline="\n")
-        summ["pts_check"] = {"checked": pts_res["checked"], "matched": pts_res["matched"],
-                             "all_matched": pts_res["all_matched"]}
-        print(f"[{a.exp}] PTS check: {pts_res['matched']}/{pts_res['checked']} matched")
+        summ["pts_check"] = {
+            "checked": pts_res["checked"],
+            "matched": pts_res["matched"],
+            "all_matched": pts_res["all_matched"],
+            "per_stream": [
+                {
+                    "sid": p["sid"],
+                    "seq": p["seq"],
+                    "checked": p["checked"],
+                    "matched": p["matched"],
+                    "all_matched": p["all_matched"],
+                }
+                for p in per_stream_pts
+            ],
+        }
+        print(f"[{a.exp}] PTS check ({len(per_stream_pts)} streams): {pts_res['matched']}/{pts_res['checked']} matched")
     frame_events = summ.pop("frame_events", [])
     if frame_events:
         event_path = out / "frame_events.jsonl"
@@ -517,15 +718,27 @@ def run_experiment(a, tracker_pool=None):
 
     from filter_preds import filter_file
     trackers = []
+    seq_to_trackers = {}
     for s in runner.streams:
+        seq_i = seqs[s.sid]
         raw = out / "raw" / f"s{s.sid}.txt"
         name = f"{a.exp}_s{s.sid}"
-        filter_file(raw, out / "trackers" / "VEHICLE-test" / name / "data" / f"{a.seq}.txt", a.seq)
+        filter_file(raw, out / "trackers" / "VEHICLE-test" / name / "data" / f"{seq_i}.txt", seq_i)
         trackers.append(name)
+        seq_to_trackers.setdefault(seq_i, []).append(name)
     import run_trackeval
+    per = {}
     with open(out / "trackeval.log", "w") as log, contextlib.redirect_stdout(log):
-        res, _ = run_trackeval.evaluate(out / "trackers", trackers, seqs=[a.seq], output_folder=out / "trackeval")
-    per = {t: run_trackeval.summarize(res, t)[a.seq] for t in trackers}
+        for seq_i, seq_trackers in seq_to_trackers.items():
+            res, _ = run_trackeval.evaluate(
+                out / "trackers",
+                seq_trackers,
+                seqs=[seq_i],
+                output_folder=out / "trackeval",
+            )
+            for t in seq_trackers:
+                per[t] = run_trackeval.summarize(res, t)[seq_i]
+                per[t]["seq"] = seq_i
     agg = {m: {"mean": round(float(np.mean([per[t][m] for t in trackers])), 3),
                "std": round(float(np.std([per[t][m] for t in trackers])), 3)} for m in METRICS}
     (out / "metrics.json").write_text(json.dumps({"per_stream": per, "mean_std": agg}, indent=2), newline="\n")

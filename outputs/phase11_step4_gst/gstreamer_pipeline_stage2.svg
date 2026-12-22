@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1860" height="1330" viewBox="0 0 1860 1330">
+  <defs>
+    <marker id="arr_334155" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9.2 5 L 0 8.5 z" fill="#334155"/></marker>
+    <marker id="arr_5B4B8A" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9.2 5 L 0 8.5 z" fill="#5B4B8A"/></marker>
+    <marker id="arr_B45309" viewBox="0 0 10 10" refX="8.8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9.2 5 L 0 8.5 z" fill="#B45309"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1860" height="1330" fill="#FFFFFF"/>
+  <text x="930" y="35.2" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="19px" font-weight="700" fill="#0F172A">Kiến trúc Tách Luồng Song Song với GStreamer — Phase 11 Stage 2 (Jetson Orin AGX)</text>
+  <text x="930" y="61.2" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.8px" font-weight="400" fill="#475569">5 Tầng luồng/tiến trình độc lập tách qua hàng đợi GStreamer (appsink / appsrc + GstQueue) &amp; mp.Pipe • Xử lý gối đầu 113.1 FPS, Drop 0.00%</text>
+  <rect x="324" y="92" width="1500" height="112" rx="10" fill="#F4FBF7" stroke="#2D6A4F" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="36" y="92" width="260" height="112" rx="10" fill="#E3F5EA" stroke="#15803D" stroke-width="1.7"/>
+  <text x="166" y="134.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#0F172A">TẦNG LUỒNG 1 (C-THREADS)</text>
+  <text x="166" y="151.3" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#166534">4× GStreamer Input Pipelines</text>
+  <text x="166" y="166.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">Ngoài Python GIL • NVDEC + VIC</text>
+  <rect x="352" y="114" width="236" height="68" rx="8" fill="#EBF3FA" stroke="#2B5B84" stroke-width="1.5"/>
+  <text x="470" y="142.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Demux Thread (×4 Cam)</text>
+  <text x="470" y="159.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">filesrc ! qtdemux ! h264parse</text>
+  <rect x="642" y="114" width="236" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="760" y="142.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">HW NVDEC Engine (×4)</text>
+  <text x="760" y="159.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">nvv4l2decoder (NVMM DMA)</text>
+  <rect x="932" y="114" width="252" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1058" y="142.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">HW VIC Resize (×4)</text>
+  <text x="1058" y="159.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">nvvidconv 1080p → 360×640</text>
+  <rect x="1238" y="114" width="214" height="68" rx="8" fill="#EBF3FA" stroke="#2B5B84" stroke-width="1.5"/>
+  <text x="1345" y="142.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Color Convert</text>
+  <text x="1345" y="159.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">videoconvert → BGR</text>
+  <rect x="1506" y="114" width="290" height="68" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="1651" y="142.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ Tách luồng GStreamer #1 ‖</text>
+  <text x="1651" y="158.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">appsink max-buffers=1 drop=true</text>
+  <rect x="324" y="268" width="1500" height="130" rx="10" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="36" y="268" width="260" height="130" rx="10" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.7"/>
+  <text x="166" y="319.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#0F172A">TẦNG LUỒNG 2 (MAIN LOOP)</text>
+  <text x="166" y="336.3" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#4C1D95">1× Python Coordinator Thread</text>
+  <text x="166" y="351.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">Điều phối nhẹ (&lt; 0.08 ms/tick)</text>
+  <rect x="352" y="290" width="276" height="68" rx="8" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="490" y="318.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Đọc Không Chặn &amp; Bù Rơi</text>
+  <text x="490" y="335.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">get_latest() • advance(gap=0)</text>
+  <rect x="692" y="290" width="284" height="68" rx="8" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="834" y="318.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">EMO SkipPolicy.decide()</text>
+  <text x="834" y="335.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">periodic_est (k=1..5) + AFD</text>
+  <rect x="1040" y="290" width="340" height="68" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="1210" y="318.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ Hàng đợi tách luồng GPU ‖</text>
+  <text x="1210" y="334.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">DETECT (1/(k+1)) → Future Queue</text>
+  <rect x="1444" y="290" width="352" height="68" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="1620" y="318.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ Hàng đợi IPC Nhánh SKIP ‖</text>
+  <text x="1620" y="334.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">SKIP (k/(k+1)) → Bỏ qua GPU</text>
+  <rect x="324" y="454" width="1160" height="112" rx="10" fill="#F4FBF7" stroke="#2D6A4F" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="36" y="454" width="260" height="112" rx="10" fill="#E3F5EA" stroke="#15803D" stroke-width="1.7"/>
+  <text x="166" y="496.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#0F172A">TẦNG LUỒNG 3 (GPU WORKER)</text>
+  <text x="166" y="513.3" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#166534">1× Async Thread (emo-det)</text>
+  <text x="166" y="528.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">Ampere TensorRT • Chạy song song</text>
+  <rect x="352" y="476" width="324" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="514" y="504.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">1. GPU Preprocess</text>
+  <text x="514" y="521.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">Upload 360p → 384×640 (0.26 ms/f)</text>
+  <rect x="740" y="476" width="336" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="908" y="504.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">2. TensorRT FP16 YOLOv5x</text>
+  <text x="908" y="521.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">Engine b1..b2 (2.2–4.2 ms/f)</text>
+  <rect x="1140" y="476" width="316" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1298" y="504.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">3. GPU Postprocess</text>
+  <text x="1298" y="521.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">Batched NMS + Scale 1080p (1.6 ms/f)</text>
+  <rect x="324" y="622" width="1500" height="196" rx="10" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="36" y="622" width="260" height="196" rx="10" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.7"/>
+  <text x="166" y="706.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#0F172A">TẦNG LUỒNG 4 (4 PROCESSES)</text>
+  <text x="166" y="723.3" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#4C1D95">TrackerProcessPool (×4 Nhân CPU)</text>
+  <text x="166" y="738.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">Đa tiến trình OS • Thoát 100% GIL</text>
+  <rect x="352" y="684" width="232" height="72" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="468" y="714.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ 4× mp.Pipe IPC ‖</text>
+  <text x="468" y="730.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">Phân luồng Stream 0..3</text>
+  <rect x="660" y="642" width="552" height="30" rx="6" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="936" y="658.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E1B4B">Worker Process 0 (CPU Core 0)  •  Kalman skip() / Hungarian update() (~4.6 ms)</text>
+  <rect x="660" y="684" width="552" height="30" rx="6" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="936" y="700.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E1B4B">Worker Process 1 (CPU Core 1)  •  Kalman skip() / Hungarian update() (~4.6 ms)</text>
+  <rect x="660" y="726" width="552" height="30" rx="6" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="936" y="742.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E1B4B">Worker Process 2 (CPU Core 2)  •  Kalman skip() / Hungarian update() (~4.6 ms)</text>
+  <rect x="660" y="768" width="552" height="30" rx="6" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="936" y="784.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E1B4B">Worker Process 3 (CPU Core 3)  •  Kalman skip() / Hungarian update() (~4.6 ms)</text>
+  <rect x="1288" y="684" width="216" height="72" rx="8" fill="#EBF3FA" stroke="#2B5B84" stroke-width="1.5"/>
+  <text x="1396" y="714.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Xuất MOT 1-based</text>
+  <text x="1396" y="731.0" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">HOTA 73.55 (k=1) | 71.80 (k=3)</text>
+  <rect x="1562" y="684" width="234" height="72" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="1679" y="714.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ Latest-Slot (4 ô) ‖</text>
+  <text x="1679" y="730.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">Drop-oldest (0.05 ms)</text>
+  <rect x="324" y="874" width="1500" height="112" rx="10" fill="#F4FBF7" stroke="#2D6A4F" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <rect x="36" y="874" width="260" height="112" rx="10" fill="#E3F5EA" stroke="#15803D" stroke-width="1.7"/>
+  <text x="166" y="916.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#0F172A">TẦNG LUỒNG 5 (DISPLAY + GST)</text>
+  <text x="166" y="933.3" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#166534">emo-display + GstQueue Thread</text>
+  <text x="166" y="948.6" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">HW VIC + NVENC (11.4 ms • 29.7Hz)</text>
+  <rect x="352" y="896" width="256" height="68" rx="8" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="480" y="924.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Thread emo-display</text>
+  <text x="480" y="941.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">Zero-Resize 2×2 (720×1280)</text>
+  <rect x="664" y="896" width="288" height="68" rx="8" fill="#FDF6E9" stroke="#B45309" stroke-width="1.8"/>
+  <text x="808" y="924.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="12.5px" font-weight="700" fill="#92400E">‖ Tách luồng GStreamer #2 ‖</text>
+  <text x="808" y="940.7" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#78350F">appsrc ! queue max-size-buffers=2</text>
+  <rect x="1008" y="896" width="232" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1124" y="924.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">C-Thread: HW VIC</text>
+  <text x="1124" y="941.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">videoconvert ! nvvidconv</text>
+  <rect x="1296" y="896" width="236" height="68" rx="8" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1414" y="924.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">C-Thread: HW NVENC</text>
+  <text x="1414" y="941.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">nvv4l2h264enc (8 Mbps)</text>
+  <rect x="1588" y="896" width="208" height="68" rx="8" fill="#EBF3FA" stroke="#2B5B84" stroke-width="1.5"/>
+  <text x="1692" y="924.5" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#0F172A">Mux / Sink Thread</text>
+  <text x="1692" y="941.1" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="400" fill="#475569">qtmux ! filesink / GUI</text>
+  <rect x="36" y="1042" width="750" height="252" rx="10" fill="#FFFDF9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="411" y="1070.2" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#991B1B">TRƯỚC TÁCH LUỒNG / CHƯA DÙNG GSTREAMER (Nghẽn nối tiếp CPU)</text>
+  <text x="180" y="1090.8" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#475569">0 ms</text>
+  <text x="396" y="1090.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#B91C1C">33.3 ms (Hạn 30Hz)</text>
+  <text x="728" y="1090.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#475569">81 ms</text>
+  <text x="64" y="1140.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E293B">SEQ_CV Main:</text>
+  <rect x="176" y="1122" width="46" height="34" rx="5" fill="#EBF3FA" stroke="#2B5B84" stroke-width="1.5"/>
+  <text x="199" y="1140.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#0F172A">Dec</text>
+  <rect x="226" y="1122" width="96" height="34" rx="5" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="274" y="1140.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#0F172A">GPU Det</text>
+  <rect x="326" y="1122" width="430" height="34" rx="5" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="541" y="1140.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#991B1B">1 Luồng CPU OC-SORT chờ nhau (65.0 ms) → Tổng 81 ms</text>
+  <text x="64" y="1194.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#1E293B">Display CPU:</text>
+  <rect x="176" y="1176" width="436" height="34" rx="5" fill="#FEF2F2" stroke="#B91C1C" stroke-width="1.5"/>
+  <text x="394" y="1194.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#991B1B">4× cv2.resize + CPU mp4v Encode (62.9 ms/f &gt; 33.3 ms)</text>
+  <text x="411" y="1243.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="400" fill="#991B1B">• SEQ_CV: Chuỗi nối tiếp vượt hạn 33.3 ms → Rớt 59.2% frame (46.5 FPS, HOTA 28.44)</text>
+  <text x="411" y="1267.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="400" fill="#991B1B">• ASYNC_CV (Stage 1): Ghi mp4v CPU bị nghẽn ở 15.7 FPS &amp; rớt 4 frame lúc khởi động</text>
+  <rect x="822" y="1042" width="1002" height="252" rx="10" fill="#F4FBF7" stroke="#2D6A4F" stroke-width="1.6"/>
+  <text x="1323" y="1070.2" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="13px" font-weight="700" fill="#14532D">SAU TÍCH HỢP GSTREAMER (5 Tầng chạy ĐỒNG THỜI trong cùng cửa sổ ≤ 33.3 ms)</text>
+  <text x="1054" y="1090.8" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#475569">t = 0 ms</text>
+  <text x="1364" y="1090.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#475569">15 ms</text>
+  <text x="1696" y="1090.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.8px" font-weight="700" fill="#15803D">33.3 ms (Chu kỳ 30Hz)</text>
+  <text x="854" y="1132.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="700" fill="#1E293B">1. Gst Input (×4 C):</text>
+  <text x="854" y="1168.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="700" fill="#1E293B">3. GPU emo-det:</text>
+  <text x="854" y="1204.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="700" fill="#1E293B">4. 4× OC-SORT Procs:</text>
+  <text x="854" y="1240.9" text-anchor="start" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="700" fill="#1E293B">5. Display + GstQueue:</text>
+  <rect x="1044" y="1116" width="692" height="28" rx="5" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1390" y="1131.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="700" fill="#0F172A">NVDEC + VIC giải mã nền liên tục cho Frame [N + 2] → appsink (30 Hz)</text>
+  <rect x="1044" y="1152" width="352" height="28" rx="5" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1220" y="1167.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="700" fill="#0F172A">TensorRT suy luận Frame [N + 1] (15–16 ms)</text>
+  <rect x="1044" y="1188" width="236" height="28" rx="5" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="1162" y="1203.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="700" fill="#0F172A">Track Frame [N] (~4.6 ms)</text>
+  <rect x="1044" y="1224" width="116" height="28" rx="5" fill="#F3F0FA" stroke="#5B4B8A" stroke-width="1.5"/>
+  <text x="1102" y="1239.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="700" fill="#0F172A">Ghép 2×2</text>
+  <rect x="1170" y="1224" width="76" height="28" rx="5" fill="#FDF6E9" stroke="#B45309" stroke-width="1.5"/>
+  <text x="1208" y="1239.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.4px" font-weight="700" fill="#92400E">GstQueue</text>
+  <rect x="1256" y="1224" width="324" height="28" rx="5" fill="#EEF6F0" stroke="#2D6A4F" stroke-width="1.5"/>
+  <text x="1418" y="1239.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="700" fill="#0F172A">C-Thread NVENC Frame [N - 1] (11.4 ms)</text>
+  <text x="1323" y="1274.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.4px" font-weight="700" fill="#14532D">✓ Mọi tầng hoàn tất gọn trong &lt; 33.3 ms • 113.1 FPS • Drop 0.00% • Video 2×2 mượt 29.7 FPS • HOTA 73.55 (k=1) | 71.80 (k=3)</text>
+  <path d="M 588 148 L 640 148" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 878 148 L 930 148" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1184 148 L 1236 148" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1452 148 L 1504 148" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1651 182 L 1651 236 L 490 236 L 490 288" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_B45309)"/>
+  <path d="M 628 324 L 690 324" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 976 324 L 1038 324" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 834 358 L 834 380 L 1620 380 L 1620 360" fill="none" stroke="#5B4B8A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#arr_5B4B8A)"/>
+  <path d="M 1210 358 L 1210 426 L 514 426 L 514 474" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_B45309)"/>
+  <path d="M 676 510 L 738 510" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1076 510 L 1138 510" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1670 358 L 1670 594 L 1298 594" fill="none" stroke="#5B4B8A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <path d="M 1298 544 L 1298 594 L 468 594 L 468 682" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 584 720 L 622 720" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 622 657 L 622 783" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 622 657 L 658 657" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1212 657 L 1250 657" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 622 699 L 658 699" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1212 699 L 1250 699" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 622 741 L 658 741" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1212 741 L 1250 741" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 622 783 L 658 783" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1212 783 L 1250 783" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 1250 657 L 1250 783" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 1250 720 L 1286 720" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1504 720 L 1560 720" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1679 756 L 1679 846 L 480 846 L 480 894" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_B45309)"/>
+  <path d="M 608 930 L 662 930" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 952 930 L 1006 930" fill="none" stroke="#B45309" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_B45309)"/>
+  <path d="M 1240 930 L 1294 930" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 1532 930 L 1586 930" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr_334155)"/>
+  <path d="M 176 1102 L 762 1102" fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 396 1102 L 396 1220" fill="none" stroke="#DC2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <path d="M 1044 1102 L 1780 1102" fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 1756 1102 L 1756 1258" fill="none" stroke="#15803D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <circle cx="1298" cy="594" r="4" fill="#334155"/>
+  <rect x="810" y="223" width="470" height="26" rx="5" fill="#FFFBEB" stroke="#D97706" stroke-width="1.2"/>
+  <text x="1045" y="237.9" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11px" font-weight="700" fill="#92400E">Trao tay không chặn: Latest Frame 360×640 (0.69 MB)</text>
+  <rect x="1520" y="482" width="296" height="56" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2"/>
+  <text x="1668" y="504.4" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="11.2px" font-weight="700" fill="#5B4B8A">Đường tắt SKIP (không chờ GPU)</text>
+  <text x="1668" y="519.8" text-anchor="middle" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="10.6px" font-weight="400" fill="#475569">Đi thẳng xuống 4 tiến trình OC-SORT</text>
+</svg>

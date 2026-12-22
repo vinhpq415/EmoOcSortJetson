@@ -1,0 +1,380 @@
+{
+  "mode": "realtime",
+  "async_gpu": true,
+  "closed_form_advance": true,
+  "tracker_procs": true,
+  "streams": 4,
+  "wall_s": 17.87,
+  "ticks": 1068,
+  "frames_total": 2040,
+  "frames_processed": 2036,
+  "frames_dropped": 4,
+  "frames_unprocessed": 4,
+  "drop_ratio": 0.00196078431372549,
+  "skip_ratio_of_processed": 0.666,
+  "detect_ratio_of_all": 0.3333,
+  "throughput_fps": 113.9,
+  "demand_fps": 120.0,
+  "det_busy_ratio": 0.3955,
+  "batch_hist": {
+    "1": 10,
+    "2": 8,
+    "3": 6,
+    "4": 159
+  },
+  "ms_per_processed_frame": {
+    "decision": 0.0,
+    "advance": 0.002,
+    "est": 1.684,
+    "det": 3.472,
+    "track": 2.884,
+    "ipc": 0.435,
+    "display": 0.053,
+    "tick": 0.094
+  },
+  "det_ms_per_batch": {
+    "1": 16.3,
+    "2": 23.6,
+    "3": 30.39,
+    "4": 41.09
+  },
+  "det_infer_ms_per_batch": {
+    "1": 8.93,
+    "2": 14.68,
+    "3": 20.07,
+    "4": 26.59
+  },
+  "det_pre_ms_per_batch": {
+    "1": 2.32,
+    "2": 3.79,
+    "3": 5.5,
+    "4": 7.38
+  },
+  "det_post_ms_per_batch": {
+    "1": 4.96,
+    "2": 5.04,
+    "3": 4.73,
+    "4": 7.03
+  },
+  "per_stream": [
+    {
+      "sid": 0,
+      "seq": "VNTraffic",
+      "offset_s": 0.0,
+      "expected_frames": 510,
+      "processed": 509,
+      "dropped": 1,
+      "unprocessed": 1,
+      "source_missing": 0,
+      "processing_dropped": 1,
+      "frame_index_reliable": true,
+      "skipped": 339,
+      "first_frame": 1,
+      "last_frame": 510,
+      "start_missing": 0,
+      "end_missing": 0,
+      "max_frame_gap": 1,
+      "unprocessed_frame_ranges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "unprocessed_frame_indices": [
+        2
+      ],
+      "latency_ms_mean": 26.1,
+      "latency_ms_p95": 54.9,
+      "latency_ms_p99": 56.2,
+      "latency_ms_max": 58.2
+    },
+    {
+      "sid": 1,
+      "seq": "VNTraffic",
+      "offset_s": 0.3,
+      "expected_frames": 510,
+      "processed": 509,
+      "dropped": 1,
+      "unprocessed": 1,
+      "source_missing": 0,
+      "processing_dropped": 1,
+      "frame_index_reliable": true,
+      "skipped": 339,
+      "first_frame": 1,
+      "last_frame": 510,
+      "start_missing": 0,
+      "end_missing": 0,
+      "max_frame_gap": 1,
+      "unprocessed_frame_ranges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "unprocessed_frame_indices": [
+        2
+      ],
+      "latency_ms_mean": 26.3,
+      "latency_ms_p95": 54.4,
+      "latency_ms_p99": 56.3,
+      "latency_ms_max": 57.8
+    },
+    {
+      "sid": 2,
+      "seq": "VNTraffic",
+      "offset_s": 0.6,
+      "expected_frames": 510,
+      "processed": 509,
+      "dropped": 1,
+      "unprocessed": 1,
+      "source_missing": 0,
+      "processing_dropped": 1,
+      "frame_index_reliable": true,
+      "skipped": 339,
+      "first_frame": 1,
+      "last_frame": 510,
+      "start_missing": 0,
+      "end_missing": 0,
+      "max_frame_gap": 1,
+      "unprocessed_frame_ranges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "unprocessed_frame_indices": [
+        2
+      ],
+      "latency_ms_mean": 26.3,
+      "latency_ms_p95": 54.7,
+      "latency_ms_p99": 57.2,
+      "latency_ms_max": 61.0
+    },
+    {
+      "sid": 3,
+      "seq": "VNTraffic",
+      "offset_s": 0.9,
+      "expected_frames": 510,
+      "processed": 509,
+      "dropped": 1,
+      "unprocessed": 1,
+      "source_missing": 0,
+      "processing_dropped": 1,
+      "frame_index_reliable": true,
+      "skipped": 339,
+      "first_frame": 1,
+      "last_frame": 510,
+      "start_missing": 0,
+      "end_missing": 0,
+      "max_frame_gap": 1,
+      "unprocessed_frame_ranges": [
+        [
+          2,
+          2
+        ]
+      ],
+      "unprocessed_frame_indices": [
+        2
+      ],
+      "latency_ms_mean": 26.3,
+      "latency_ms_p95": 54.9,
+      "latency_ms_p99": 57.4,
+      "latency_ms_max": 58.6
+    }
+  ],
+  "stage_breakdown_ms": {
+    "per_processed_frame": {
+      "preprocess_ms": 0.619,
+      "inference_ms": 2.237,
+      "postprocess_ms": 0.607,
+      "ocsort_ms": 4.57,
+      "ocsort_track_update_ms": 2.884,
+      "ocsort_kalman_skip_ms": 1.684,
+      "display_ms": 0.053,
+      "total_sequential_ms": 8.086
+    },
+    "per_detect_batch": {
+      "preprocess_ms": 6.886,
+      "inference_ms": 24.888,
+      "postprocess_ms": 6.752,
+      "ocsort_ms": 32.089,
+      "ocsort_track_update_per_det_frame_ms": 8.636,
+      "ocsort_kalman_skip_per_skip_frame_ms": 2.529,
+      "display_ms": 0.199,
+      "total_sequential_ms": 70.814
+    }
+  },
+  "frame_index_reliable": true,
+  "frames_source_missing": 0,
+  "frames_processing_dropped": 4,
+  "source_missing_ratio": 0.0,
+  "processing_drop_ratio": 0.00196078431372549,
+  "max_frame_gap": 1,
+  "latency_ms_mean": 26.2,
+  "latency_ms_p95": 54.7,
+  "latency_ms_p99": 56.8,
+  "latency_ms_max": 61.0,
+  "source_stats": [
+    {
+      "frames_read": 510,
+      "unique_frames_delivered": 510,
+      "min_frame_idx": 0,
+      "max_frame_idx": 509,
+      "source_gap_missing": 0,
+      "source_gap_ranges_1based": [],
+      "unread_frames_overwritten": 1,
+      "latest_slot_updates": 509,
+      "frames_overwritten": 1,
+      "decode_ms_mean": 5.404,
+      "pts_fallback_count": 0,
+      "pts_valid_count": 510,
+      "duplicate_idx_dropped": 0,
+      "pts_reliable": true
+    },
+    {
+      "frames_read": 510,
+      "unique_frames_delivered": 510,
+      "min_frame_idx": 0,
+      "max_frame_idx": 509,
+      "source_gap_missing": 0,
+      "source_gap_ranges_1based": [],
+      "unread_frames_overwritten": 1,
+      "latest_slot_updates": 509,
+      "frames_overwritten": 1,
+      "decode_ms_mean": 5.487,
+      "pts_fallback_count": 0,
+      "pts_valid_count": 510,
+      "duplicate_idx_dropped": 0,
+      "pts_reliable": true
+    },
+    {
+      "frames_read": 510,
+      "unique_frames_delivered": 510,
+      "min_frame_idx": 0,
+      "max_frame_idx": 509,
+      "source_gap_missing": 0,
+      "source_gap_ranges_1based": [],
+      "unread_frames_overwritten": 1,
+      "latest_slot_updates": 509,
+      "frames_overwritten": 1,
+      "decode_ms_mean": 5.418,
+      "pts_fallback_count": 0,
+      "pts_valid_count": 510,
+      "duplicate_idx_dropped": 0,
+      "pts_reliable": true
+    },
+    {
+      "frames_read": 510,
+      "unique_frames_delivered": 510,
+      "min_frame_idx": 0,
+      "max_frame_idx": 509,
+      "source_gap_missing": 0,
+      "source_gap_ranges_1based": [],
+      "unread_frames_overwritten": 1,
+      "latest_slot_updates": 509,
+      "frames_overwritten": 1,
+      "decode_ms_mean": 5.477,
+      "pts_fallback_count": 0,
+      "pts_valid_count": 510,
+      "duplicate_idx_dropped": 0,
+      "pts_reliable": true
+    }
+  ],
+  "display_stats": {
+    "async_display": true,
+    "frames_enqueued": 2036,
+    "frames_presented": 301,
+    "frames_display_dropped": 1032,
+    "bg_render_ms_mean": 58.39,
+    "bg_render_ms_p95": 68.43
+  },
+  "t_start_wall": 1797853226.4921489,
+  "t_end_wall": 1797853244.4319656,
+  "decode_ms_per_frame": 5.45,
+  "tracker_process_startup_s": 0.5918597099998806,
+  "tracker_worker_warmup_s": 0.004979901999831782,
+  "tracker_worker_ping_ms": {
+    "mean": 0.326,
+    "max": 0.392,
+    "per_stream": [
+      0.392,
+      0.313,
+      0.303,
+      0.297
+    ]
+  },
+  "startup_metrics": {
+    "first_frame_idx_per_stream": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "first_frame_latency_ms_per_stream": [
+      21.29,
+      23.17,
+      26.1,
+      30.71
+    ],
+    "first_frame_latency_ms_max": 30.71,
+    "startup_dropped_first_5_per_stream": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "startup_dropped_first_5_total": 4
+  },
+  "tracker_worker_pids": [
+    7025,
+    7026,
+    7027,
+    7028
+  ],
+  "denominator": {
+    "status": "verified_with_metadata_warning",
+    "reliable": true,
+    "source_kind": "cv_file",
+    "seq_length": 500,
+    "probed_video_frames": 510,
+    "probed_method": "cv2.CAP_PROP_FRAME_COUNT",
+    "expected_frames": 510,
+    "expected_frames_source": "video_probe",
+    "actual_frames_read_per_stream": [
+      510,
+      510,
+      510,
+      510
+    ],
+    "observed_frames_per_stream": [
+      510,
+      510,
+      510,
+      510
+    ],
+    "pts_fallback_per_stream": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "duplicate_idx_per_stream": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "max_frames": null,
+    "duration_s": null,
+    "warnings": [
+      "seq_length_metadata(500)!=expected_frames(510)"
+    ]
+  },
+  "tracker_worker_exitcodes": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "orphan_tracker_processes_after_close": 0
+}

@@ -22,3 +22,11 @@ trackeval.log
 tegrastats*.log
 *.log
 *.zip
+
+# Local draw.io source diagrams (do not push to GitHub)
+docs/drawio-diagrams/
+
+# Local presentations and scratch notes
+*.pptx
+*.pptx.pdf
+phase11.txt

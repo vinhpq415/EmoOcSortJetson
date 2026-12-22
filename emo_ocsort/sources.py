@@ -26,6 +26,25 @@ def _normalize_hw(hw, name="resize_hw"):
     return (h, w)
 
 
+def compute_isotropic_source_hw(orig_hw, target_hw):
+    """Compute even (H_s, W_s) fitting inside target_hw=(H_in, W_in) while preserving orig_hw=(H_0, W_0) aspect ratio.
+
+    Examples with target_hw=(384, 640):
+      - (1080, 1920) [16:9] -> gain=1/3    -> (360, 640)  (pads 12px top/bottom, 0% distortion, 0 GPU resize)
+      - ( 720, 1200) [ 5:3] -> gain=0.5333 -> (384, 640)  (exact 384x640 fit, 0% pad, 0% distortion, 0 GPU resize)
+      - ( 960, 1280) [ 4:3] -> gain=0.4    -> (384, 512)  (pads 64px left/right, 0% distortion, 0 GPU resize)
+    Even dimensions are required by hardware NV12/YUV420 converters (nvvidconv / nvv4l2h264enc).
+    """
+    oh, ow = int(orig_hw[0]), int(orig_hw[1])
+    th, tw = int(target_hw[0]), int(target_hw[1])
+    if oh <= 0 or ow <= 0 or th <= 0 or tw <= 0:
+        raise ValueError(f"dimensions must be positive, got orig_hw={orig_hw}, target_hw={target_hw}")
+    gain = min(float(th) / float(oh), float(tw) / float(ow))
+    hs = max(2, min(th, int(round((oh * gain) / 2.0)) * 2))
+    ws = max(2, min(tw, int(round((ow * gain) / 2.0)) * 2))
+    return (hs, ws)
+
+
 def _build_conv_chain(use_nvdec, resize_hw=None):
     hw = _normalize_hw(resize_hw)
     if hw is None:
@@ -563,20 +582,15 @@ def _mean_abs_diff(a, b):
         raise
 
 
-def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None):
-    """Compare captured (frame_idx, frame) samples against direct file decoding.
-
-    Returns a dict reporting whether every sampled frame matches its target index
-    better than neighboring frames (idx - 1, idx + 1) and within `max_mae`.
-    """
-    if not samples:
-        return {"checked": 0, "matched": 0, "all_matched": True, "details": []}
-
+def load_pts_reference_frames(video_path, sample_indices, cap_factory=None):
+    """Decode only the target and ±1 neighbor frames needed for PTS verification in one pass."""
     wanted = {}
-    for idx, _ in samples:
+    for idx in sample_indices:
         for nbr in (idx - 1, idx, idx + 1):
             if nbr >= 0:
                 wanted[nbr] = None
+    if not wanted:
+        return wanted
 
     max_needed = max(wanted)
     if cap_factory is not None:
@@ -598,6 +612,26 @@ def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None)
             cur += 1
     finally:
         cap.release()
+    return wanted
+
+
+def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None, ref_frames=None):
+    """Compare captured (frame_idx, frame) samples against direct file decoding.
+
+    Returns a dict reporting whether every sampled frame matches its target index
+    better than neighboring frames (idx - 1, idx + 1) and within `max_mae`.
+    """
+    if not samples:
+        return {"checked": 0, "matched": 0, "all_matched": True, "details": []}
+
+    if ref_frames is not None:
+        wanted = ref_frames
+    else:
+        wanted = load_pts_reference_frames(
+            video_path,
+            [idx for idx, _ in samples],
+            cap_factory=cap_factory,
+        )
 
     def _align_ref(ref_frame, target_frame):
         if (

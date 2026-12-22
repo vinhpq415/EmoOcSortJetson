@@ -91,11 +91,15 @@ def ncc_similarity(prev_gray, cur_gray, pairs, min_box_area=100.0):
 
 class SkipPolicy:
     def __init__(self, name="none", k=4, sim_thresh=0.75, afd=True, fps=30.0, min_box_area=100.0,
-                 drops_count=False):
+                 drops_count=False, skip_phase=0):
         if name not in POLICIES:
             raise ValueError(f"policy must be one of {POLICIES}")
+        skip_phase = int(skip_phase)
+        if skip_phase < 0:
+            raise ValueError(f"skip_phase must be >= 0, got {skip_phase}")
         self.name, self.sim_thresh, self.min_box_area = name, sim_thresh, min_box_area
         self.drops_count = drops_count
+        self.skip_phase = skip_phase
         self.k = afd_interval(k, fps, afd) if name != "none" else k
         self.consecutive = 0
         self.prev_gray = None
@@ -131,8 +135,13 @@ class SkipPolicy:
     def commit(self, frame, skipped):
         """Record the outcome; keep the grayscale frame for the next decision (ncc only).
         Returns the extra decision-related time in ms (grayscale conversion when decide() did not do it)."""
-        self.consecutive = self.consecutive + 1 if skipped else 0
+        was_first = self.first
         self.first = False
+        if was_first and not skipped and self.name in ("reuse", "periodic_est") and self.k > 0 and self.skip_phase > 0:
+            eff_p = self.skip_phase % (self.k + 1)
+            self.consecutive = 0 if eff_p == 0 else (self.k - eff_p + 1)
+        else:
+            self.consecutive = self.consecutive + 1 if skipped else 0
         if self.name != "ncc":
             return 0.0
         t = time.perf_counter()

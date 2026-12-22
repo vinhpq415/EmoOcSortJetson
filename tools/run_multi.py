@@ -46,6 +46,15 @@ from emo_ocsort.tracker import DEFAULT_OCSORT  # noqa: E402
 
 METRICS = ["HOTA", "DetA", "AssA", "LocA", "MOTA", "IDF1", "IDSW", "FP", "FN"]
 COCO_VEHICLES = (2, 3, 5, 7)
+PTS_SAMPLE_CANDIDATES = (0, 30, 120, 240, 480, 1200, 2400, 5000, 10000)
+
+
+def _pts_sample_indices(expected_total):
+    """Select 0-based PTS verification indices that fit within expected_total."""
+    if expected_total is None:
+        return (0, 30, 120, 240)
+    limit = int(expected_total)
+    return tuple(idx for idx in PTS_SAMPLE_CANDIDATES if idx < limit)
 
 
 class CachedMultiDetector:
@@ -89,6 +98,8 @@ def parse():
     ap.add_argument("--precision", choices=["auto", "fp16", "fp32"], default="auto")
     ap.add_argument("--policy", choices=POLICIES, default="periodic_est")
     ap.add_argument("--k", type=int, default=2)
+    ap.add_argument("--skip_phase", type=int, default=0,
+                    help="periodic skip phase offset 0..k (0 = default; rotates detect grid across k+1 phases)")
     ap.add_argument("--sim_thresh", type=float, default=0.75)
     ap.add_argument("--afd", type=int, choices=[0, 1], default=1)
     ap.add_argument("--drops_count", type=int, choices=[0, 1], default=0,
@@ -189,8 +200,9 @@ def run_experiment(a, tracker_pool=None):
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         fp16 = auto_fp16(device) if a.precision == "auto" else a.precision == "fp16"
     trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
+    skip_phase = int(getattr(a, "skip_phase", 0))
     pol_cfg = {"name": a.policy, "k": a.k, "sim_thresh": a.sim_thresh, "afd": bool(a.afd),
-               "drops_count": bool(a.drops_count)}
+               "drops_count": bool(a.drops_count), "skip_phase": skip_phase}
     out = paths.output_root() / a.phase / a.exp
     out.mkdir(parents=True, exist_ok=True)
 
@@ -261,7 +273,6 @@ def run_experiment(a, tracker_pool=None):
             raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
         from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource, probe_video_frame_count
         frames, decode_ms = None, 0.0
-        sample_indices = (0, 30, 120, 240) if a.verify_pts and a.source in ("gst_file", "cv_file") else None
         if a.source in ("gst_file", "cv_file"):
             vpaths = [paths.video_path(s_name) for s_name in seqs]
             probed_list = [probe_video_frame_count(vp) for vp in vpaths]
@@ -282,11 +293,15 @@ def run_experiment(a, tracker_pool=None):
             if a.max_frames is not None:
                 expected_frames_source = f"{expected_frames_source}_capped_max_frames"
             source_frames_count = expected_seq_frames or 0
+            sample_indices_per_stream = [
+                _pts_sample_indices(expected_per_stream[i]) if a.verify_pts else None
+                for i in range(a.streams)
+            ]
             if a.source == "gst_file":
                 sources = [
                     GstFileSource(vpaths[i], fps_list[i], offset_s=a.offsets[i], max_frames=a.max_frames,
                                   codec=a.codec, expected_total=expected_per_stream[i],
-                                  sample_indices=sample_indices if i == 0 else None,
+                                  sample_indices=sample_indices_per_stream[i],
                                   resize_hw=source_hw, orig_hw=seq_orig_hws[i] if source_hw else None)
                     for i in range(a.streams)
                 ]
@@ -294,7 +309,7 @@ def run_experiment(a, tracker_pool=None):
                 sources = [
                     CvFileSource(vpaths[i], fps_list[i], offset_s=a.offsets[i], max_frames=a.max_frames,
                                  expected_total=expected_per_stream[i],
-                                 sample_indices=sample_indices if i == 0 else None,
+                                 sample_indices=sample_indices_per_stream[i],
                                  resize_hw=source_hw, orig_hw=seq_orig_hws[i] if source_hw else None)
                     for i in range(a.streams)
                 ]
@@ -489,12 +504,62 @@ def run_experiment(a, tracker_pool=None):
     if "source_stats" in summ and summ["source_stats"]:
         decode_ms = float(np.mean([st["decode_ms_mean"] for st in summ["source_stats"]]))
     if a.verify_pts and sources is not None and a.source in ("gst_file", "cv_file"):
-        from emo_ocsort.sources import verify_pts_frame_mapping
-        pts_res = verify_pts_frame_mapping(paths.video_path(seqs[0]), sources[0].samples)
+        from emo_ocsort.sources import load_pts_reference_frames, verify_pts_frame_mapping
+        indices_by_vpath = {}
+        stream_vpaths = [paths.video_path(seqs[i]) for i in range(len(sources))]
+        for vpath_i, src_i in zip(stream_vpaths, sources):
+            if src_i.samples:
+                indices_by_vpath.setdefault(vpath_i, set()).update(idx for idx, _ in src_i.samples)
+        ref_cache = {
+            vp: load_pts_reference_frames(vp, sorted(idxs))
+            for vp, idxs in indices_by_vpath.items()
+        }
+        per_stream_pts = []
+        all_details = []
+        total_checked = 0
+        total_matched = 0
+        for i in range(len(sources)):
+            vp_i = stream_vpaths[i]
+            res_i = verify_pts_frame_mapping(vp_i, sources[i].samples, ref_frames=ref_cache.get(vp_i))
+            total_checked += int(res_i["checked"])
+            total_matched += int(res_i["matched"])
+            per_stream_pts.append({
+                "sid": i,
+                "seq": seqs[i],
+                "checked": res_i["checked"],
+                "matched": res_i["matched"],
+                "all_matched": res_i["all_matched"],
+                "details": res_i["details"],
+            })
+            for d in res_i["details"]:
+                d_copy = dict(d)
+                d_copy["sid"] = i
+                d_copy["seq"] = seqs[i]
+                all_details.append(d_copy)
+        pts_res = {
+            "checked": total_checked,
+            "matched": total_matched,
+            "all_matched": total_matched == total_checked and all(p["all_matched"] for p in per_stream_pts),
+            "details": all_details,
+            "per_stream": per_stream_pts,
+        }
         (out / "pts_check.json").write_text(json.dumps(pts_res, indent=2), newline="\n")
-        summ["pts_check"] = {"checked": pts_res["checked"], "matched": pts_res["matched"],
-                             "all_matched": pts_res["all_matched"]}
-        print(f"[{a.exp}] PTS check: {pts_res['matched']}/{pts_res['checked']} matched")
+        summ["pts_check"] = {
+            "checked": pts_res["checked"],
+            "matched": pts_res["matched"],
+            "all_matched": pts_res["all_matched"],
+            "per_stream": [
+                {
+                    "sid": p["sid"],
+                    "seq": p["seq"],
+                    "checked": p["checked"],
+                    "matched": p["matched"],
+                    "all_matched": p["all_matched"],
+                }
+                for p in per_stream_pts
+            ],
+        }
+        print(f"[{a.exp}] PTS check ({len(per_stream_pts)} streams): {pts_res['matched']}/{pts_res['checked']} matched")
     frame_events = summ.pop("frame_events", [])
     if frame_events:
         event_path = out / "frame_events.jsonl"

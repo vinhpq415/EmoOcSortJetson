@@ -14,6 +14,8 @@ GST1_ORDER = [f"GST1_k{k}" for k in range(6)]
 GST4_ORDER = [f"GST4_k{k}" for k in range(6)]
 PREFERRED_ORDER = GST1_ORDER + GST4_ORDER
 COMPARE_PAIRS = [
+    ("ASYNC_PRE_k2", "GST4_k2"),
+    ("ASYNC_PRE_k3", "GST4_k3"),
     ("ASYNC_CV_k2", "GST4_k2"),
     ("ASYNC_CV_k3", "GST4_k3"),
 ]
@@ -61,6 +63,13 @@ def _load_exp(exp_dir):
         pts_str = "-"
     mean_std = (met or {}).get("mean_std", {})
     batch_hist_raw = summ.get("batch_hist", {}) or {}
+    wall_s = summ.get("wall_s")
+    frames_processed = summ.get("frames_processed")
+    offsets_s = cfg.get("offsets_s") or [0.0]
+    steady_fps = None
+    if wall_s is not None and frames_processed is not None:
+        max_off = max(float(x) for x in offsets_s) if offsets_s else 0.0
+        steady_fps = round(float(frames_processed) / max(float(wall_s) - max_off, 1e-6), 2)
     return {
         "exp": exp_dir.name,
         "streams": int(cfg.get("streams", 1)),
@@ -72,6 +81,7 @@ def _load_exp(exp_dir):
         "batch_hist_dict": {str(b): int(c) for b, c in batch_hist_raw.items()},
         "batch_hist": json.dumps(batch_hist_raw, separators=(",", ":")),
         "throughput_fps": summ.get("throughput_fps"),
+        "steady_fps": steady_fps,
         "drop_pct": round(100.0 * float(summ.get("drop_ratio", 0.0)), 2),
         "lat_mean_ms": summ.get("latency_ms_mean"),
         "lat_p95_ms": summ.get("latency_ms_p95"),
@@ -170,7 +180,7 @@ def _mermaid_stage_comparison(stage1_row, stage2_row):
     if stage2_row is not None:
         lines.extend([
             f'    subgraph S2["Stage 2: {stage2_row["exp"]} (gst_file NVDEC + {stage2_row["writer_backend"]})"]',
-            f'        S2_DEC["Decode NVDEC\\n{_fmt(stage2_row["decode_ms"])} ms/f"]'
+            f'        S2_DEC["Source Read/Pacing (NVDEC)\\n{_fmt(stage2_row["decode_ms"])} ms/f"]'
             f' --> S2_GPU["Pre+Inf+Post\\n{_fmt(stage2_row["pre_pf_ms"] + stage2_row["infer_pf_ms"] + stage2_row["post_pf_ms"])} ms/f"]'
             f' --> S2_TRK["OC-SORT\\n{_fmt(stage2_row["ocsort_pf_ms"])} ms/f"]'
             f' --> S2_DISP["Display Bg ({stage2_row["writer_backend"]})\\n{_fmt(stage2_row["display_bg_ms"])} ms/f"]',
@@ -212,7 +222,7 @@ def summarize_dir(phase_dir, stage1_dir=None):
     md_path = phase_dir / "summary_step4_gst.md"
 
     fieldnames = [
-        "exp", "streams", "source", "k", "batch_hist", "throughput_fps", "drop_pct",
+        "exp", "streams", "source", "k", "batch_hist", "throughput_fps", "steady_fps", "drop_pct",
         "lat_mean_ms", "lat_p95_ms", "decode_ms", "display_bg_ms", "writer_backend",
         "pts_check", "HOTA", "MOTA", "IDF1",
         "pre_pb_ms", "infer_pb_ms", "post_pb_ms", "ocsort_pb_ms", "display_pb_ms", "total_pb_ms",
@@ -224,39 +234,54 @@ def summarize_dir(phase_dir, stage1_dir=None):
         for r in ordered:
             w.writerow(r)
 
+    def _fps_cell(row):
+        wall_str = _fmt(row.get("throughput_fps"), 1)
+        st = row.get("steady_fps")
+        return f"{wall_str} / {_fmt(st, 1)}" if st is not None else wall_str
+
     lines = [
         "# Phase 11 — Stage 2 Summary (GStreamer End-to-End Pipeline, `offset = 0.3s`, `k = 0..5`)",
         "",
         "## 1. Bảng 1 — GStreamer 1 Luồng (`GST1_k0` .. `GST1_k5`)",
         "",
-        "| Exp | k | Batch Hist | Throughput (FPS) | Drop (%) | Mean / p95 Lat (ms) | Decode (ms/f) | Display Bg (ms/f, backend) | HOTA | MOTA | IDF1 |",
+        "| Exp | k | Batch Hist | Wall / Steady FPS | Drop (%) | Mean / p95 Lat (ms) | Source Read/Pacing (ms/f) | Display Bg (ms/f, backend) | HOTA | MOTA | IDF1 |",
         "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r in rows_1ch:
         lines.append(
             f"| `{r['exp']}` | {r['k']} | `{r['batch_hist']}` | "
-            f"{_fmt(r['throughput_fps'], 1)} | {_fmt(r['drop_pct'])} | "
+            f"{_fps_cell(r)} | {_fmt(r['drop_pct'])} | "
             f"{_fmt(r['lat_mean_ms'], 1)} / {_fmt(r['lat_p95_ms'], 1)} | "
             f"{_fmt(r['decode_ms'])} | {_disp_bg_cell(r)} | "
             f"{_fmt(r['HOTA'])} | {_fmt(r['MOTA'])} | {_fmt(r['IDF1'])} |"
         )
-    lines.extend(["", _recommend_k_1ch(rows_1ch), ""])
+    lines.extend([
+        "",
+        "> _Ghi chú: Với `--source gst_file` (`appsink sync=true`), cột `Source Read/Pacing` (~33.2 ms/f) là thời gian chờ khóa nhịp `30 FPS` giữa các frame, không phải chi phí CPU decode._",
+        "",
+        _recommend_k_1ch(rows_1ch),
+        "",
+    ])
 
     lines.extend([
         "## 2. Bảng 2 — GStreamer 4 Luồng (`offset = 0.3s`, `GST4_k0` .. `GST4_k5`)",
         "",
-        "| Exp | k | Batch Hist | Throughput (FPS) | Drop (%) | Mean / p95 Lat (ms) | Decode (ms/f) | Display Bg (ms/f, backend) | PTS Check | HOTA | MOTA | IDF1 |",
+        "| Exp | k | Batch Hist | Wall / Steady FPS | Drop (%) | Mean / p95 Lat (ms) | Source Read/Pacing (ms/f) | Display Bg (ms/f, backend) | PTS Check | HOTA | MOTA | IDF1 |",
         "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ])
     for r in rows_4ch:
         lines.append(
             f"| `{r['exp']}` | {r['k']} | `{r['batch_hist']}` | "
-            f"{_fmt(r['throughput_fps'], 1)} | {_fmt(r['drop_pct'])} | "
+            f"{_fps_cell(r)} | {_fmt(r['drop_pct'])} | "
             f"{_fmt(r['lat_mean_ms'], 1)} / {_fmt(r['lat_p95_ms'], 1)} | "
             f"{_fmt(r['decode_ms'])} | {_disp_bg_cell(r)} | `{r['pts_check']}` | "
             f"{_fmt(r['HOTA'])} | {_fmt(r['MOTA'])} | {_fmt(r['IDF1'])} |"
         )
-    lines.append("")
+    lines.extend([
+        "",
+        "> _Ghi chú: `Steady FPS = frames_processed / (wall_s - max(offsets_s))` loại trừ độ trễ khởi động `0.9s` của luồng cuối; `Source Read/Pacing` (~33.2 ms/f) là thời gian chờ khóa nhịp `30 FPS` của `appsink sync=true`, không phải tải CPU decode._",
+        "",
+    ])
     lines.extend(_describe_batch_regimes(rows_4ch))
     lines.append("")
 
@@ -280,7 +305,7 @@ def summarize_dir(phase_dir, stage1_dir=None):
 
     lines.extend([
         "",
-        "## 4. Bảng 4 & Sơ đồ Mermaid — Đối chiếu Stage 1 (`ASYNC_CV`) vs Stage 2 (`GST4`)",
+        "## 4. Bảng 4 & Sơ đồ Mermaid — Đối chiếu Stage 1 (`ASYNC_PRE` / `ASYNC_CV`) vs Stage 2 (`GST4`)",
         "",
     ])
     matched_pairs = [
@@ -290,7 +315,7 @@ def summarize_dir(phase_dir, stage1_dir=None):
     ]
     if matched_pairs:
         lines.extend([
-            "| Cấu hình (Stage 1 -> Stage 2) | Decode (ms/f) | Display Bg (ms/f) | p95 Lat (ms) | Drop (%) | HOTA |",
+            "| Cấu hình (Stage 1 -> Stage 2) | Source Read/Pacing (ms/f) | Display Bg (ms/f) | p95 Lat (ms) | Drop (%) | HOTA |",
             "| :--- | :---: | :---: | :---: | :---: | :---: |",
         ])
         for s1, s2 in matched_pairs:
@@ -302,7 +327,11 @@ def summarize_dir(phase_dir, stage1_dir=None):
                 f"{_fmt(s1['drop_pct'])} -> {_fmt(s2['drop_pct'])} | "
                 f"{_fmt(s1['HOTA'])} -> **{_fmt(s2['HOTA'])}** ({_fmt_delta(s1['HOTA'], s2['HOTA'])}) |"
             )
-        lines.append("")
+        lines.extend([
+            "",
+            "> _Lưu ý về HOTA: Chênh lệch ±1.7 HOTA ở `ASYNC_CV` xuất phát từ việc rơi 1 frame `fid=2` lúc khởi động làm dịch pha lưới skip; khi không rơi frame (`0%` drop, so sánh `ASYNC_PRE` vs `GST4`), HOTA khớp trong phạm vi `< 0.1` điểm._",
+            "",
+        ])
         s1_diag, s2_diag = matched_pairs[-1]
         lines.append(_mermaid_stage_comparison(s1_diag, s2_diag))
     else:

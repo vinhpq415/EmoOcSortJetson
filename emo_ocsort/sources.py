@@ -563,20 +563,15 @@ def _mean_abs_diff(a, b):
         raise
 
 
-def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None):
-    """Compare captured (frame_idx, frame) samples against direct file decoding.
-
-    Returns a dict reporting whether every sampled frame matches its target index
-    better than neighboring frames (idx - 1, idx + 1) and within `max_mae`.
-    """
-    if not samples:
-        return {"checked": 0, "matched": 0, "all_matched": True, "details": []}
-
+def load_pts_reference_frames(video_path, sample_indices, cap_factory=None):
+    """Decode only the target and ±1 neighbor frames needed for PTS verification in one pass."""
     wanted = {}
-    for idx, _ in samples:
+    for idx in sample_indices:
         for nbr in (idx - 1, idx, idx + 1):
             if nbr >= 0:
                 wanted[nbr] = None
+    if not wanted:
+        return wanted
 
     max_needed = max(wanted)
     if cap_factory is not None:
@@ -598,6 +593,26 @@ def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None)
             cur += 1
     finally:
         cap.release()
+    return wanted
+
+
+def verify_pts_frame_mapping(video_path, samples, max_mae=8.0, cap_factory=None, ref_frames=None):
+    """Compare captured (frame_idx, frame) samples against direct file decoding.
+
+    Returns a dict reporting whether every sampled frame matches its target index
+    better than neighboring frames (idx - 1, idx + 1) and within `max_mae`.
+    """
+    if not samples:
+        return {"checked": 0, "matched": 0, "all_matched": True, "details": []}
+
+    if ref_frames is not None:
+        wanted = ref_frames
+    else:
+        wanted = load_pts_reference_frames(
+            video_path,
+            [idx for idx, _ in samples],
+            cap_factory=cap_factory,
+        )
 
     def _align_ref(ref_frame, target_frame):
         if (

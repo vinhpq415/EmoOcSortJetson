@@ -1,37 +1,43 @@
-# HANDOFF — EmoOcSortJetson (Phase 11)
-Branch: `work/phase11-step2` | HEAD: `ea8615d`
+# HANDOFF — EmoOcSortJetson (Phase 11 Complete)
+Branch: `main` (Phase 11 merged)
 
 ## Goal
-Phase 11: Re-architect and benchmark the 4-stream realtime tracking pipeline (`preprocess -> inference -> postprocess -> ocsort -> display`) on Jetson Orin AGX in two stages: (1) non-GStreamer baseline + 2x2 display (`offset=0.3s`), then (2) GStreamer hardware decode + hardware display/encode (DeepStream deferred).
+Phase 11: Re-architect & validate 4-stream realtime vehicle tracking on Jetson Orin AGX (`NVDEC -> GPU pre/TRT/post -> OC-SORT -> NVENC 2x2`) across urban (`VNTraffic`, 17s/83s/350s) and unlooped highway (`GRAM-RTM M-30-HD`, 75s/313s) footage, resolving Kalman skip scale-lag, aspect-ratio distortion, and batch resonance.
 
 ## State
-- **Done (Stage 1 verified on Orin AGX):** Full `VNTraffic` 4-stream (`510f = 17s`, `offsets=[0,0.3,0.6,0.9]`, non-blocking 30Hz 2x2 display) pulled to `outputs/phase11_step2/` (10 runs + `summary_step2.md/.csv` + 2 H.264 2x2 preview videos). `test_phase11_step2.py` 5/5 passed; full pytest 52 passed, 11 skipped (CUDA).
-  - Key Orin results: `ASYNC_PRE_k3` (`100% b1`, Drop `0.00%`, `114.2 FPS` avg / `120 FPS` steady, `p95=28.5ms`, `HOTA=71.78`, `display=0.05ms/f`); `ASYNC_CV_k3` (`100% b1`, Drop `0.20%`, `p95=34.2ms`, `HOTA=70.02`, CPU decode `5.70ms/f`); `ASYNC_PRE_k2` (`b4`, `p95=50.1ms`, `HOTA=71.01`); `ASYNC_CV_k2` (`b4`, `p95=54.7ms`, `HOTA=72.67`).
-- **Done (Stage 2 verified on Orin AGX):** Full `VNTraffic` end-to-end GStreamer suite (`1-stream` `GST1_k0..k5` & `4-stream` `GST4_k0..k5`, `offsets=[0,0.3,0.6,0.9]`, `--source gst_file --source_hw 360 640 --tile_hw 360 640`, `gst_nvenc` HW encode) pulled to `outputs/phase11_step4_gst/` (12 runs + `summary_step4_gst.{md,csv}` + `gstreamer_pipeline_stage2.{png,svg}`). Offline unit tests: `test_phase11_step4_gst.py` 4/4, `test_phase11_step2.py` 5/5, `test_sources.py` 8/8 passed.
-  - Key Orin Stage 2 results (all `gst_nvenc`, `PTS 4/4 OK`):
-    - **1-stream:** `GST1_k0` (`Drop 0.00%`, `p95=24.6ms`, `HOTA=74.37`); `GST1_k1` (`Drop 0.00%`, `p95=25.4ms`, `HOTA=73.56`, recommended); `GST1_k3` (`p95=26.5ms`, `HOTA=71.80`). Bg display `3.25–3.97ms/f`.
-    - **4-stream (`offset=0.3s`):** `GST4_k0` (`Drop 24.71%`, `85.1 FPS`, `p95=76.9ms`, `HOTA=56.49`); `GST4_k1` (`Drop 0.00%`, `113.1 FPS`, `p95=37.9ms`, `HOTA=73.55`); `GST4_k2` (`Drop 0.00%`, `p95=39.9ms`, `HOTA=70.93`); `GST4_k3` (`100% b1`, `Drop 0.00%`, `113.1 FPS`, `p95=30.7ms`, `HOTA=71.80`).
-    - **Stage 1 -> Stage 2 gain (`ASYNC_CV_k3` -> `GST4_k3`):** Display Bg `62.85 -> 13.55 ms/f` (`-49.30ms`), `p95` `34.2 -> 30.7 ms` (`-3.5ms`), Drop `0.20% -> 0.00%`, HOTA `70.02 -> 71.80` (`+1.78`). *(Note: `gst_file` `decode_ms=33.19ms` reflects 30 FPS `sync=true` pacing wait, not CPU decode time.)*
-- **Broken:** None. (Local machine has no CUDA/TrackEval/filterpy; Orin runs full benchmark + TrackEval.)
+- **Done — Stage 1 & 2 (`VNTraffic` 17s, `outputs/phase11_step2/` & `outputs/phase11_step4_gst/`):** Full GStreamer `gst_file` (`360x640`) + `gst_nvenc` cut Bg display `62.85 -> 13.55 ms/f`, `p95` `34.2 -> 30.7 ms`, Drop `0.00%`, `PTS 4/4 OK`.
+- **Done — Step 5 Validation (`VNTraffic` skip-phase & long runs, `outputs/phase11_step5_val/summary_step5.md`):**
+  - Skip-phase sweep (`k+1` phases): `k=1` HOTA `73.67±0.12` (`32.0W`), `k=2` `72.05±0.87` (`25.2W`), `k=3` `70.38±0.82` (`p95=30.4ms`, `22.5W`).
+  - Disjoint 4×83.3s (`VNTraffic_c1..c4`) & seamless 350s (`VNTraffic_x21`, 42,000f): `120.0` steady FPS, `0.00%` drop, `PTS 36/36 (4/4 ch OK)`, `Tj max 54.8–59.3°C`, `Throttle=NO`.
+- **Done — GRAM-RTM `M-30-HD` Real Highway A/B + 4 General Fixes (`outputs/phase11_gram_m30_hd/summary_gram.md`):**
+  - **Kalman scale-velocity fix (`kf_r_scale=1.0, kf_q_scale_vel=0.01` vs legacy `10.0, 0.0001`):** Direct A/B `GST4_75s_k2_legacyKF -> GST4_75s_k2` jumped **HOTA `57.37 -> 73.43` (+16.06)**, **MOTA `54.62 -> 90.45` (+35.83)**, **IDF1 `75.67 -> 94.91` (+19.24)**, **LocA `78.71 -> 83.78` (+5.07)**, **FP/FN `1488/1834 -> 178/519`**.
+  - **Auto-isotropic `--source_hw 0 0` (`384x640` on `1200x720`):** Closed `GST4` vs `CV4` `LocA` gap from `-1.0` to `<= 0.17` (`85.42` vs `85.59` at `k=1`).
+  - **Coprime `--offset_step_frames 7`:** Cut `k=2` `p95` resonance from `47.0 / 47.3 ms` down to **`25.3 ms` (`75s`) / `27.6 ms` (`313s`)**.
+  - **GStreamer NVDEC + NVENC on 313s (`5:13`, 37,560f):** `GST4_313s_k2` achieved `120.0` steady FPS, `0.00%` drop (`60s Max Drop 0.00%`), `Out Video FPS = 29.6` (vs `CV4` `14.6` 2× sped-up), `Display Bg = 7.76 ms/f` (vs `69.54`), `CPU max = 15.4%` (vs `29.5%`), `26.1W`, `Tj = 56.7°C`, `Throttle = NO`, `HOTA = 73.20`, `MOTA = 90.21`, `IDF1 = 94.74`. `GST4_313s_k1` hit `HOTA = 78.19`, `MOTA = 93.79`, `IDF1 = 96.35`, `p95 = 29.5 ms`.
+- **Verification:** `check_equivalence.py --mode kalman` (`126/126` PASS); `34/34` offline unit tests PASS (`test_phase11_gram_fixes.py`, `test_phase9_fixes.py`, `test_phase11_step2.py`, `test_phase11_step4_gst.py`, `test_phase11_step5.py`, `test_sources.py`).
+- **Merged into `main`:** Full Phase 0–11 synthesis report (`docs/Bao_cao_tong_hop_Phase0_11.md`), `docs/phase11_gram_m30_hd_report.md`, `docs/phase11_stage2_gstreamer_report.md`, `tools/render_gt_video.py`, and lightweight summaries/JSON metadata for `outputs/phase11_step5_val/` & `outputs/phase11_gram_m30_hd/` are committed and merged into `main`. Historical `results/*` & `exp/*` branches are archived as `archive/*` Git tags.
 
 ## Files touched
-- `emo_ocsort/vis.py` - Added `build_gst_writer_pipeline`, `build_gst_display_pipeline`, GStreamer NVENC/x264/sink backend with OpenCV fallback, zero-resize in-place `_render_tile` fast path, and extended `stats()`.
-- `emo_ocsort/multistream.py` - Added `frames_per_stream`, `fps_per_stream`, `seq_names`, `display_sink` hooks, and 5-stage `stage_breakdown_ms`.
-- `tools/run_multi.py` - Added `--seqs`, `--display 0/1`, `--save_tiled_video`, `--display_backend`, `--tile_hw` (safe `getattr`), per-stream TrackEval.
-- `tools/split_vntraffic_4way.py` - 4-way 125-frame `VNTraffic_p1..p4` splitter + MOT GT verifier.
-- `tools/jetson_phase11_step2.sh` & `tools/summarize_phase11_step2.py` - Stage 1 10-config full-`VNTraffic` Orin suite + H.264 transcode + summary/Mermaid generator.
-- `tools/jetson_phase11_step4_gst.sh` & `tools/summarize_phase11_step4_gst.py` - Stage 2 12-config GStreamer end-to-end Orin suite (`GST1_k0..k5`, `GST4_k0..k5`, `offset=0.3s`, `source_hw=tile_hw=360x640`) + Stage 1 vs Stage 2 summary/Mermaid generator.
-- `tests/test_phase11_step2.py` & `tests/test_phase11_step4_gst.py` - Unit/integration tests for Stage 1 and Stage 2.
+- `emo_ocsort/ocsort_tracker/ocsort.py`, `emo_ocsort/tracker.py` - Added `kf_r_scale=1.0, kf_q_scale_vel=0.01` to `KalmanBoxTracker`/`OCSort`/`DEFAULT_OCSORT`; keyed `_multi_cache` by `(n, Q[4,4], Q[6,6])`.
+- `emo_ocsort/sources.py`, `tools/run_multi.py` - Added `compute_isotropic_source_hw`, `--source_hw 0 0`, `--tile_hw 0 0`, >3% aspect-ratio warnings, `--offset_step_frames`, `--skip_phase`, multi-stream PTS check + reference frame cache.
+- `emo_ocsort/vis.py`, `emo_ocsort/emo_policy.py` - GStreamer NVENC/x264/sink backend + zero-resize tile path; `SkipPolicy` `skip_phase` rotation.
+- `tools/filter_preds.py`, `tools/import_gram_m30_hd.py`, `tools/build_vntraffic_long_suite.py` - Official GRAM ROI mask filter + `GRAM_M30_HD` (`313s` + `4×75s`) & `VNTraffic_x21` (`350s` + `4×83s`) builders.
+- `tools/jetson_phase11_gram_ab.sh`, `tools/summarize_phase11_gram.py`, `tools/jetson_phase11_step5_val.sh`, `tools/summarize_phase11_step5.py` - Orin A/B suites & summaries (`Out Video FPS`, `LocA`, `FP/FN`, 3-rail Orin power sum).
+- `tests/test_phase11_gram_fixes.py`, `tests/test_phase11_step5.py`, `tests/test_phase11_step4_gst.py`, `tests/test_phase11_step2.py` - Full unit/regression coverage.
 
 ## Decisions
-- Keep manual `--offsets 0.0 0.3 0.6 0.9` for now (no auto-offset helper yet); defer DeepStream until after GStreamer stage.
-- Benchmark on full `VNTraffic` (4 streams x 510f) instead of 4-way split so preview videos are 17s and directly comparable with Phase 6-10.
-- Remaining 2 CPU bottlenecks targeted by Stage 2: (1) `cv_file` CPU decode (`5.7ms/f`) -> GStreamer `nvv4l2decoder ! nvvidconv` (`360x640`), (2) `TiledDisplaySink` CPU `mp4v` (`~77ms/f` bg thread) -> GStreamer `nvvidconv ! nvv4l2h264enc` / `nveglglessink`.
+- Default `kf_r_scale=1.0, kf_q_scale_vel=0.01` globally (proven +16.1 HOTA / +35.8 MOTA on highway `k=2` while keeping legacy `10.0, 0.0001` available via CLI).
+- Use `--source_hw 0 0 --tile_hw 0 0 --offset_step_frames 7` as the universal GStreamer 4-stream recipe across any camera resolution/aspect ratio.
+- Keep `VIN_SYS_5V0` excluded from `POWER_TOTAL_RAILS` so Orin AGX sums all 3 sub-rails (`VDD_GPU_SOC + VDD_CPU_CV + VIN_SYS_5V0`).
 
 ## Tried and rejected
-- Synchronous `TiledDisplaySink` (`cv2.VideoWriter` on main loop) - took `54.8ms/tick`, caused `57-62%` drop and `HOTA` collapse to `24-29`; replaced by async background thread (`display=0.05ms/f`).
-- Equal-length split combining `VNTraffic` (30 FPS) + `AICC22-Custom` (10 FPS) - rejected due to FPS mismatch; 4-way `VNTraffic_p1..p4` (4.17s) superseded by full `VNTraffic` (17s).
+- Fixed `--source_hw 360 640` on `1200x720` (`5:3`) - squashed height 6.7%, costing `-1.0 LocA` and `-0.6..-1.2 HOTA`; replaced by `--source_hw 0 0`.
+- `--offsets 0.0 0.3 0.6 0.9` (`9 frames`) - resonated with `k=2` (`9 % 3 == 0`), spiking `p95` to `47.3 ms`; replaced by coprime `--offset_step_frames 7`.
+- Legacy SORT `R_s/Q_vs = 100,000:1` under EMO skip - locked negative `ds/dt` on receding highway vehicles, collapsing `k=2` MOTA to `54.6%`.
+- FastTracker (12 GB) - skipped in favor of GRAM-RTM `M-30-HD` (9,390f real highway).
 
 ## Next steps
-1. Push Stage 1 (`outputs/phase11_step2/`) & Stage 2 (`outputs/phase11_step4_gst/`) summaries, diagrams, JSONs, and `HANDOFF.md` to `origin/work/phase11-step2`.
-2. Review Phase 11 results (`GST4_k1` highest HOTA `73.55` vs `GST4_k3` lowest `p95=30.7ms`, both `Drop 0.00%`) and decide whether to proceed to DeepStream or multi-video distinct-source evaluation / merge PR.
+1. Capacity ceiling (5–6 GStreamer streams at `k = 1, 2, 3`) + 30–60 min soak test on Jetson Orin AGX.
+2. Real LAN RTSP test (separate sender + `tc netem` delay/jitter/loss) and live IP camera test.
+3. Fine-tune detector (YOLOv8/YOLO11 at `384x640`, consider INT8) for distant small vehicles.
+4. Optional local PC cleanup (~3.5 GB): remove `/home/tuan/emo/GRAM-RTMv4/Images/M-30-HD`, `/home/tuan/Downloads/M-30-HD.zip`, and `/home/tuan/emo/EmoOcSortJetson/outputs/gt_vis/`.

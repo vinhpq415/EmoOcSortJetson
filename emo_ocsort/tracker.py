@@ -16,9 +16,12 @@ from .ocsort_tracker import OCSort
 # skip_oru=False (fast ORU) is the production default finalized in Phase 7 Exp B.
 # skip_confirm_thresh=0.45 (Phase 9 WP2, Rule R4) allows early confirmation under frame skipping
 # after 2 consecutive detection hits when last_score >= 0.45; <=0.0 disables it.
+# kf_r_scale=1.0, kf_q_scale_vel=0.01 (Phase 11): relax perspective area-velocity inertia ds/dt
+# under frame skipping (legacy SORT defaults for lateral pedestrians were 10.0 and 0.0001).
 DEFAULT_OCSORT = dict(det_thresh=0.3, max_age=30, min_hits=3, iou_threshold=0.3,
                       delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-                      skip_oru=False, vectorized=False, skip_confirm_thresh=0.45)
+                      skip_oru=False, vectorized=False, skip_confirm_thresh=0.45,
+                      kf_r_scale=1.0, kf_q_scale_vel=0.01)
 
 
 class OCSortTracker:

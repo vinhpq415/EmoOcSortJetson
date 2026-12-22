@@ -91,6 +91,8 @@ def parse():
                     help="optional per-stream sequence names (1 or --streams values; overrides --seq)")
     ap.add_argument("--streams", type=int, default=4)
     ap.add_argument("--offsets", type=float, nargs="+", default=[0.0, 0.25, 0.5, 0.75], help="start delay (s) per stream")
+    ap.add_argument("--offset_step_frames", type=int, default=None,
+                    help="start delay step in frames between streams (e.g. 7 for coprime stagger with k+1=2..6; overrides --offsets)")
     ap.add_argument("--mode", choices=["offline", "realtime"], default="realtime")
     ap.add_argument("--max_frames", type=int, default=None, help="debug: first N frames only (no eval)")
     ap.add_argument("--use_cache", action="store_true",
@@ -145,7 +147,7 @@ def parse():
     ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
                     help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
     ap.add_argument("--source_hw", type=int, nargs=2, default=None,
-                    help="optional early capture resize H W in source (e.g. 360 640 via nvvidconv), preserving original box coordinates")
+                    help="early capture resize H W in source (e.g. 360 640 via nvvidconv), or 0 0 for auto-isotropic fit to --imgsz per stream")
     ap.add_argument("--reuse_buffers", type=int, choices=[0, 1], default=1,
                     help="reuse pre-allocated GPU preprocess buffers across batches (default 1)")
     ap.add_argument("--display", type=int, choices=[0, 1], default=0,
@@ -155,7 +157,7 @@ def parse():
     ap.add_argument("--display_backend", choices=["auto", "gst", "opencv"], default="auto",
                     help="display/writer backend for TiledDisplaySink: auto (GStreamer NVENC/sink with OpenCV fallback), gst, or opencv")
     ap.add_argument("--tile_hw", type=int, nargs=2, default=None,
-                    help="per-tile H W for TiledDisplaySink (default: 540 960; set 360 640 to match --source_hw 360 640)")
+                    help="per-tile H W for TiledDisplaySink (default: 540 960; set 0 0 to auto-match resolved --source_hw for zero-resize)")
     for k, v in DEFAULT_OCSORT.items():
         if isinstance(v, bool):
             ap.add_argument(f"--{k}", type=lambda s: s.lower() in ("1", "true", "yes"), default=v)
@@ -186,11 +188,56 @@ def _command_state(argv):
         return {"unavailable": str(exc)}
 
 
+def _resolve_offsets(raw_offsets, streams, fps, offset_step_frames=None):
+    if offset_step_frames is not None:
+        step = int(offset_step_frames)
+        if step < 0:
+            raise SystemExit(f"--offset_step_frames must be >= 0, got {step}")
+        return [round(i * step / float(fps), 6) for i in range(int(streams))]
+    offsets = [float(x) for x in raw_offsets]
+    if len(offsets) < int(streams):
+        raise SystemExit("--offsets needs one value per stream")
+    return offsets[:int(streams)]
+
+
+def _resolve_source_hws(raw_source_hw, source, seqs, seq_orig_hws, target_hw):
+    n = len(seqs)
+    if raw_source_hw is None:
+        return [None] * n, None, []
+    if source == "predecode":
+        raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
+    if len(raw_source_hw) != 2:
+        raise SystemExit("--source_hw must be positive H W or 0 0 for auto-isotropic")
+    h_s, w_s = int(raw_source_hw[0]), int(raw_source_hw[1])
+    if (h_s, w_s) == (0, 0):
+        if any(hw is None for hw in seq_orig_hws):
+            raise SystemExit("--source_hw 0 0 requires sequence height/width metadata in sequences.json")
+        from emo_ocsort.sources import compute_isotropic_source_hw
+        source_hws = [compute_isotropic_source_hw(seq_orig_hws[i], target_hw) for i in range(n)]
+        return source_hws, "auto_isotropic", []
+    if h_s <= 0 or w_s <= 0:
+        raise SystemExit("--source_hw must be positive H W or 0 0 for auto-isotropic")
+    if any(hw is None for hw in seq_orig_hws):
+        raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
+    source_hws = [(h_s, w_s)] * n
+    warnings = []
+    ar_src = float(w_s) / float(h_s)
+    for i in range(n):
+        oh, ow = seq_orig_hws[i]
+        ar_orig = float(ow) / float(oh)
+        if abs(ar_src - ar_orig) / ar_orig > 0.03:
+            msg = (
+                f"[WARN] stream {i} ({seqs[i]}): source_hw={source_hws[i]} aspect ratio "
+                f"{ar_src:.4f} differs from native {seq_orig_hws[i]} ({ar_orig:.4f}) by >3%"
+            )
+            print(msg)
+            warnings.append(msg)
+    return source_hws, "explicit", warnings
+
+
 def run_experiment(a, tracker_pool=None):
     if a.tracker_procs is None:
         a.tracker_procs = resolve_tracker_procs(a)
-    if len(a.offsets) < a.streams:
-        raise SystemExit("--offsets needs one value per stream")
     if a.use_cache and a.precision != "auto":
         device = "cpu"
         fp16 = a.precision == "fp16"
@@ -199,7 +246,7 @@ def run_experiment(a, tracker_pool=None):
         from emo_ocsort.detector import auto_fp16
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         fp16 = auto_fp16(device) if a.precision == "auto" else a.precision == "fp16"
-    trk_cfg = {k: getattr(a, k) for k in DEFAULT_OCSORT}
+    trk_cfg = {k: getattr(a, k, v) for k, v in DEFAULT_OCSORT.items()}
     skip_phase = int(getattr(a, "skip_phase", 0))
     pol_cfg = {"name": a.policy, "k": a.k, "sim_thresh": a.sim_thresh, "afd": bool(a.afd),
                "drops_count": bool(a.drops_count), "skip_phase": skip_phase}
@@ -222,13 +269,19 @@ def run_experiment(a, tracker_pool=None):
     seq_meta = seq_metas[0]
     fps_list = [float(m["fps"]) for m in seq_metas]
     fps = fps_list[0]
+    offset_step_frames = getattr(a, "offset_step_frames", None)
+    offsets = _resolve_offsets(a.offsets, a.streams, fps, offset_step_frames=offset_step_frames)
     seq_length = seq_meta.get("seq_length")
     seq_orig_hws = [
         (int(m["height"]), int(m["width"])) if "height" in m and "width" in m else None
         for m in seq_metas
     ]
     seq_orig_hw = seq_orig_hws[0]
-    source_hw = tuple(int(v) for v in a.source_hw) if getattr(a, "source_hw", None) is not None else None
+    raw_source_hw = getattr(a, "source_hw", None)
+    source_hws, source_hw_mode, source_hw_aspect_warnings = _resolve_source_hws(
+        raw_source_hw, a.source, seqs, seq_orig_hws, tuple(a.imgsz)
+    )
+    source_hw = source_hws[0]
     reuse_buffers = bool(getattr(a, "reuse_buffers", 1))
     probed_video_frames, probed_method = None, None
     expected_frames_source = None
@@ -237,8 +290,6 @@ def run_experiment(a, tracker_pool=None):
     frames = None
     frames_per_stream = None
     if a.source == "predecode":
-        if source_hw is not None:
-            raise SystemExit("--source_hw is only supported with --source gst_file, rtsp, or cv_file")
         from emo_ocsort.sources import probe_video_frame_count
         decoded_by_seq = {}
         decode_ms_list = []
@@ -269,8 +320,6 @@ def run_experiment(a, tracker_pool=None):
     else:
         if a.use_cache:
             raise SystemExit("--use_cache is only supported with --source predecode")
-        if source_hw is not None and any(hw is None for hw in seq_orig_hws):
-            raise SystemExit("--source_hw requires sequence height/width metadata in sequences.json")
         from emo_ocsort.sources import CvFileSource, GstFileSource, RtspSource, probe_video_frame_count
         frames, decode_ms = None, 0.0
         if a.source in ("gst_file", "cv_file"):
@@ -299,18 +348,18 @@ def run_experiment(a, tracker_pool=None):
             ]
             if a.source == "gst_file":
                 sources = [
-                    GstFileSource(vpaths[i], fps_list[i], offset_s=a.offsets[i], max_frames=a.max_frames,
+                    GstFileSource(vpaths[i], fps_list[i], offset_s=offsets[i], max_frames=a.max_frames,
                                   codec=a.codec, expected_total=expected_per_stream[i],
                                   sample_indices=sample_indices_per_stream[i],
-                                  resize_hw=source_hw, orig_hw=seq_orig_hws[i] if source_hw else None)
+                                  resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                     for i in range(a.streams)
                 ]
             else:
                 sources = [
-                    CvFileSource(vpaths[i], fps_list[i], offset_s=a.offsets[i], max_frames=a.max_frames,
+                    CvFileSource(vpaths[i], fps_list[i], offset_s=offsets[i], max_frames=a.max_frames,
                                  expected_total=expected_per_stream[i],
                                  sample_indices=sample_indices_per_stream[i],
-                                 resize_hw=source_hw, orig_hw=seq_orig_hws[i] if source_hw else None)
+                                 resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                     for i in range(a.streams)
                 ]
         elif a.source == "rtsp":
@@ -324,7 +373,7 @@ def run_experiment(a, tracker_pool=None):
                 RtspSource(urls[i], fps_list[i], offset_s=0.0, max_frames=a.max_frames,
                            duration_s=a.duration_s, latency_ms=a.rtsp_latency,
                            protocol=a.rtsp_protocol, codec=a.codec,
-                           resize_hw=source_hw, orig_hw=seq_orig_hws[i] if source_hw else None)
+                           resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
                 for i in range(a.streams)
             ]
     det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
@@ -373,7 +422,12 @@ def run_experiment(a, tracker_pool=None):
     save_tiled_video = getattr(a, "save_tiled_video", None)
     display_backend = getattr(a, "display_backend", "auto")
     raw_tile_hw = getattr(a, "tile_hw", None)
-    tile_hw = (int(raw_tile_hw[0]), int(raw_tile_hw[1])) if raw_tile_hw is not None else (540, 960)
+    if raw_tile_hw is None:
+        tile_hw = (540, 960)
+    elif tuple(int(v) for v in raw_tile_hw) == (0, 0):
+        tile_hw = source_hws[0] if source_hws[0] is not None else (540, 960)
+    else:
+        tile_hw = (int(raw_tile_hw[0]), int(raw_tile_hw[1]))
     display_sink = None
     if show_display or save_tiled_video:
         from emo_ocsort.vis import TiledDisplaySink
@@ -386,7 +440,9 @@ def run_experiment(a, tracker_pool=None):
             seq_names=seqs,
             backend=display_backend,
         )
-    config = {"exp": a.exp, "seq": seqs[0], "seqs": seqs, "streams": a.streams, "offsets_s": a.offsets[:a.streams], "mode": a.mode,
+    config = {"exp": a.exp, "seq": seqs[0], "seqs": seqs, "streams": a.streams, "offsets_s": offsets,
+              "offset_step_frames": int(offset_step_frames) if offset_step_frames is not None else None,
+              "mode": a.mode,
               "source": a.source, "fps": fps, "fps_per_stream": fps_list,
               "display": show_display, "save_tiled_video": str(save_tiled_video) if save_tiled_video else None,
               "display_backend": display_backend, "tile_hw": list(tile_hw),
@@ -407,6 +463,9 @@ def run_experiment(a, tracker_pool=None):
               "cuda_graph": bool(a.cuda_graph), "gpu_preprocess": bool(a.gpu_preprocess),
               "gpu_postprocess": bool(a.gpu_postprocess), "reuse_buffers": reuse_buffers,
               "input_hw": list(a.imgsz), "source_hw": list(source_hw) if source_hw else None,
+              "source_hw_mode": source_hw_mode,
+              "source_hw_per_stream": [list(x) if x is not None else None for x in source_hws],
+              "source_hw_aspect_warnings": source_hw_aspect_warnings,
               "weights_override": a.weights, "switch_interval_s": sys.getswitchinterval(),
               "device": torch.cuda.get_device_name(device) if getattr(device, "type", None) == "cuda" else "cpu",
               "decode_ms_per_frame_measured_separately": round(decode_ms, 2), "paths": paths.summary(),
@@ -438,7 +497,7 @@ def run_experiment(a, tracker_pool=None):
           f"display={show_display}, save_tiled={bool(save_tiled_video)}, "
           f"switch_interval={sys.getswitchinterval()}")
 
-    runner = MultiStreamRunner(frames, fps, a.streams, a.offsets, det, trk_cfg, pol_cfg, a.mode,
+    runner = MultiStreamRunner(frames, fps, a.streams, offsets, det, trk_cfg, pol_cfg, a.mode,
                                async_gpu=bool(a.async_gpu), closed_form_advance=bool(a.closed_form),
                                tracker_procs=bool(a.tracker_procs), remote_trackers=tracker_pool,
                                record_frame_events=bool(a.sysmon), sources=sources,

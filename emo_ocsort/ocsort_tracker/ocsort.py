@@ -67,7 +67,8 @@ class KalmanBoxTracker(object):
     _H = np.array([[1, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0],
                         [0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0]], dtype=np.float64)
 
-    def __init__(self, bbox, delta_t=3, orig=False, fast_kalman=False):
+    def __init__(self, bbox, delta_t=3, orig=False, fast_kalman=False,
+                 kf_r_scale=1.0, kf_q_scale_vel=0.01):
         """
         Initialises a tracker using initial bounding box.
 
@@ -83,11 +84,11 @@ class KalmanBoxTracker(object):
         if not orig:
             self.kf._emo_fast_update = bool(fast_kalman)  # EMO: retain FilterPy path as reference.
 
-        self.kf.R[2:, 2:] *= 10.
+        self.kf.R[2:, 2:] *= float(kf_r_scale)
         self.kf.P[4:, 4:] *= 1000.  # give high uncertainty to the unobservable initial velocities
         self.kf.P *= 10.
-        self.kf.Q[-1, -1] *= 0.01
         self.kf.Q[4:, 4:] *= 0.01
+        self.kf.Q[-1, -1] = float(kf_q_scale_vel)
 
         self.kf.x[:4] = convert_bbox_to_z(bbox)
         self.time_since_update = 0
@@ -170,7 +171,7 @@ class KalmanBoxTracker(object):
             x[6] *= 0.0
         return convert_x_to_bbox(np.dot(self.kf.F, x))[0]
 
-    _multi_cache = {}  # EMO O3: n -> (F^n, sum_{j<n} F^j Q F^j.T), shared (all trackers use the same F and Q)
+    _multi_cache = {}  # EMO O3: (n, Q[4,4], Q[6,6]) -> (F^n, sum_{j<n} F^j Q F^j.T)
 
     def predict_skip_n(self, n, oru=True):
         """EMO O3: n consecutive predict_skip() calls in one closed-form step (frames dropped in real time).
@@ -192,7 +193,7 @@ class KalmanBoxTracker(object):
             n -= 1
             if n == 0:
                 return
-        key = n
+        key = (n, float(self.kf.Q[4, 4]), float(self.kf.Q[6, 6]))
         if key not in KalmanBoxTracker._multi_cache:
             F, Q = self.kf.F, self.kf.Q
             Fn, Qs, Fj = np.eye(F.shape[0]), np.zeros_like(Q), np.eye(F.shape[0])
@@ -269,13 +270,15 @@ ASSO_FUNCS = {  "iou": iou_batch,
 class OCSort(object):
     def __init__(self, det_thresh, max_age=30, min_hits=3,
         iou_threshold=0.3, delta_t=3, asso_func="iou", inertia=0.2, use_byte=False, skip_mode="V1",
-        skip_oru=True, vectorized=False, skip_confirm_thresh=0.45):
+        skip_oru=True, vectorized=False, skip_confirm_thresh=0.45,
+        kf_r_scale=1.0, kf_q_scale_vel=0.01):
         """
         Sets key parameters for SORT
         skip_mode (EMO): how frames with skipped detection are handled, see skip().
         skip_oru (EMO): False = fast path of predict_skip (no ORU replay for tracks observed before the skip).
         skip_confirm_thresh (EMO): >0 enables early confirmation under frame skipping (hit_streak >= 2,
             age >= min_hits, skip_steps > 0, last_score >= skip_confirm_thresh); <=0 disables it.
+        kf_r_scale, kf_q_scale_vel (EMO): scale measurement/process noise for perspective area change ds/dt.
         """
         if skip_mode not in ("V0", "V1", "V2"):
             raise ValueError(f"skip_mode must be V0, V1 or V2, got {skip_mode}")
@@ -283,6 +286,8 @@ class OCSort(object):
         self.skip_oru = skip_oru
         self.vectorized = vectorized  # EMO: opt-in until equivalence is validated on target data.
         self.skip_confirm_thresh = float(skip_confirm_thresh)  # EMO: Phase 9 WP2 (Rule R4)
+        self.kf_r_scale = float(kf_r_scale)
+        self.kf_q_scale_vel = float(kf_q_scale_vel)
         self.last_output_ids = []  # EMO: tracker ids (0-based) output on the previous frame
         self.max_age = max_age
         self.min_hits = min_hits
@@ -522,9 +527,11 @@ class OCSort(object):
         # create and initialise new trackers for unmatched detections
         for i in unmatched_dets:
             if self.vectorized:
-                trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t, fast_kalman=True)
+                trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t, fast_kalman=True,
+                                       kf_r_scale=self.kf_r_scale, kf_q_scale_vel=self.kf_q_scale_vel)
             else:
-                trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t)
+                trk = KalmanBoxTracker(dets[i, :], delta_t=self.delta_t,
+                                       kf_r_scale=self.kf_r_scale, kf_q_scale_vel=self.kf_q_scale_vel)
             self.trackers.append(trk)
         i = len(self.trackers)
         for trk in reversed(self.trackers):
@@ -690,7 +697,8 @@ class OCSort(object):
                 unmatched_trks = np.setdiff1d(unmatched_trks, np.array(to_remove_trk_indices))
 
         for i in unmatched_dets:
-            trk = KalmanBoxTracker(dets[i,:])
+            trk = KalmanBoxTracker(dets[i,:], delta_t=self.delta_t,
+                                   kf_r_scale=self.kf_r_scale, kf_q_scale_vel=self.kf_q_scale_vel)
             trk.cate = cates[i]
             self.trackers.append(trk)
         i = len(self.trackers)

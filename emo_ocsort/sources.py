@@ -26,6 +26,25 @@ def _normalize_hw(hw, name="resize_hw"):
     return (h, w)
 
 
+def compute_isotropic_source_hw(orig_hw, target_hw):
+    """Compute even (H_s, W_s) fitting inside target_hw=(H_in, W_in) while preserving orig_hw=(H_0, W_0) aspect ratio.
+
+    Examples with target_hw=(384, 640):
+      - (1080, 1920) [16:9] -> gain=1/3    -> (360, 640)  (pads 12px top/bottom, 0% distortion, 0 GPU resize)
+      - ( 720, 1200) [ 5:3] -> gain=0.5333 -> (384, 640)  (exact 384x640 fit, 0% pad, 0% distortion, 0 GPU resize)
+      - ( 960, 1280) [ 4:3] -> gain=0.4    -> (384, 512)  (pads 64px left/right, 0% distortion, 0 GPU resize)
+    Even dimensions are required by hardware NV12/YUV420 converters (nvvidconv / nvv4l2h264enc).
+    """
+    oh, ow = int(orig_hw[0]), int(orig_hw[1])
+    th, tw = int(target_hw[0]), int(target_hw[1])
+    if oh <= 0 or ow <= 0 or th <= 0 or tw <= 0:
+        raise ValueError(f"dimensions must be positive, got orig_hw={orig_hw}, target_hw={target_hw}")
+    gain = min(float(th) / float(oh), float(tw) / float(ow))
+    hs = max(2, min(th, int(round((oh * gain) / 2.0)) * 2))
+    ws = max(2, min(tw, int(round((ow * gain) / 2.0)) * 2))
+    return (hs, ws)
+
+
 def _build_conv_chain(use_nvdec, resize_hw=None):
     hw = _normalize_hw(resize_hw)
     if hw is None:

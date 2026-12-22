@@ -2,13 +2,15 @@
 # Phase 11 — GRAM-RTM M-30-HD Before vs After GStreamer A/B Suite on Jetson Orin AGX.
 # Compares:
 #   - Before GStreamer (CV4_*):  --source cv_file + --display_backend opencv --tile_hw 540 960
-#   - After  GStreamer (GST4_*): --source gst_file --source_hw 360 640 + --display_backend auto --tile_hw 360 640
+#   - After  GStreamer (GST4_*): --source gst_file --source_hw 0 0 + --display_backend auto --tile_hw 0 0
+#     (auto-isotropic 384x640 on 1200x720 GRAM_M30_HD, 360x640 on 1920x1080 16:9 videos)
+# Uses coprime stagger --offset_step_frames 7 (gcd(7, k+1)=1 for k=1..5) to eliminate k=2 batch resonance.
 # On two real-footage workloads (no loop cuts):
 #   - Part 1 (75s, 4 disjoint clips): GRAM_M30_HD_c1..c4 (2,250 frames/stream @ 30 FPS)
 #   - Part 2 (313s, seamless 5:13):   GRAM_M30_HD (9,390 frames/stream @ 30 FPS, 60s sysmon windows)
 #
 # Optional env overrides:
-#   KS="1 3" RUN_75S=1 RUN_313S=1 SKIP_CLOCKS=0 bash tools/jetson_phase11_gram_ab.sh
+#   KS="1 2 3" OFFSET_STEP_FRAMES=7 RUN_LEGACY_KF_AB=1 RUN_75S=1 RUN_313S=1 SKIP_CLOCKS=0 bash tools/jetson_phase11_gram_ab.sh
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -30,6 +32,8 @@ EMO_DISPLAY=${EMO_DISPLAY:-0}
 SKIP_CLOCKS=${SKIP_CLOCKS:-0}
 RUN_75S=${RUN_75S:-1}
 RUN_313S=${RUN_313S:-1}
+RUN_LEGACY_KF_AB=${RUN_LEGACY_KF_AB:-1}
+OFFSET_STEP_FRAMES=${OFFSET_STEP_FRAMES:-7}
 KS=${KS:-"1 2 3"}
 PHASE_DIR="$EMO_OUTPUT_ROOT/$PHASE"
 mkdir -p "$PHASE_DIR"
@@ -53,7 +57,7 @@ BASE_ARGS=(
   --tracker_procs 1
   --display "$EMO_DISPLAY"
   --streams 4
-  --offsets 0.0 0.3 0.6 0.9
+  --offset_step_frames "$OFFSET_STEP_FRAMES"
   --policy periodic_est
   --sysmon 1
 )
@@ -66,9 +70,9 @@ BEFORE_GST_ARGS=(
 
 AFTER_GST_ARGS=(
   --source gst_file
-  --source_hw 360 640
+  --source_hw 0 0
   --display_backend auto
-  --tile_hw 360 640
+  --tile_hw 0 0
 )
 
 if [[ "$RUN_75S" == "1" ]]; then
@@ -99,6 +103,20 @@ if [[ "$RUN_75S" == "1" ]]; then
       --save_tiled_video "$PHASE_DIR/$exp_gst/tiled_2x2.mp4" \
       "${extra[@]}"
   done
+
+  if [[ "$RUN_LEGACY_KF_AB" == "1" ]]; then
+    exp_leg="GST4_75s_k2_legacyKF"
+    echo "--- Running $exp_leg (Legacy Kalman R_s=10, Q_vs=1e-4 A/B control) ---"
+    "$PY" tools/run_multi.py \
+      --exp "$exp_leg" \
+      "${BASE_ARGS[@]}" \
+      "${AFTER_GST_ARGS[@]}" \
+      --seqs GRAM_M30_HD_c1 GRAM_M30_HD_c2 GRAM_M30_HD_c3 GRAM_M30_HD_c4 \
+      --k 2 \
+      --kf_r_scale 10.0 \
+      --kf_q_scale_vel 0.0001 \
+      --save_tiled_video "$PHASE_DIR/$exp_leg/tiled_2x2.mp4"
+  fi
 fi
 
 if [[ "$RUN_313S" == "1" ]]; then

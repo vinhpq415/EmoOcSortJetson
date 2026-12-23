@@ -492,6 +492,7 @@ class RtspSource(ThreadedCaptureSource):
         use_nvdec=True,
         resize_hw=None,
         orig_hw=None,
+        use_pts=False,
     ):
         self.url = str(url)
         self.resize_hw = _normalize_hw(resize_hw)
@@ -515,8 +516,8 @@ class RtspSource(ThreadedCaptureSource):
             offset_s=offset_s,
             max_frames=max_frames,
             duration_s=duration_s,
-            use_pts=True,
-            anchor_base_pts=True,
+            use_pts=bool(use_pts),
+            anchor_base_pts=bool(use_pts),
             pace_wall_clock=False,
             expected_total=None,
             orig_hw=orig_hw,

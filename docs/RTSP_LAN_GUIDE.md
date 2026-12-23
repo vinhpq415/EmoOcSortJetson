@@ -296,7 +296,7 @@ Bảng thứ nhất giữ nguyên như Stage 3. Bảng thứ hai (khi có `LINK`
 
 | Loại | Nguồn số liệu | Nguyên nhân |
 |---|---|---|
-| Mất trên mạng | `frames_network_missing` (cần `--frame_tag 1`) | Gói tin mất, bộ đệm jitter bỏ, máy phát chậm |
+| Mất trước khi tới chương trình | `frames_network_missing` (cần `--frame_tag 1`) | Gói tin mất trên mạng, bộ đệm jitter bỏ, máy phát chậm, **hoặc bị bỏ ngay trong GStreamer** (`appsink drop=true max-buffers=1` bỏ frame cũ khi bộ giải mã nhả dồn nhiều frame, ví dụ video có B-frame). Không có mã vạch thì loại này **không được đếm** |
 | Mất khi đứt kết nối | `source_stats[i].outages[].frames_est` | Rút dây, máy phát dừng |
 | Rơi do xử lý | `frames_processing_dropped` | Hệ thống không kịp xử lý (như các phase trước) |
 

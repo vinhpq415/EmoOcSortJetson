@@ -1,0 +1,1280 @@
+{
+  "window": {
+    "t_start": 1798036678.7628052,
+    "t_end": 1798036738.8170433,
+    "duration_s": 60.054238080978394,
+    "samples": 118,
+    "sample_source": "live",
+    "sample_gap_max_s": 4.753800868988037,
+    "sample_gap_reason": null,
+    "gaps": [
+      {
+        "source": "live",
+        "start": 1798036690.3997996,
+        "end": 1798036695.1536005,
+        "duration_s": 4.753800868988037
+      }
+    ],
+    "long_window_s": 60.0
+  },
+  "cpu": {
+    "total_load_pct": {
+      "mean": 15.406808408059101,
+      "p50": 15.240374373019648,
+      "p95": 19.99305555555556,
+      "max": 22.464225589225588
+    },
+    "core_mean_pct": [
+      18.125228989906798,
+      13.124569213963333,
+      12.685824983223114,
+      21.381812759220335,
+      11.930792342577172,
+      12.88643551083313,
+      12.878022523706484,
+      13.098986619611914,
+      15.247141730243023,
+      20.355787536105954,
+      18.07299029345842,
+      15.094108393859544
+    ],
+    "max_core_mean_pct": 21.381812759220335,
+    "cores_over_50_mean": 0,
+    "hottest_core_util_pct_p50": 28.30188679245283,
+    "threads": [
+      {
+        "label": "child_5455",
+        "pid": 5455,
+        "tid": 5455,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5452,
+        "name": "python3",
+        "cpu_pct_mean": 10.973458235620459
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5453,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5469,
+        "name": "cuda-EvtHandlr",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5476,
+        "name": "qtmux0:src",
+        "cpu_pct_mean": 0.312620698926811
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5477,
+        "name": "queue0:src",
+        "cpu_pct_mean": 9.025847357503903
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5478,
+        "name": "appsrc0:src",
+        "cpu_pct_mean": 0.08381327481720298
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5479,
+        "name": "python3",
+        "cpu_pct_mean": 16.906581554734906
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5483,
+        "name": "python3",
+        "cpu_pct_mean": 21.210718523891746
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5486,
+        "name": "python3",
+        "cpu_pct_mean": 0.615796106349089
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5487,
+        "name": "python3",
+        "cpu_pct_mean": 0.6324948730171224
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5488,
+        "name": "python3",
+        "cpu_pct_mean": 0.6009630709792682
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5489,
+        "name": "python3",
+        "cpu_pct_mean": 0.5080792919563641
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5490,
+        "name": "task4",
+        "cpu_pct_mean": 1.395897023256203
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5491,
+        "name": "task3",
+        "cpu_pct_mean": 1.281264521487998
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5492,
+        "name": "task5",
+        "cpu_pct_mean": 1.222879323054541
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5493,
+        "name": "task6",
+        "cpu_pct_mean": 1.3451816946644932
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5494,
+        "name": "gmain",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5495,
+        "name": "dconf worker",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5496,
+        "name": "gdbus",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5497,
+        "name": "nvv4l2decoder3:",
+        "cpu_pct_mean": 3.3070728248190235
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5497,
+        "name": "pool-python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5501,
+        "name": "rtpsession-rtcp",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5502,
+        "name": "rtpsession-rtcp",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5503,
+        "name": "rtpsession-rtcp",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5504,
+        "name": "rtpsession-rtcp",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5505,
+        "name": "timer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5506,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6690760441321941
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5507,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6632036474359924
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5508,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.4578368152388474
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5509,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.016762334399520105
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5510,
+        "name": "V4L2_DecThread",
+        "cpu_pct_mean": 0.08377867979374559
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5511,
+        "name": "timer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5512,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.5399074977021299
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5513,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6129847990184403
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5514,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.4836199796717598
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5515,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5516,
+        "name": "V4L2_DecThread",
+        "cpu_pct_mean": 0.08557537539874917
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5517,
+        "name": "timer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5518,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6659620686663474
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5519,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6853934427134413
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5520,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.5927003623028536
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5521,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.01677545873714637
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5522,
+        "name": "V4L2_DecThread",
+        "cpu_pct_mean": 0.08381356282586606
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5523,
+        "name": "timer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5524,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6523268032207223
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5525,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.6589995931543922
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5526,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.4410957487516784
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5527,
+        "name": "rtpjitterbuffer",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5528,
+        "name": "V4L2_DecThread",
+        "cpu_pct_mean": 0.06881777014031867
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5529,
+        "name": "nvv4l2decoder0:",
+        "cpu_pct_mean": 3.2936488063084672
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5530,
+        "name": "pool-python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5531,
+        "name": "nvv4l2h264enc0:",
+        "cpu_pct_mean": 0.47853679859742776
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5532,
+        "name": "V4L2_EncThread",
+        "cpu_pct_mean": 0.3331186265821222
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5533,
+        "name": "V4L2_EncThread",
+        "cpu_pct_mean": 0.5717677657396625
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5534,
+        "name": "V4L2_EncThread",
+        "cpu_pct_mean": 0.2739777258306109
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5535,
+        "name": "nvv4l2decoder2:",
+        "cpu_pct_mean": 3.252224134943359
+      },
+      {
+        "label": "main",
+        "pid": 5452,
+        "tid": 5536,
+        "name": "nvv4l2decoder1:",
+        "cpu_pct_mean": 3.3079685129880634
+      },
+      {
+        "label": "sysmon",
+        "pid": 5484,
+        "tid": 5484,
+        "name": "python3",
+        "cpu_pct_mean": 24.951356690156498
+      },
+      {
+        "label": "tegrastats",
+        "pid": 5485,
+        "tid": 5485,
+        "name": "tegrastats",
+        "cpu_pct_mean": 0.24068131491056793
+      },
+      {
+        "label": "tracker_0",
+        "pid": 5456,
+        "tid": 5456,
+        "name": "python3",
+        "cpu_pct_mean": 14.049856111173971
+      },
+      {
+        "label": "tracker_0",
+        "pid": 5456,
+        "tid": 5460,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "tracker_1",
+        "pid": 5457,
+        "tid": 5457,
+        "name": "python3",
+        "cpu_pct_mean": 15.428856476262654
+      },
+      {
+        "label": "tracker_1",
+        "pid": 5457,
+        "tid": 5462,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "tracker_2",
+        "pid": 5458,
+        "tid": 5458,
+        "name": "python3",
+        "cpu_pct_mean": 13.866447142015481
+      },
+      {
+        "label": "tracker_2",
+        "pid": 5458,
+        "tid": 5463,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      },
+      {
+        "label": "tracker_3",
+        "pid": 5459,
+        "tid": 5459,
+        "name": "python3",
+        "cpu_pct_mean": 12.371548669207007
+      },
+      {
+        "label": "tracker_3",
+        "pid": 5459,
+        "tid": 5461,
+        "name": "python3",
+        "cpu_pct_mean": 0.0
+      }
+    ],
+    "core_freq_mhz_min": 2201.0,
+    "core_freq_below_max_ratio": 0.0
+  },
+  "gpu": {
+    "gpu_util_pct": {
+      "mean": 24.93220338983051,
+      "p50": 17.5,
+      "p95": 65.0,
+      "max": 79.0
+    },
+    "gpu_freq_mhz": {
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "max": null
+    }
+  },
+  "mem": {
+    "ram_used_mb": {
+      "mean": 4319.796610169492,
+      "p50": 4320.0,
+      "p95": 4343.0,
+      "max": 4345.0
+    },
+    "swap_used_mb_max": 0,
+    "processes": [
+      {
+        "label": "main",
+        "pid": 5452,
+        "rss_mb_max": 2776.66796875,
+        "pss_mb_max": 1228.205078125,
+        "cpu_pct_mean": 89.65213570783258,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 52.99
+      },
+      {
+        "label": "child_5455",
+        "pid": 5455,
+        "rss_mb_max": 11.21484375,
+        "pss_mb_max": 5.498046875,
+        "cpu_pct_mean": 0.0,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 0
+      },
+      {
+        "label": "tracker_0",
+        "pid": 5456,
+        "rss_mb_max": 121.1015625,
+        "pss_mb_max": 65.8291015625,
+        "cpu_pct_mean": 14.07925425100168,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 8.27
+      },
+      {
+        "label": "tracker_1",
+        "pid": 5457,
+        "rss_mb_max": 125.36328125,
+        "pss_mb_max": 69.1748046875,
+        "cpu_pct_mean": 15.560861810872018,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 9.08
+      },
+      {
+        "label": "tracker_2",
+        "pid": 5458,
+        "rss_mb_max": 122.45703125,
+        "pss_mb_max": 66.2333984375,
+        "cpu_pct_mean": 13.952244365128559,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 8.34
+      },
+      {
+        "label": "tracker_3",
+        "pid": 5459,
+        "rss_mb_max": 120.265625,
+        "pss_mb_max": 64.8564453125,
+        "cpu_pct_mean": 12.428719209457084,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 7.459999999999999
+      },
+      {
+        "label": "sysmon",
+        "pid": 5484,
+        "rss_mb_max": 13.6796875,
+        "pss_mb_max": 7.4541015625,
+        "cpu_pct_mean": 25.033050639485722,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 10.77
+      },
+      {
+        "label": "tegrastats",
+        "pid": 5485,
+        "rss_mb_max": 2.3515625,
+        "pss_mb_max": 0.341796875,
+        "cpu_pct_mean": 0.2427384201662138,
+        "cpu_pct_reason": null,
+        "pss_reason": null,
+        "cpu_seconds": 0.15
+      }
+    ],
+    "total_pss_mb_max": 1507.5927734375
+  },
+  "power": {
+    "VDD_GPU_SOC": {
+      "mean_mw": 14169.974576271186,
+      "p95_mw": 14811.0,
+      "max_mw": 15206.0
+    },
+    "VDD_CPU_CV": {
+      "mean_mw": 3513.601694915254,
+      "p95_mw": 3602.3,
+      "max_mw": 4401.0
+    },
+    "VIN_SYS_5V0": {
+      "mean_mw": 5128.0084745762715,
+      "p95_mw": 5425.0,
+      "max_mw": 5526.0
+    }
+  },
+  "thermal": {
+    "max_c": {
+      "cpu": 53.656,
+      "soc2": 49.062,
+      "soc0": 49.812,
+      "gpu": 49.375,
+      "tj": 53.656,
+      "soc1": 47.875
+    },
+    "throttle_suspected": false,
+    "throttle_evidence": {
+      "cpu_peak_observed_mhz": 2201.0,
+      "cpu_samples_below_peak": 0,
+      "gpu_samples_below_peak": null,
+      "temperature_warning_exceeded": false,
+      "note": "below-peak frequency plus an exceeded temperature warning is a suspicion only; locked-clock and hardware throttle status are unavailable"
+    },
+    "warning_threshold_c": 80.0
+  },
+  "monitor_overhead": {
+    "processes": {
+      "sysmon": {
+        "cpu_seconds": 10.77,
+        "cpu_pct_mean": 25.033050639485722
+      },
+      "tegrastats": {
+        "cpu_seconds": 0.15,
+        "cpu_pct_mean": 0.2427384201662138
+      }
+    },
+    "unavailable": {}
+  },
+  "windows": [
+    {
+      "t_start": 1798036678.7628052,
+      "t_end": 1798036738.7628052,
+      "samples": 118,
+      "temperature_max_c": {
+        "cpu": 53.656,
+        "soc2": 49.062,
+        "soc0": 49.812,
+        "gpu": 49.375,
+        "tj": 53.656,
+        "soc1": 47.875
+      },
+      "power_mean_mw": {
+        "VDD_GPU_SOC": 14169.974576271186,
+        "VDD_CPU_CV": 3513.601694915254,
+        "VIN_SYS_5V0": 5128.0084745762715
+      },
+      "cpu_freq_min_mhz": 2201.0,
+      "ram_used_mb_mean": 4319.796610169492,
+      "drop_ratio": 0.0,
+      "latency_ms_p95": 34.655085999929724,
+      "drop_ratio_reason": null,
+      "latency_reason": null,
+      "system_window_reason": null,
+      "cpu_freq_reason": null
+    },
+    {
+      "t_start": 1798036738.7628052,
+      "t_end": 1798036738.8170433,
+      "samples": 0,
+      "temperature_max_c": {},
+      "power_mean_mw": {},
+      "cpu_freq_min_mhz": null,
+      "ram_used_mb_mean": null,
+      "drop_ratio": 0.0,
+      "latency_ms_p95": 5.0799793997839515,
+      "drop_ratio_reason": null,
+      "latency_reason": null,
+      "system_window_reason": "no tegrastats samples fell in this window",
+      "cpu_freq_reason": "no CPU frequency samples fell in this window"
+    }
+  ],
+  "unavailable": {
+    "pss": null,
+    "frame_window_metrics": null,
+    "throttle_reference": "locked CPU/GPU clocks were not supplied; frequency reduction cannot be attributed to throttling",
+    "log_timezone": null,
+    "gpu_frequency": "this tegrastats format did not expose GR3D_FREQ clock data",
+    "gpu_utilization": null,
+    "power": null,
+    "temperature": null,
+    "cpu_frequency": null,
+    "cpu_utilization": null,
+    "ram_swap": null,
+    "process_metrics": null,
+    "system_samples": null,
+    "log_source": null
+  },
+  "bad_tegrastats_lines": 0,
+  "runner_summary": {
+    "mode": "realtime",
+    "async_gpu": true,
+    "closed_form_advance": true,
+    "tracker_procs": true,
+    "streams": 4,
+    "wall_s": 60.03,
+    "ticks": 8822,
+    "frames_total": 7145,
+    "frames_processed": 7145,
+    "frames_dropped": 0,
+    "frames_unprocessed": 0,
+    "drop_ratio": 0.0,
+    "skip_ratio_of_processed": 0.7499,
+    "detect_ratio_of_all": 0.2501,
+    "throughput_fps": 119.0,
+    "demand_fps": 120.0,
+    "det_busy_ratio": 0.421,
+    "batch_hist": {
+      "1": 1599,
+      "2": 94
+    },
+    "ms_per_processed_frame": {
+      "decision": 0.0,
+      "advance": 0.0,
+      "est": 2.114,
+      "det": 3.537,
+      "track": 2.343,
+      "ipc": 0.151,
+      "display": 0.031,
+      "tick": 0.072
+    },
+    "det_ms_per_batch": {
+      "1": 14.6,
+      "2": 20.43
+    },
+    "det_infer_ms_per_batch": {
+      "1": 8.69,
+      "2": 14.53
+    },
+    "det_pre_ms_per_batch": {
+      "1": 0.81,
+      "2": 0.94
+    },
+    "det_post_ms_per_batch": {
+      "1": 5.03,
+      "2": 4.91
+    },
+    "per_stream": [
+      {
+        "sid": 0,
+        "seq": "GRAM_M30_HD",
+        "offset_s": 0.0,
+        "expected_frames": 1783,
+        "processed": 1783,
+        "dropped": 0,
+        "unprocessed": 0,
+        "source_missing": 0,
+        "processing_dropped": 0,
+        "frame_index_reliable": true,
+        "skipped": 1337,
+        "first_frame": 1,
+        "last_frame": 1783,
+        "start_missing": 0,
+        "end_missing": 0,
+        "max_frame_gap": 0,
+        "unprocessed_frame_ranges": [],
+        "unprocessed_frame_indices": null,
+        "latency_ms_mean": 11.0,
+        "latency_ms_p95": 35.3,
+        "latency_ms_p99": 43.1,
+        "latency_ms_max": 51.7
+      },
+      {
+        "sid": 1,
+        "seq": "GRAM_M30_HD",
+        "offset_s": 0.25,
+        "expected_frames": 1775,
+        "processed": 1775,
+        "dropped": 0,
+        "unprocessed": 0,
+        "source_missing": 0,
+        "processing_dropped": 0,
+        "frame_index_reliable": true,
+        "skipped": 1331,
+        "first_frame": 1,
+        "last_frame": 1775,
+        "start_missing": 0,
+        "end_missing": 0,
+        "max_frame_gap": 0,
+        "unprocessed_frame_ranges": [],
+        "unprocessed_frame_indices": null,
+        "latency_ms_mean": 10.1,
+        "latency_ms_p95": 30.3,
+        "latency_ms_p99": 34.7,
+        "latency_ms_max": 39.5
+      },
+      {
+        "sid": 2,
+        "seq": "GRAM_M30_HD",
+        "offset_s": 0.5,
+        "expected_frames": 1796,
+        "processed": 1796,
+        "dropped": 0,
+        "unprocessed": 0,
+        "source_missing": 0,
+        "processing_dropped": 0,
+        "frame_index_reliable": true,
+        "skipped": 1347,
+        "first_frame": 1,
+        "last_frame": 1796,
+        "start_missing": 0,
+        "end_missing": 0,
+        "max_frame_gap": 0,
+        "unprocessed_frame_ranges": [],
+        "unprocessed_frame_indices": null,
+        "latency_ms_mean": 9.8,
+        "latency_ms_p95": 28.6,
+        "latency_ms_p99": 33.3,
+        "latency_ms_max": 40.7
+      },
+      {
+        "sid": 3,
+        "seq": "GRAM_M30_HD",
+        "offset_s": 0.75,
+        "expected_frames": 1791,
+        "processed": 1791,
+        "dropped": 0,
+        "unprocessed": 0,
+        "source_missing": 0,
+        "processing_dropped": 0,
+        "frame_index_reliable": true,
+        "skipped": 1343,
+        "first_frame": 1,
+        "last_frame": 1791,
+        "start_missing": 0,
+        "end_missing": 0,
+        "max_frame_gap": 0,
+        "unprocessed_frame_ranges": [],
+        "unprocessed_frame_indices": null,
+        "latency_ms_mean": 12.1,
+        "latency_ms_p95": 37.5,
+        "latency_ms_p99": 41.0,
+        "latency_ms_max": 46.6
+      }
+    ],
+    "stage_breakdown_ms": {
+      "per_processed_frame": {
+        "preprocess_ms": 0.194,
+        "inference_ms": 2.136,
+        "postprocess_ms": 1.191,
+        "ocsort_ms": 4.457,
+        "ocsort_track_update_ms": 2.343,
+        "ocsort_kalman_skip_ms": 2.114,
+        "display_ms": 0.031,
+        "total_sequential_ms": 8.009
+      },
+      "per_detect_batch": {
+        "preprocess_ms": 0.819,
+        "inference_ms": 9.016,
+        "postprocess_ms": 5.027,
+        "ocsort_ms": 9.89,
+        "ocsort_track_update_per_det_frame_ms": 9.37,
+        "ocsort_kalman_skip_per_skip_frame_ms": 2.82,
+        "display_ms": 0.033,
+        "total_sequential_ms": 24.785
+      }
+    },
+    "frame_index_reliable": true,
+    "frames_source_missing": 0,
+    "frames_processing_dropped": 0,
+    "source_missing_ratio": 0.0,
+    "processing_drop_ratio": 0.0,
+    "max_frame_gap": 0,
+    "latency_ms_mean": 10.7,
+    "latency_ms_p95": 34.7,
+    "latency_ms_p99": 39.7,
+    "latency_ms_max": 51.7,
+    "source_stats": [
+      {
+        "frames_read": 1783,
+        "unique_frames_delivered": 1783,
+        "min_frame_idx": 0,
+        "max_frame_idx": 1782,
+        "source_gap_missing": 0,
+        "source_gap_ranges_1based": [],
+        "unread_frames_overwritten": 0,
+        "latest_slot_updates": 1782,
+        "frames_overwritten": 0,
+        "decode_ms_mean": 33.267,
+        "pts_fallback_count": 0,
+        "pts_valid_count": 0,
+        "duplicate_idx_dropped": 0,
+        "pts_reliable": true
+      },
+      {
+        "frames_read": 1775,
+        "unique_frames_delivered": 1775,
+        "min_frame_idx": 0,
+        "max_frame_idx": 1774,
+        "source_gap_missing": 0,
+        "source_gap_ranges_1based": [],
+        "unread_frames_overwritten": 0,
+        "latest_slot_updates": 1774,
+        "frames_overwritten": 0,
+        "decode_ms_mean": 33.265,
+        "pts_fallback_count": 0,
+        "pts_valid_count": 0,
+        "duplicate_idx_dropped": 0,
+        "pts_reliable": true
+      },
+      {
+        "frames_read": 1796,
+        "unique_frames_delivered": 1796,
+        "min_frame_idx": 0,
+        "max_frame_idx": 1795,
+        "source_gap_missing": 0,
+        "source_gap_ranges_1based": [],
+        "unread_frames_overwritten": 0,
+        "latest_slot_updates": 1795,
+        "frames_overwritten": 0,
+        "decode_ms_mean": 33.271,
+        "pts_fallback_count": 0,
+        "pts_valid_count": 0,
+        "duplicate_idx_dropped": 0,
+        "pts_reliable": true
+      },
+      {
+        "frames_read": 1791,
+        "unique_frames_delivered": 1791,
+        "min_frame_idx": 0,
+        "max_frame_idx": 1790,
+        "source_gap_missing": 0,
+        "source_gap_ranges_1based": [],
+        "unread_frames_overwritten": 0,
+        "latest_slot_updates": 1790,
+        "frames_overwritten": 0,
+        "decode_ms_mean": 33.268,
+        "pts_fallback_count": 0,
+        "pts_valid_count": 0,
+        "duplicate_idx_dropped": 0,
+        "pts_reliable": true
+      }
+    ],
+    "display_stats": {
+      "async_display": true,
+      "frames_enqueued": 7145,
+      "frames_presented": 1789,
+      "frames_display_dropped": 1566,
+      "bg_render_ms_mean": 6.31,
+      "bg_render_ms_p95": 8.33,
+      "backend_requested": "auto",
+      "writer_backend": "gst_nvenc",
+      "gui_backend": null,
+      "tile_hw": [
+        384,
+        640
+      ],
+      "canvas_hw": [
+        768,
+        1280
+      ],
+      "gst_writer_pipeline": "appsrc ! video/x-raw,format=BGR ! queue max-size-buffers=2 ! videoconvert ! video/x-raw,format=BGRx ! nvvidconv ! video/x-raw(memory:NVMM),format=NV12 ! nvv4l2h264enc bitrate=8000000 insert-sps-pps=true ! h264parse ! qtmux ! filesink location=/home/orin/emo/EmoOcSortJetson/outputs/phase11_stage3_lan_rtsp/RTSP4_GRAM_60s_k3/tiled_2x2.mp4 sync=false"
+    },
+    "frame_events_file": "frame_events.jsonl",
+    "frame_events_count": 7145,
+    "t_start_wall": 1798036678.7628052,
+    "t_end_wall": 1798036738.8170433,
+    "decode_ms_per_frame": 33.27,
+    "tracker_process_startup_s": 0.5872350459999325,
+    "tracker_worker_warmup_s": 0.004879204999724607,
+    "tracker_worker_ping_ms": {
+      "mean": 0.249,
+      "max": 0.333,
+      "per_stream": [
+        0.333,
+        0.225,
+        0.215,
+        0.226
+      ]
+    },
+    "startup_metrics": {
+      "first_frame_idx_per_stream": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "first_frame_latency_ms_per_stream": [
+        18.15,
+        18.45,
+        17.78,
+        21.38
+      ],
+      "first_frame_latency_ms_max": 21.38,
+      "startup_dropped_first_5_per_stream": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "startup_dropped_first_5_total": 0
+    },
+    "tracker_worker_pids": [
+      5456,
+      5457,
+      5458,
+      5459
+    ],
+    "denominator": {
+      "status": "uncertain",
+      "reliable": false,
+      "source_kind": "rtsp",
+      "seq_length": 9390,
+      "probed_video_frames": null,
+      "probed_method": null,
+      "expected_frames": null,
+      "expected_frames_source": "rtsp_live_unbounded",
+      "actual_frames_read_per_stream": [
+        1783,
+        1775,
+        1796,
+        1791
+      ],
+      "observed_frames_per_stream": [
+        1783,
+        1775,
+        1796,
+        1791
+      ],
+      "pts_fallback_per_stream": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "duplicate_idx_per_stream": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "max_frames": null,
+      "duration_s": 60.0,
+      "warnings": [
+        "open_ended_or_live_source_without_eof_reference"
+      ]
+    },
+    "tracker_worker_exitcodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "orphan_tracker_processes_after_close": 0
+  },
+  "config": {
+    "exp": "RTSP4_GRAM_60s_k3",
+    "seq": "GRAM_M30_HD",
+    "seqs": [
+      "GRAM_M30_HD",
+      "GRAM_M30_HD",
+      "GRAM_M30_HD",
+      "GRAM_M30_HD"
+    ],
+    "streams": 4,
+    "offsets_s": [
+      0.0,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "offset_step_frames": null,
+    "mode": "realtime",
+    "source": "rtsp",
+    "fps": 30.0,
+    "fps_per_stream": [
+      30.0,
+      30.0,
+      30.0,
+      30.0
+    ],
+    "display": false,
+    "save_tiled_video": "/home/orin/emo/EmoOcSortJetson/outputs/phase11_stage3_lan_rtsp/RTSP4_GRAM_60s_k3/tiled_2x2.mp4",
+    "display_backend": "auto",
+    "tile_hw": [
+      384,
+      640
+    ],
+    "frames_per_stream": null,
+    "source_frames_count": 0,
+    "frame_count_metadata": {
+      "seq_length": 9390,
+      "probed_video_frames": null,
+      "probed_method": null,
+      "actual_frames_read_to_eof": [
+        1783,
+        1775,
+        1796,
+        1791
+      ],
+      "expected_frames": null,
+      "expected_frames_source": "rtsp_live_unbounded",
+      "max_frames": null,
+      "duration_s": 60.0,
+      "denominator_status": "uncertain",
+      "denominator_warnings": [
+        "open_ended_or_live_source_without_eof_reference"
+      ]
+    },
+    "requested_duration_s": 60.0,
+    "policy": {
+      "name": "periodic_est",
+      "k": 3,
+      "sim_thresh": 0.75,
+      "afd": true,
+      "drops_count": false,
+      "skip_phase": 0
+    },
+    "tracker": {
+      "det_thresh": 0.3,
+      "max_age": 30,
+      "min_hits": 3,
+      "iou_threshold": 0.3,
+      "delta_t": 3,
+      "asso_func": "iou",
+      "inertia": 0.2,
+      "use_byte": false,
+      "skip_mode": "V1",
+      "skip_oru": false,
+      "vectorized": false,
+      "skip_confirm_thresh": 0.45,
+      "kf_r_scale": 1.0,
+      "kf_q_scale_vel": 0.01
+    },
+    "fp16": true,
+    "async_gpu": true,
+    "closed_form_advance": true,
+    "cuda_graph": true,
+    "gpu_preprocess": true,
+    "gpu_postprocess": true,
+    "reuse_buffers": true,
+    "input_hw": [
+      384,
+      640
+    ],
+    "source_hw": [
+      384,
+      640
+    ],
+    "source_hw_mode": "auto_isotropic",
+    "source_hw_per_stream": [
+      [
+        384,
+        640
+      ],
+      [
+        384,
+        640
+      ],
+      [
+        384,
+        640
+      ],
+      [
+        384,
+        640
+      ]
+    ],
+    "source_hw_aspect_warnings": [],
+    "weights_override": null,
+    "switch_interval_s": 0.0005,
+    "device": "Orin",
+    "decode_ms_per_frame_measured_separately": 0.0,
+    "paths": {
+      "code_root": "/home/orin/emo/EmoOcSortJetson",
+      "data_root": "/home/orin/emo/Vehicle_Tracking_MOT",
+      "weights": "/home/orin/emo/engines",
+      "yolov5_dir": "/home/orin/emo/yolov5",
+      "trackeval_dir": "/home/orin/emo/EmoOcSortJetson/third_party/TrackEval",
+      "output_root": "/home/orin/emo/EmoOcSortJetson/outputs"
+    },
+    "tracker_procs": true,
+    "pin_trackers": false,
+    "use_cache": false,
+    "dets_cache_tag": "yolov5x_384x640_fp16_conf0.1_iou0.45_agn_c2-3-5-7",
+    "nvpmodel_status": {
+      "returncode": 0,
+      "stdout": "NV Power Mode: MAXN\n0",
+      "stderr": ""
+    },
+    "jetson_clocks_status": {
+      "source": "sudo jetson_clocks --show file",
+      "path": "/home/orin/emo/EmoOcSortJetson/outputs/phase11_stage3_lan_rtsp/jetson_clocks_status.txt",
+      "stdout": "SOC family:tegra234  Machine:NVIDIA Jetson AGX Orin Developer Kit\nOnline CPUs: 0-11\ncpu0:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu1:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu2:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu3:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu4:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu5:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu6:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu7:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu8:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu9:  Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu10: Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \ncpu11: Online=1 Governor=schedutil MinFreq=2201600 MaxFreq=2201600 CurrentFreq=2201600 IdleStates: WFI=0 c7=0 \nGPU MinFreq=1300500000 MaxFreq=1300500000 CurrentFreq=1300500000\nActive GPU TPCs: 8\nEMC MinFreq=204000000 MaxFreq=3199000000 CurrentFreq=3199000000 FreqOverride=1\nDLA0_CORE:   Online=1 MinFreq=0 MaxFreq=1600000000 CurrentFreq=1600000000\nDLA0_FALCON: Online=1 MinFreq=0 MaxFreq=844800000 CurrentFreq=844800000\nDLA1_CORE:   Online=1 MinFreq=0 MaxFreq=1600000000 CurrentFreq=1600000000\nDLA1_FALCON: Online=1 MinFreq=0 MaxFreq=844800000 CurrentFreq=844800000\nPVA0_VPS0: Online=1 MinFreq=0 MaxFreq=1369600000 CurrentFreq=1369600000\nPVA0_AXI:  Online=1 MinFreq=0 MaxFreq=985600000 CurrentFreq=985600000\nFAN Dynamic Speed Control=nvfancontrol hwmon0_pwm1=53\nNV Power Mode: MAXN"
+    },
+    "git_commit": {
+      "returncode": 0,
+      "stdout": "64e31396d9a83afc09649042ae690ab4a25c898f",
+      "stderr": ""
+    },
+    "git_status_porcelain": {
+      "returncode": 0,
+      "stdout": "D outputs/final_smoke_20261214_221539/RT4_AICC22_B3_k2/config.json\n D outputs/final_smoke_20261214_221539/RT4_AICC22_B3_k2/metrics.json\n D outputs/final_smoke_20261214_221539/RT4_AICC22_B3_k2/summary.json\n D outputs/final_smoke_20261214_221539/RT4_AICC22_B3_k2/sysmon.json\n D outputs/final_smoke_20261214_221539/RT4_VNTraffic_B3_k2/config.json\n D outputs/final_smoke_20261214_221539/RT4_VNTraffic_B3_k2/metrics.json\n D outputs/final_smoke_20261214_221539/RT4_VNTraffic_B3_k2/summary.json\n D outputs/final_smoke_20261214_221539/RT4_VNTraffic_B3_k2/sysmon.json\n D outputs/final_smoke_20261214_221539/RT5_VNTraffic_B3_k2/config.json\n D outputs/final_smoke_20261214_221539/RT5_VNTraffic_B3_k2/metrics.json\n D outputs/final_smoke_20261214_221539/RT5_VNTraffic_B3_k2/summary.json\n D outputs/final_smoke_20261214_221539/RT5_VNTraffic_B3_k2/sysmon.json\n D outputs/final_smoke_20261214_221539/env_info.txt\n D outputs/final_smoke_20261214_221539/final_smoke_report.md\n D outputs/final_smoke_20261214_221539/summary.csv\n D outputs/final_smoke_20261214_221539/summary.md\n D outputs/final_smoke_20261214_221539/sysmon_summary.csv\n D outputs/final_smoke_20261214_221539/sysmon_summary.md\n D outputs/gst_audit_20261214_222529/GST4_base/config.json\n D outputs/gst_audit_20261214_222529/GST4_base/metrics.json\n D outputs/gst_audit_20261214_222529/GST4_base/pts_check.json\n D outputs/gst_audit_20261214_222529/GST4_base/summary.json\n D outputs/gst_audit_20261214_222529/GST4_base/sysmon.json\n D outputs/gst_audit_20261214_222529/GST4_src360p/config.json\n D outputs/gst_audit_20261214_222529/GST4_src360p/metrics.json\n D outputs/gst_audit_20261214_222529/GST4_src360p/pts_check.json\n D outputs/gst_audit_20261214_222529/GST4_src360p/summary.json\n D outputs/gst_audit_20261214_222529/GST4_src360p/sysmon.json\n D outputs/gst_audit_20261214_222529/GST5_src360p/config.json\n D outputs/gst_audit_20261214_222529/GST5_src360p/metrics.json\n D outputs/gst_audit_20261214_222529/GST5_src360p/pts_check.json\n D outputs/gst_audit_20261214_222529/GST5_src360p/summary.json\n D outputs/gst_audit_20261214_222529/GST5_src360p/sysmon.json\n D outputs/gst_audit_20261214_222529/summary.csv\n D outputs/gst_audit_20261214_222529/summary.md\n D outputs/gst_audit_20261214_222529/sysmon_summary.csv\n D outputs/gst_audit_20261214_222529/sysmon_summary.md\n D outputs/phase11_step2/ASYNC_CV_k2/config.json\n D outputs/phase11_step2/ASYNC_CV_k2/metrics.json\n D outputs/phase11_step2/ASYNC_CV_k2/summary.json\n D outputs/phase11_step2/ASYNC_CV_k3/config.json\n D outputs/phase11_step2/ASYNC_CV_k3/metrics.json\n D outputs/phase11_step2/ASYNC_CV_k3/summary.json\n D outputs/phase11_step2/ASYNC_PRE_k2/config.json\n D outputs/phase11_step2/ASYNC_PRE_k2/metrics.json\n D outputs/phase11_step2/ASYNC_PRE_k2/summary.json\n D outputs/phase11_step2/ASYNC_PRE_k3/config.json\n D outputs/phase11_step2/ASYNC_PRE_k3/metrics.json\n D outputs/phase11_step2/ASYNC_PRE_k3/summary.json\n D outputs/phase11_step2/SEQ_CV_k0/config.json\n D outputs/phase11_step2/SEQ_CV_k0/metrics.json\n D outputs/phase11_step2/SEQ_CV_k0/summary.json\n D outputs/phase11_step2/SEQ_CV_k2/config.json\n D outputs/phase11_step2/SEQ_CV_k2/metrics.json\n D outputs/phase11_step2/SEQ_CV_k2/summary.json\n D outputs/phase11_step2/SEQ_CV_k3/config.json\n D outputs/phase11_step2/SEQ_CV_k3/metrics.json\n D outputs/phase11_step2/SEQ_CV_k3/summary.json\n D outputs/phase11_step2/SEQ_PRE_k0/config.json\n D outputs/phase11_step2/SEQ_PRE_k0/metrics.json\n D outputs/phase11_step2/SEQ_PRE_k0/summary.json\n D outputs/phase11_step2/SEQ_PRE_k2/config.json\n D outputs/phase11_step2/SEQ_PRE_k2/metrics.json\n D outputs/phase11_step2/SEQ_PRE_k2/summary.json\n D outputs/phase11_step2/SEQ_PRE_k3/config.json\n D outputs/phase11_step2/SEQ_PRE_k3/metrics.json\n D outputs/phase11_step2/SEQ_PRE_k3/summary.json\n D outputs/phase11_step2/current_pipeline_stage1.png\n D outputs/phase11_step2/current_pipeline_stage1.svg\n D outputs/phase11_step2/summary_step2.csv\n D outputs/phase11_step2/summary_step2.md\n D outputs/phase11_step4_gst/GST1_k0/config.json\n D outputs/phase11_step4_gst/GST1_k0/metrics.json\n D outputs/phase11_step4_gst/GST1_k0/pts_check.json\n D outputs/phase11_step4_gst/GST1_k0/summary.json\n D outputs/phase11_step4_gst/GST1_k1/config.json\n D outputs/phase11_step4_gst/GST1_k1/metrics.json\n D outputs/phase11_step4_gst/GST1_k1/summary.json\n D outputs/phase11_step4_gst/GST1_k2/config.json\n D outputs/phase11_step4_gst/GST1_k2/metrics.json\n D outputs/phase11_step4_gst/GST1_k2/summary.json\n D outputs/phase11_step4_gst/GST1_k3/config.json\n D outputs/phase11_step4_gst/GST1_k3/metrics.json\n D outputs/phase11_step4_gst/GST1_k3/summary.json\n D outputs/phase11_step4_gst/GST1_k4/config.json\n D outputs/phase11_step4_gst/GST1_k4/metrics.json\n D outputs/phase11_step4_gst/GST1_k4/summary.json\n D outputs/phase11_step4_gst/GST1_k5/config.json\n D outputs/phase11_step4_gst/GST1_k5/metrics.json\n D outputs/phase11_step4_gst/GST1_k5/summary.json\n D outputs/phase11_step4_gst/GST4_k0/config.json\n D outputs/phase11_step4_gst/GST4_k0/metrics.json\n D outputs/phase11_step4_gst/GST4_k0/pts_check.json\n D outputs/phase11_step4_gst/GST4_k0/summary.json\n D outputs/phase11_step4_gst/GST4_k1/config.json\n D outputs/phase11_step4_gst/GST4_k1/metrics.json\n D outputs/phase11_step4_gst/GST4_k1/summary.json\n D outputs/phase11_step4_gst/GST4_k2/config.json\n D outputs/phase11_step4_gst/GST4_k2/metrics.json\n D outputs/phase11_step4_gst/GST4_k2/summary.json\n D outputs/phase11_step4_gst/GST4_k3/config.json\n D outputs/phase11_step4_gst/GST4_k3/metrics.json\n D outputs/phase11_step4_gst/GST4_k3/summary.json\n D outputs/phase11_step4_gst/GST4_k4/config.json\n D outputs/phase11_step4_gst/GST4_k4/metrics.json\n D outputs/phase11_step4_gst/GST4_k4/summary.json\n D outputs/phase11_step4_gst/GST4_k5/config.json\n D outputs/phase11_step4_gst/GST4_k5/metrics.json\n D outputs/phase11_step4_gst/GST4_k5/summary.json\n D outputs/phase11_step4_gst/gstreamer_pipeline_stage2.png\n D outputs/phase11_step4_gst/gstreamer_pipeline_stage2.svg\n D outputs/phase11_step4_gst/summary_step4_gst.csv\n D outputs/phase11_step4_gst/summary_step4_gst.md\n D outputs/tracker_proc_compare/B3_k3_proc1_offline_full_20261201_094303/config.json\n D outputs/tracker_proc_compare/B3_k3_proc1_offline_full_20261201_094303/metrics.json\n D outputs/tracker_proc_compare/B3_k3_proc1_offline_full_20261201_094303/summary.json\n D outputs/tracker_proc_compare/B3_k3_proc1_offline_full_20261201_094303/sysmon.json\n D outputs/tracker_proc_compare/B3_k3_proc1_realtime_full_20261201_094231/config.json\n D outputs/tracker_proc_compare/B3_k3_proc1_realtime_full_20261201_094231/metrics.json\n D outputs/tracker_proc_compare/B3_k3_proc1_realtime_full_20261201_094231/summary.json\n D outputs/tracker_proc_compare/B3_k3_proc1_realtime_full_20261201_094231/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B1__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k3_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_noO7__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/OFF_B3_k6_fast_sync__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT1_B1__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B1__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k2_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k3_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k4_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k5_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_B3_k6_fast__proc1__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k4_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r1/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r1/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r1/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r1/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r2/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r2/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r2/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r2/sysmon.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r3/config.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r3/metrics.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r3/summary.json\n D outputs/tracker_process_full_20261201_114654/RT_NCC0.75_k6_fast__proc0__r3/sysmon.json\n D outputs/tracker_process_full_20261201_114654/jetson_clocks_status.txt",
+      "stderr": ""
+    },
+    "detector_warmup": {
+      "batch_sizes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "iterations_per_batch": 3,
+      "frame_hw": [
+        384,
+        640
+      ],
+      "worker_thread": true,
+      "excluded_from_run_timer": true
+    },
+    "temperature_initial_raw": null,
+    "sysmon": {
+      "enabled": true,
+      "interval_s": 0.5,
+      "source": "live",
+      "log_path": null,
+      "tegrastats_pid": null
+    },
+    "started": "2026-12-23 21:37:58"
+  },
+  "capture": {
+    "source": "live",
+    "log_path": null,
+    "source_unavailable_reason": null,
+    "tegrastats_pid": null,
+    "bad_tegrastats_lines": 0,
+    "capture_t_start": 1798036678.7508924,
+    "capture_t_end": 1798036738.9422777
+  }
+}

@@ -22,6 +22,7 @@ Dự án áp dụng ý tưởng **EMO** (Ganesh và cộng sự, arXiv:2309.0266
 | Phase 11 (Stage 2) | + hiển thị/ghi video NVENC, `k = 1` (`VNTraffic`, 1 pha) | 0.00% | 38 ms | 73.55 |
 | **Phase 11 hoàn chỉnh (Đô thị)** | **GStreamer đầu-cuối + 4 bản vá, `VNTraffic` (đủ `k+1` pha): `k = 1` / `k = 2`** | **0.00%** | **37.3 / 38.3 ms** | **73.67 ± 0.12 / 72.05 ± 0.87** (`32.0 / 25.2 W`) |
 | **Phase 11 hoàn chỉnh (Cao tốc)** | **`GRAM-RTM M-30-HD` thực 313s (`37,560` f): `k = 1` / `k = 2` (Production)** | **0.00%** | **29.5 / 27.6 ms** | **78.19 / 73.20** (`MOTA 93.79% / 90.21%`, `IDF1 96.35% / 94.74%`, `32.9 / 26.1 W`) |
+| **Phase 11 Stage 3 (RTSP Live)** | **4 luồng RTSP live từ máy phát rời (`GRAM_M30_HD`, `300s`, `35,940` f, `k = 2`)** | **0.00%** (`0/35,940`) | **35.8 ms** (`max 47.0 ms`) | `119.8 FPS`, `25.7 W`, `Tj = 55.8°C`, `Throttle = NO` (không chấm GT do live mid-stream) |
 
 > **Điểm mấu chốt:** Tham chiếu chạy **1 luồng, detect mọi frame** đạt HOTA khoảng `74.4–74.9` trên `VNTraffic`. Cấu hình 4 luồng hiện tại gần như không mất độ chính xác so với chạy 1 luồng không bỏ qua frame nào, đồng thời giữ **`0.00%` rơi frame**, video lưới 2×2 xuất **`29.4–30.1 FPS`** (mượt `1×`), `Tj <= 60.0°C` (`Throttle = NO`), và công suất chỉ **`25–26 W`** ở điểm ngọt `k = 2`.
 
@@ -63,6 +64,7 @@ Dự án áp dụng ý tưởng **EMO** (Ganesh và cộng sự, arXiv:2309.0266
 | 10. Nguồn live | ~14/12 | Tái dùng buffer, resize sớm `1080p → 360×640` bằng VIC (`--source_hw`), kiểm toán đếm frame rơi | Live 4 luồng `p95`: `42.5 → 26.9 ms`; 5 luồng live `0/2550` frame rơi |
 | 11a. GStreamer Stage 1–2 | 22/12 | Khâu hiển thị/ghi video 2×2; Stage 1 không GStreamer vs Stage 2 NVDEC + NVENC; quét `k = 0..5` | 4 luồng `k = 1`: rơi `0%`, `p95 = 38 ms`, HOTA `73.55`; hiển thị `63 → 14 ms/f` |
 | 11b. Step 5 & GRAM-RTM + 4 bản vá | 22–23/12 | Quét đủ `k+1` pha skip (`--skip_phase`), 4 clip rời & chạy >5 phút (`350s` VNTraffic, `313s` cao tốc thực `GRAM-RTM M-30-HD`); 4 bản vá tổng quát (`kf_r_scale/kf_q_scale_vel`, `--source_hw 0 0`, `--tile_hw 0 0`, `--offset_step_frames 7`) | `VNTraffic` HOTA giảm đơn điệu (`73.67 / 72.05 / 70.38`); `GRAM M-30-HD` `313s`: `k = 1` HOTA `78.19` (`p95 29.5 ms`), `k = 2` HOTA `73.20` (`p95 27.6 ms`, `26.1 W`), `0.00%` rơi, video xuất `29.6 FPS` |
+| 11c. Stage 3 — RTSP Live qua dây | 23/12 | Tách máy phát RTSP độc lập (MediaMTX v1.23.0 + `ffmpeg -re -c copy` trên PC qua USB-Ethernet `192.168.55.100`); vá `RtspSource(..., use_pts=False)` khử `duplicate_pts_idx_dropped` + jitter buffer `150 ms`; chạy 8 bài (`VNTraffic` + `GRAM_M30_HD`, `60s k=1..3` & soak `300s k=2`) | `GRAM_M30_HD` (`30 Mbps`, `0 B-frames`): `60s` rơi `0.00–0.03%`, soak `300s k=2` đạt **`0.00%` rơi (`0/35,940` f)**, `119.8 FPS`, `p95 = 35.8 ms`, `25.7 W`, `55.8°C`, `Throttle = NO`; `VNTraffic` (`has_b_frames=2`) rơi `1.28–1.73%` ở `k=2..3` |
 
 ## 3.2. Các phương án đã thử và loại bỏ
 
@@ -287,7 +289,32 @@ xychart-beta
 | **Cao tốc tốc độ cao** (~100 km/h) | `GRAM M-30-HD` (`5:13`) | **`GST4` (`k = 2`)** — **Điểm ngọt cân bằng (Production)** | **73.20** | **90.21%** | **94.74%** | **27.6 ms** | **0.00%** | **29.6 FPS** | **26.1W / 56.7°C** |
 | **Đô thị / giao lộ** (~30–50 km/h) | `VNTraffic` (`17s–350s`) | **`GST4` (`k = 2..3`)** — Tối ưu công suất & độ trễ | 70.38–72.05 | 81.17–83.15% | 83.82–84.96% | 30.4 ms | 0.00% | ~30 FPS | 22.5–25.2W / 55–59°C |
 
-## 5.6. Tài nguyên Phần cứng trên Jetson Orin AGX (Phase 8–10, `sysmon`)
+## 5.6. Phase 11 Stage 3 — Thử nghiệm RTSP Live 4 Luồng từ Máy Phát Độc Lập (`VNTraffic` + `GRAM-RTM M-30-HD`)
+
+- **Mô hình kiểm thử:** Tách hoàn toàn máy phát RTSP sang PC độc lập (`MediaMTX v1.23.0` + `ffmpeg -re -stream_loop -1 -c copy` qua `tools/rtsp_publish.sh --suite lan 0.233 8554`), phát đồng thời `vn0..vn3` (`VNTraffic.mp4`, `1920×1080`, `~13 Mbps`) và `gram0..gram3` (4 clip rời `GRAM_M30_HD_c1..c4.mp4`, `1200×720`, `~30 Mbps`), truyền có dây trực tiếp qua USB-Ethernet (`192.168.55.100` ↔ Orin `192.168.55.1`). Phía Orin chạy `tools/jetson_phase11_stage3_lan_rtsp.sh` (`--source rtsp --rtsp_protocol tcp --rtsp_latency 150 --source_hw 0 0 --display_backend auto --tile_hw 0 0 --skip_eval --sysmon 1`).
+- **Bản vá thực chiến của Stage 3 (`emo_ocsort/sources.py`):** Trên luồng RTSP live, `CAP_PROP_POS_MSEC` của OpenCV GStreamer chịu jitter mạng khiến 2 frame thật đến sát nhau bị làm tròn về cùng một `idx` và bị loại oan (`duplicate_pts_idx_dropped` làm drop giả lên `19.62%` ở `VNTraffic` và `43.42%` ở `GRAM` trong lần smoke test đầu). Chuyển mặc định `RtspSource(..., use_pts=False)` (đếm tuần tự đơn điệu từng frame thật từ `rtspsrc`, vẫn bắt đúng drop xử lý thật qua `_unread_overwritten`) kết hợp nâng `rtsp_latency = 150 ms` đã triệt tiêu hoàn toàn drop giả.
+
+### Bảng Tổng hợp 8 Bài Test RTSP Live (4 Luồng, `sysmon = 1`, `gst_nvenc` 2×2)
+
+| Exp | Dataset | k | FPS (Wall/Steady) | Drop (%) | Mean / p95 / p99 / max Lat (ms) | Display Bg (ms/f, backend) | Out Video FPS | GPU% / CPU max% / Pwr W / Tj°C | 60s Max Drop (%) | Throttle |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `RTSP4_GRAM_60s_k1` | GRAM (`~30 Mbps`) | 1 | 118.8 / 118.8 | **0.01** (`1/7,133`) | 18.4 / 41.0 / 45.9 / 51.6 | 5.91 (`gst_nvenc`) | **29.8** | 45.2% / 19.1% / 31.8W / 53.2°C | 0.01 | `NO` |
+| `RTSP4_GRAM_60s_k2` | GRAM (`~30 Mbps`) | 2 | 118.6 / 118.6 | **0.03** (`2/7,125`) | 9.5 / **24.4** / 27.1 / **37.2** | 9.02 (`gst_nvenc`) | 28.2 | 34.6% / 18.8% / **26.0W** / 53.7°C | 0.03 | `NO` |
+| `RTSP4_GRAM_60s_k3` | GRAM (`~30 Mbps`) | 3 | 119.0 / 119.0 | **0.00** (`0/7,145`) | 10.7 / 34.7 / 39.7 / 51.7 | 6.31 (`gst_nvenc`) | **29.8** | 24.9% / 21.4% / **22.8W** / 53.7°C | **0.00** | `NO` |
+| **`RTSP4_GRAM_300s_k2`** | **GRAM (Soak 5p)** | **2** | **119.8 / 119.8** | **0.00** (**`0/35,940`**) | 11.6 / **35.8** / 39.2 / **47.0** | 8.63 (`gst_nvenc`) | 28.3 | 33.9% / **19.4%** / **25.7W** / **55.8°C** | **0.00** | **`NO`** |
+| `RTSP4_VN_60s_k1` | VN (`~13 Mbps`) | 1 | 101.5 / 101.5 | 7.20 | 25.3 / 43.2 / 48.5 / 61.1 | 10.98 (`gst_nvenc`) | 27.4 | 43.2% / 20.0% / 29.6W / 48.4°C | 7.21 | `NO` |
+| `RTSP4_VN_60s_k2` | VN (`~13 Mbps`) | 2 | 109.4 / 109.4 | 1.28 | 16.4 / 36.4 / 42.2 / 58.6 | 11.03 (`gst_nvenc`) | 27.7 | 30.0% / 20.2% / 25.1W / 49.6°C | 1.28 | `NO` |
+| `RTSP4_VN_60s_k3` | VN (`~13 Mbps`) | 3 | 116.6 / 116.6 | 1.73 | 14.5 / 35.0 / 41.8 / 53.2 | 9.53 (`gst_nvenc`) | **29.6** | 26.6% / 20.4% / 23.0W / 50.8°C | 1.73 | `NO` |
+| `RTSP4_VN_300s_k2` | VN (Soak 5p) | 2 | 115.6 / 115.5 | 1.67 | 16.6 / 36.9 / 43.6 / 62.0 | 11.84 (`gst_nvenc`) | 28.9 | 33.5% / 19.6% / 26.4W / 56.4°C | 1.90 | `NO` |
+
+### Đối chiếu Stage 2 (`gst_file`) vs Stage 3 (`rtsp` live) & Cơ chế B-frames
+- **Stage 2 vs Stage 3 trên `GRAM_M30_HD` (~5 phút, `k = 2`):**
+  - Stage 2 (`gst_file` 313s): `120.0 FPS`, `0.00%` drop, `p95 = 27.6 ms`, `26.1 W`, `Tj = 56.7°C`.
+  - Stage 3 (`rtsp` 300s): **`119.8 FPS`, `0.00%` drop (`0/35,940` f), `p95 = 35.8 ms` (`+8.2 ms` từ tầng RTSP/TCP), `25.7 W`, `Tj = 55.8°C`, `Throttle = NO`**.
+- **Vì sao `VNTraffic` (`~13 Mbps`) rơi `1.28–1.73%` (và `7.20%` ở `k=1`) trong khi `GRAM_M30_HD` (`~30 Mbps`) đạt `0.00%`?**
+  - File nguồn `VNTraffic.mp4` được mã hóa offline có **`has_b_frames = 2`** (khác với `GRAM_M30_HD` và camera IP thực tế luôn có **`has_b_frames = 0`**). Khi đẩy RTSP `-c copy`, `nvv4l2decoder` phải chờ P-frame rồi nhả dồn 2–3 frame B+P trong `< 2 ms`, gây ghi đè 1–2 frame (`max_frame_gap = 2`) đúng lúc GPU đang bận 1 tick `~15 ms`, cộng thêm vết lặp ngắn mỗi `510` frame (`17s`).
+
+## 5.7. Tài nguyên Phần cứng trên Jetson Orin AGX (Phase 8–10, `sysmon`)
 
 | Kịch bản | GPU bận | CPU nhân cao nhất | Tổng công suất | Tj max |
 |---|---|---|---|---|
@@ -341,13 +368,14 @@ xychart-beta
 - **4 luồng độc lập & tập kiểm chứng độc lập:** Đã đánh giá trên 4 clip rời nhau (`VNTraffic_c1..c4`, `GRAM_M30_HD_c1..c4`) và video cao tốc thực liền mạch `313s` (`GRAM-RTM M-30-HD`).
 - **Đo `sysmon` & `PTS Check` đầy đủ:** Đã bật `sysmon = 1` và kiểm tra `PTS` (`24/24`, `28/28`, `32/32`, `36/36` đều `4/4 ch OK`).
 - **Gộp mã & dọn repo:** Đã gộp sạch `work/phase11-step2` vào `main`, lưu trữ nhánh lịch sử bằng Git tag `archive/*`.
+- **RTSP live từ máy phát rời (Stage 3):** Đã chạy kiểm chứng 4 luồng RTSP live (`MediaMTX` + `ffmpeg`) cho cả `VNTraffic` và `GRAM_M30_HD` qua đường dây USB-Ethernet (`192.168.55.100`), đạt **`0.00%` rơi (`0/35,940` f)** trên `GRAM_M30_HD` 5 phút (`k = 2`), `25.7 W`, `55.8°C`.
 
 ## 7.2. Hạng mục còn mở & Kế hoạch ưu tiên
 
 | Ưu tiên | Hạng mục | Cách làm | Tiêu chí đạt |
 |---|---|---|---|
 | 1 | **Tìm trần sức chứa 5–6 luồng GStreamer + soak test 30–60 phút** | Chạy cấu hình cuối (`--source gst_file --source_hw 0 0 --tile_hw 0 0 --offset_step_frames 7`) ở 5–6 luồng (`k = 1, 2, 3`) và chạy dài 30–60 phút theo cửa sổ `60s` | Biết số luồng tối đa ứng với mỗi `k` (rơi `≤ 1%`, `p95 ≤ 100 ms`), hàng đợi không tăng, không giảm xung nhịp |
-| 2 | **Thử nghiệm RTSP qua mạng LAN thật & camera IP** | Tách máy phát RTSP độc lập qua mạng LAN, dùng `tc netem` mô phỏng trễ/jitter/mất gói, sau đó nối camera IP thực tế | Đo được mức suy giảm theo điều kiện mạng và xác nhận phục hồi kết nối ổn định |
+| 2 | **Thử nghiệm RTSP qua Ethernet RJ45 1 Gbps + `tc netem` & camera IP thật** | Nối dây Ethernet RJ45 qua switch/router LAN, chạy thêm kịch bản `tc netem` (trễ/jitter/mất gói) trên bộ `jetson_phase11_stage3_lan_rtsp.sh`, sau đó nối camera IP thực tế | Đo được mức suy giảm theo điều kiện mạng và xác nhận phục hồi kết nối ổn định |
 | 3 | **Nâng chất lượng detector cho vật thể nhỏ ở xa** | Fine-tune YOLOv8/YOLO11 (`m`/`l`) ở `384×640` trên dữ liệu giao thông mục tiêu, export TensorRT batch 1–5 (cân nhắc INT8) | Tăng `DetA` vật thể nhỏ mà vẫn giữ `0.00%` rơi frame |
 | 4 | **Khảo sát DeepStream khi mở rộng quy mô lớn hơn** | Đánh giá chuyển đổi sang DeepStream SDK (zero-copy NVMM toàn tuyến) khi cần vượt ngưỡng 6–8 luồng trên một Jetson | So sánh trực tiếp thông lượng, độ trễ và độ phức tạp bảo trì với pipeline Python/GStreamer hiện tại |
 
@@ -364,4 +392,4 @@ xychart-beta
 | Phase 6 | tag `archive/results/orin-phase6-acc1`, `-acc2`, `-acc3`; `docs/PHASE7_RESULTS_SUMMARY.md` |
 | Phase 7 | tag `archive/results/orin-exp-res-1920x1088`, `archive/results/orin-exp-oru-ab` |
 | Phase 8–10 | tag `archive/results/orin-phase8-smoke`, `-phase9-smoke`, `-phase10`, `archive/results/orin-audit-afa35da`; `docs/PHASE7_8_9_10_REPORT.md` |
-| Phase 11 (đã gộp vào `main`) | `outputs/phase11_step2/summary_step2.md`, `outputs/phase11_step4_gst/summary_step4_gst.md`, `outputs/phase11_step5_val/summary_step5.md`, `outputs/phase11_gram_m30_hd/summary_gram.md`, `HANDOFF.md` |
+| Phase 11 (đã gộp vào `main`) | `outputs/phase11_step2/summary_step2.md`, `outputs/phase11_step4_gst/summary_step4_gst.md`, `outputs/phase11_step5_val/summary_step5.md`, `outputs/phase11_gram_m30_hd/summary_gram.md`, `outputs/phase11_stage3_lan_rtsp/summary_lan_rtsp.md`, `HANDOFF.md` |

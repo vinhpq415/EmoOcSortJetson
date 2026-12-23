@@ -1,4 +1,4 @@
-<!-- mapped-at: f5c2b5f | date: 2026-12-23 -->
+<!-- mapped-at: 64e3139 | date: 2026-12-23 -->
 # Bản đồ dự án (REPO_MAP) — EmoOcSortJetson
 
 ## 1. Cây thư mục (độ sâu <= 3)
@@ -23,8 +23,8 @@
 │   ├── build_vntraffic_long_suite.py, split_vntraffic_4way.py, import_gram_m30_hd.py
 │   ├── bench_tracker.py, check_equivalence.py, detect_breakdown.py, gpu_gap_bench.py, run_vectorized_kalman.py
 │   ├── summarize_multi.py, summarize_sysmon.py, summarize_tracker_process.py, summarize_resolution.py, summarize_oru_ab.py
-│   ├── summarize_phase11_step2.py, summarize_phase11_step4_gst.py, summarize_phase11_step5.py, summarize_phase11_gram.py
-│   └── jetson_run.sh, jetson_final_smoke.sh, jetson_orin_evaluation_suite.sh, jetson_tracker_process_rerun.sh, rtsp_publish.sh, jetson_phase11_{step2,step4_gst,step5_val,gram_ab}.sh
+│   ├── summarize_phase11_step2.py, summarize_phase11_step4_gst.py, summarize_phase11_step5.py, summarize_phase11_gram.py, summarize_phase11_stage3_lan_rtsp.py
+│   └── jetson_run.sh, jetson_final_smoke.sh, jetson_orin_evaluation_suite.sh, jetson_tracker_process_rerun.sh, rtsp_publish.sh, jetson_phase11_{step2,step4_gst,step5_val,gram_ab,stage3_lan_rtsp}.sh
 └── sample_outputs/ & outputs/ (chỉ lưu bảng tổng hợp/JSON nhẹ; output thô/video/engine nằm trong .gitignore)
 ```
 
@@ -60,7 +60,7 @@
 - **Kiểm tra tương đương Kalman (126 kịch bản):** `python3 tools/check_equivalence.py --mode kalman`
 - **Chạy Production 4 luồng GStreamer (đầu-cuối):**
   `python3 tools/run_multi.py --exp prod_4ch_gst --mode realtime --source gst_file --source_hw 0 0 --display_backend auto --tile_hw 0 0 --async_gpu 1 --tracker_procs 1 --streams 4 --offset_step_frames 7 --policy periodic_est --k 2 --sysmon 1`
-- **Smoke test / Bộ benchmark Phase 11 trên Orin:** `bash tools/jetson_final_smoke.sh`, `bash tools/jetson_phase11_step5_val.sh`, `bash tools/jetson_phase11_gram_ab.sh`
+- **Smoke test / Bộ benchmark Phase 11 trên Orin:** `bash tools/jetson_final_smoke.sh`, `bash tools/jetson_phase11_step5_val.sh`, `bash tools/jetson_phase11_gram_ab.sh`, `RTSP_HOST=192.168.55.100 bash tools/jetson_phase11_stage3_lan_rtsp.sh` (máy phát: `bash tools/rtsp_publish.sh --suite lan 0.233 8554`)
 - **Chuẩn bị dataset dài / cao tốc GRAM:** `python3 tools/build_vntraffic_long_suite.py`, `python3 tools/import_gram_m30_hd.py`
 - **Xuất video & ghép Side-by-Side:** `python3 tools/render_tracks_video.py --tracks <raw.txt> --seq VNTraffic --out <out.mp4>`, `python3 tools/render_gt_video.py`, `bash tools/make_side_by_side.sh <gt.mp4> <test.mp4> <sbs.mp4>`
 
@@ -71,6 +71,7 @@
 - **Kalman scale-velocity:** mặc định `kf_r_scale=1.0, kf_q_scale_vel=0.01` (khắc phục co rút hộp khi skip trên cao tốc); `_multi_cache` khóa theo `(n, Q[4,4], Q[6,6])`.
 - **Giới hạn luồng BLAS/OpenCV & worker:** đặt `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1`, `cv2.setNumThreads(1)`; `tracker_proc.py` không import `torch`; `tracker_procs=1` tự lùi về `0` khi dùng `ncc` hoặc `async_gpu=0`.
 - **Đo công suất Orin AGX:** giữ `VIN_SYS_5V0` ngoài `POWER_TOTAL_RAILS` để cộng đủ 3 nhánh (`VDD_GPU_SOC + VDD_CPU_CV + VIN_SYS_5V0`).
+- **RTSP live (`RtspSource`):** mặc định `use_pts=False` để tránh vứt oan frame do jitter `CAP_PROP_POS_MSEC` (`duplicate_pts_idx_dropped`); nguồn live nên dùng `0 B-frames` và `rtsp_latency=150 ms`.
 - **Vệ sinh Git:** không commit output thô trong `outputs/`, `*.log`, `*.mp4`, `*.engine`, `*.pt`, `*.onnx`, `*.npz`. Luôn build `.engine` trên chính máy Orin.
 
 ## 6. Tra cứu nhanh

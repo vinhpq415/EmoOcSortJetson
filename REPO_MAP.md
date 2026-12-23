@@ -81,6 +81,7 @@
 - Điều phối đa luồng / warmup worker / `--offset_step_frames` -> `emo_ocsort/multistream.py`, `emo_ocsort/tracker_proc.py`
 - Detector GPU pre/postprocess & TensorRT batch -> `emo_ocsort/detector.py`, `tools/export_engines.py`
 - Nguồn GStreamer/RTSP, `--source_hw 0 0`, kiểm tra PTS & drop audit -> `emo_ocsort/sources.py`, `tools/rtsp_publish.sh`
+- RTSP qua cáp Ethernet/USB: mã vạch đánh số frame, kết nối lại, giả lập mạng xấu, độ trễ đầu-cuối -> `docs/RTSP_LAN_GUIDE.md`, `emo_ocsort/frame_tag.py`, `tools/make_tagged_video.py`, `tools/rtsp_publish.ps1`, `tools/netem_ingress.sh`, `tools/rtsp_e2e_latency.py`, `tools/jetson_rtsp_accuracy.sh`
 - Hiển thị / ghi video lưới 2×2 NVENC (`--tile_hw 0 0`) -> `emo_ocsort/vis.py`
 - Lọc ROI mask GRAM & import dataset dài -> `tools/filter_preds.py`, `tools/import_gram_m30_hd.py`, `tools/build_vntraffic_long_suite.py`
 - Benchmark & tổng hợp Phase 11 -> `tools/jetson_phase11_*.sh`, `tools/summarize_phase11_*.py`

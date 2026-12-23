@@ -58,7 +58,12 @@ def _load_exp(exp_dir):
     dataset = m.group(2) if m else (cfg.get("seqs") or [cfg.get("seq", "-")])[0]
     dur_s = int(m.group(3)) if m else int(cfg.get("duration_s") or 0)
     k_val = int(m.group(4)) if m else int(cfg.get("policy", {}).get("k", 0))
-    net_profile = m.group(5) if (m and m.group(5)) else "clean"
+    net_profile = cfg.get("net_profile") or (m.group(5) if (m and m.group(5)) else "clean")
+    rtsp = cfg.get("rtsp") or {}
+    e2e_p = exp_dir / "e2e_latency.json"
+    e2e = json.loads(e2e_p.read_text(encoding="utf-8")).get("all", {}) if e2e_p.is_file() else {}
+    e2e_arr = e2e.get("arrival_e2e_ms") or {}
+    e2e_res = e2e.get("result_e2e_ms") or {}
 
     wall_s = summ.get("wall_s")
     frames_processed = summ.get("frames_processed")
@@ -103,7 +108,39 @@ def _load_exp(exp_dir):
         "tj_max_c": _extract_tj_max_c(sysmon),
         "win_max_drop_pct": round(max(win_drops), 2) if win_drops else None,
         "throttle_suspected": throttle,
+        "link": cfg.get("link_label") or "-",
+        "rtsp_timeout_ms": rtsp.get("timeout_ms"),
+        "reconnect": rtsp.get("reconnect"),
+        "frame_tag": rtsp.get("frame_tag"),
+        "net_missing_frames": summ.get("frames_network_missing"),
+        "tag_failures": summ.get("frame_tag_failures"),
+        "reconnects": summ.get("rtsp_reconnects"),
+        "outage_max_s": summ.get("rtsp_outage_max_s"),
+        "e2e_arrival_p95_ms": e2e_arr.get("p95"),
+        "e2e_result_mean_ms": e2e_res.get("mean"),
+        "e2e_result_p95_ms": e2e_res.get("p95"),
     }
+
+
+def _render_network_table(rows):
+    rows = [r for r in rows if r["frame_tag"] or r["reconnect"] or r["link"] != "-"]
+    if not rows:
+        return []
+    lines = [
+        "## Bảng mạng: kết nối, frame mất trên đường truyền, kết nối lại, độ trễ đầu-cuối",
+        "",
+        "| Exp | Link | Net | Proto / Jitter buf (ms) | Mất trên mạng (frame) | Tag lỗi | Kết nối lại / outage max (s) | e2e đến Jetson p95 (ms) | e2e có kết quả mean / p95 (ms) |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for r in rows:
+        rec = "-" if r["reconnects"] is None else f"{r['reconnects']} / {_fmt(r['outage_max_s'], 2)}"
+        lines.append(
+            f"| `{r['exp']}` | {r['link']} | {r['net']} | {r['rtsp_proto']} / {r['rtsp_lat_ms']} | "
+            f"{'-' if r['net_missing_frames'] is None else r['net_missing_frames']} | "
+            f"{'-' if r['tag_failures'] is None else r['tag_failures']} | {rec} | "
+            f"{_fmt(r['e2e_arrival_p95_ms'], 1)} | {_fmt(r['e2e_result_mean_ms'], 1)} / {_fmt(r['e2e_result_p95_ms'], 1)} |"
+        )
+    return [*lines, ""]
 
 
 def _render_table(rows):
@@ -155,6 +192,7 @@ def main():
         "",
         *_render_table(rows),
         "",
+        *_render_network_table(rows),
     ]
     md_path = out_dir / "summary_lan_rtsp.md"
     md_path.write_text("\n".join(md_lines), encoding="utf-8")

@@ -86,8 +86,15 @@ def build_gst_file_pipeline(path, codec="h264", use_nvdec=True, sync=True, resiz
     return " ! ".join(parts)
 
 
-def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvdec=True, sync=False, resize_hw=None):
-    """Build an OpenCV CAP_GSTREAMER pipeline for an RTSP stream."""
+def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvdec=True, sync=False, resize_hw=None,
+                        timeout_ms=0, drop_on_latency=False):
+    """Build an OpenCV CAP_GSTREAMER pipeline for an RTSP stream.
+
+    ``timeout_ms`` > 0 sets rtspsrc ``tcp-timeout`` and ``timeout`` so a pulled cable or a dead
+    publisher ends ``read()`` after that time instead of blocking for ~20 s (needed by reconnect).
+    ``drop_on_latency`` drops packets that arrive later than the jitter buffer (bounded latency).
+    With the defaults the pipeline string is unchanged.
+    """
     proto = (protocol or "tcp").lower()
     if proto not in ("tcp", "udp"):
         raise ValueError(f"unsupported RTSP protocol: {protocol}")
@@ -103,10 +110,39 @@ def build_rtsp_pipeline(url, latency_ms=0, protocol="tcp", codec="h264", use_nvd
 
     conv = _build_conv_chain(use_nvdec, resize_hw=resize_hw)
     sync_str = "true" if sync else "false"
+    extra = ""
+    if timeout_ms and int(timeout_ms) > 0:
+        us = int(timeout_ms) * 1000
+        extra += f" tcp-timeout={us} timeout={us}"
+    if drop_on_latency:
+        extra += " drop-on-latency=true"
     return (
-        f"rtspsrc location={url} latency={int(latency_ms)} protocols={proto} ! "
+        f"rtspsrc location={url} latency={int(latency_ms)} protocols={proto}{extra} ! "
         f"{depay} ! {dec} ! {conv} ! appsink drop=true max-buffers=1 sync={sync_str}"
     )
+
+
+@dataclass
+class ReconnectPolicy:
+    """Reconnect behaviour of a live source.
+
+    connect_timeout_s: how long the first connection may be retried (e.g. receiver started
+        before the publisher); after that the run fails with an error.
+    reconnect_timeout_s: how long a lost stream is retried during the run; after that the
+        source ends normally (``reconnect_gave_up``) so the other streams keep running.
+    backoff_s: wait between attempts (the last value repeats).
+    """
+    connect_timeout_s: float = 30.0
+    reconnect_timeout_s: float = 60.0
+    backoff_s: tuple = (0.25, 0.5, 1.0, 2.0)
+
+    def delay(self, attempt):
+        seq = tuple(self.backoff_s) or (1.0,)
+        return float(seq[min(max(int(attempt), 1), len(seq)) - 1])
+
+    def to_dict(self):
+        return {"connect_timeout_s": self.connect_timeout_s, "reconnect_timeout_s": self.reconnect_timeout_s,
+                "backoff_s": list(self.backoff_s)}
 
 
 def pts_ms_to_frame_idx(pts_ms, fps, base_pts_ms=0.0):
@@ -191,7 +227,18 @@ class ThreadedCaptureSource(BaseFrameSource):
         sample_indices=None,
         orig_hw=None,
         frame_transform=None,
+        reconnect=None,
+        frame_indexer=None,
+        record_arrivals=False,
     ):
+        """Optional live-source features (all off by default, legacy behaviour unchanged):
+
+        reconnect: ReconnectPolicy -> retry the first open and reopen after a read failure.
+        frame_indexer: object with ``assign(frame, orig_hw) -> int`` (e.g. frame_tag.TagIndexer)
+            that replaces PTS/sequence indexing with an index read from the frame itself.
+        record_arrivals: keep (idx, file_idx, global_idx, wall_time_s, arrival_s) per read frame
+            for end-to-end latency analysis (tools/rtsp_e2e_latency.py).
+        """
         self._open_fn = open_fn
         self.fps = float(fps)
         self.offset_s = float(offset_s)
@@ -229,6 +276,15 @@ class ThreadedCaptureSource(BaseFrameSource):
         self._pts_valid_count = 0
         self._duplicate_idx_dropped = 0
 
+        self._reconnect = reconnect
+        self._frame_indexer = frame_indexer
+        self._record_arrivals = bool(record_arrivals)
+        self.arrivals = []
+        self._open_attempts = 0
+        self._reconnects = 0
+        self._outages = []
+        self._reconnect_gave_up = False
+
     @property
     def expected_frames(self):
         if self._expected_total is not None:
@@ -251,6 +307,45 @@ class ThreadedCaptureSource(BaseFrameSource):
             time.sleep(min(rem, 0.02))
         return False
 
+    @staticmethod
+    def _release(cap):
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
+
+    def _open_with_retry(self, first, deadline):
+        """Open the capture; with a ReconnectPolicy keep retrying with backoff.
+
+        Returns the opened capture, or None when stopped / past the deadline / (re)connect
+        gave up during the run. Raises if the very first open fails (no policy or timeout).
+        """
+        pol = self._reconnect
+        t_begin = time.perf_counter()
+        attempt = 0
+        while not self._stop.is_set():
+            if deadline is not None and time.perf_counter() >= deadline:
+                return None
+            self._open_attempts += 1
+            cap = self._open_fn()
+            if cap is not None and cap.isOpened():
+                return cap
+            self._release(cap)
+            attempt += 1
+            if pol is None:
+                raise RuntimeError("failed to open video capture source")
+            limit = pol.connect_timeout_s if first else pol.reconnect_timeout_s
+            if limit is not None and time.perf_counter() - t_begin >= float(limit):
+                if first:
+                    raise RuntimeError(f"failed to open video capture source after {attempt} attempts "
+                                       f"({limit:g} s connect timeout)")
+                self._reconnect_gave_up = True
+                return None
+            if not self._sleep_until(time.perf_counter() + pol.delay(attempt)):
+                return None
+        return None
+
     def _run(self):
         cv2 = _import_cv2()
         pos_msec_prop = getattr(cv2, "CAP_PROP_POS_MSEC", 0)
@@ -258,15 +353,15 @@ class ThreadedCaptureSource(BaseFrameSource):
             if self.offset_s > 0:
                 if not self._sleep_until(self._t0 + self.offset_s):
                     return
-            cap = self._open_fn()
-            if cap is None or not cap.isOpened():
-                raise RuntimeError("failed to open video capture source")
+            deadline = (self._t0 + self.offset_s + self.duration_s) if self.duration_s is not None else None
+            cap = self._open_with_retry(first=True, deadline=deadline)
+            if cap is None:
+                return
             self._cap = cap
 
             base_pts_ms = None if self.anchor_base_pts else 0.0
             prev_pts_ms = None
             seq_idx = -1
-            deadline = (self._t0 + self.offset_s + self.duration_s) if self.duration_s is not None else None
 
             while not self._stop.is_set():
                 if deadline is not None and time.perf_counter() >= deadline:
@@ -278,18 +373,41 @@ class ThreadedCaptureSource(BaseFrameSource):
                 ok, frame = cap.read()
                 decode_ms = 1e3 * (time.perf_counter() - td0)
                 if not ok or frame is None:
-                    break
+                    if self._reconnect is None or self._stop.is_set():
+                        break
+                    if deadline is not None and time.perf_counter() >= deadline:
+                        break
+                    t_lost = time.perf_counter()
+                    self._release(cap)
+                    self._cap = None
+                    cap = self._open_with_retry(first=False, deadline=deadline)
+                    if cap is None:
+                        break
+                    self._cap = cap
+                    t_back = time.perf_counter()
+                    self._reconnects += 1
+                    self._outages.append({
+                        "lost_at_s": round(t_lost - self._t0, 3),
+                        "restored_at_s": round(t_back - self._t0, 3),
+                        "outage_s": round(t_back - t_lost, 3),
+                        "frames_est": int(round((t_back - t_lost) * self.fps)),
+                    })
+                    continue
 
                 arrival_s = time.perf_counter() - self._t0
                 pts_ms = None
-                if self.use_pts:
+                if self._frame_indexer is not None:
+                    pass
+                elif self.use_pts:
                     raw_pts = cap.get(pos_msec_prop)
                     if raw_pts is not None and not math.isnan(raw_pts) and raw_pts >= 0.0:
                         pts_ms = float(raw_pts)
                         if base_pts_ms is None:
                             base_pts_ms = pts_ms
 
-                if pts_ms is not None and (prev_pts_ms is None or pts_ms > prev_pts_ms):
+                if self._frame_indexer is not None:
+                    idx = int(self._frame_indexer.assign(frame, self.orig_hw))
+                elif pts_ms is not None and (prev_pts_ms is None or pts_ms > prev_pts_ms):
                     idx = pts_ms_to_frame_idx(pts_ms, self.fps, base_pts_ms or 0.0)
                     prev_pts_ms = pts_ms
                     self._pts_valid_count += 1
@@ -304,6 +422,16 @@ class ThreadedCaptureSource(BaseFrameSource):
                     if not self._sleep_until(target):
                         break
                     arrival_s = time.perf_counter() - self._t0
+
+                if self._record_arrivals:
+                    ix = self._frame_indexer
+                    self.arrivals.append((
+                        idx,
+                        getattr(ix, "last_file_idx", None) if ix is not None else None,
+                        getattr(ix, "last_global_idx", None) if ix is not None else None,
+                        time.time(),
+                        round(arrival_s, 6),
+                    ))
 
                 if self.max_frames is not None and idx >= self.max_frames:
                     break
@@ -405,7 +533,23 @@ class ThreadedCaptureSource(BaseFrameSource):
                 and self._pts_valid_count == n
                 and self._duplicate_idx_dropped == 0
             )
+            extra = {}
+            if self._reconnect is not None:
+                extra.update({
+                    "reconnect_policy": self._reconnect.to_dict(),
+                    "open_attempts": self._open_attempts,
+                    "reconnects": self._reconnects,
+                    "reconnect_gave_up": self._reconnect_gave_up,
+                    "outage_total_s": round(sum(o["outage_s"] for o in self._outages), 3),
+                    "outage_max_s": round(max((o["outage_s"] for o in self._outages), default=0.0), 3),
+                    "outages": list(self._outages),
+                })
+            if self._frame_indexer is not None and hasattr(self._frame_indexer, "stats"):
+                extra.update(self._frame_indexer.stats())
+                # with a frame tag, index gaps are frames lost before the receiver (network/publisher)
+                extra["network_missing_frames"] = self._source_gap_missing
             return {
+                **extra,
                 "frames_read": n,
                 "unique_frames_delivered": self._unique_frames_delivered,
                 "min_frame_idx": self._min_frame_idx,
@@ -493,6 +637,12 @@ class RtspSource(ThreadedCaptureSource):
         resize_hw=None,
         orig_hw=None,
         use_pts=False,
+        timeout_ms=0,
+        drop_on_latency=False,
+        reconnect=None,
+        frame_indexer=None,
+        record_arrivals=False,
+        expected_total=None,
     ):
         self.url = str(url)
         self.resize_hw = _normalize_hw(resize_hw)
@@ -504,6 +654,8 @@ class RtspSource(ThreadedCaptureSource):
             use_nvdec=use_nvdec,
             sync=False,
             resize_hw=self.resize_hw,
+            timeout_ms=timeout_ms,
+            drop_on_latency=drop_on_latency,
         )
 
         def _open():
@@ -519,8 +671,11 @@ class RtspSource(ThreadedCaptureSource):
             use_pts=bool(use_pts),
             anchor_base_pts=bool(use_pts),
             pace_wall_clock=False,
-            expected_total=None,
+            expected_total=expected_total,
             orig_hw=orig_hw,
+            reconnect=reconnect,
+            frame_indexer=frame_indexer,
+            record_arrivals=record_arrivals,
         )
 
 

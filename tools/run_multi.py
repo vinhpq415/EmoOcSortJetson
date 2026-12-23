@@ -144,6 +144,26 @@ def parse():
                     help="base RTSP URL (<rtsp_base>0..N-1) when --rtsp_urls is omitted")
     ap.add_argument("--rtsp_protocol", choices=["tcp", "udp"], default="tcp")
     ap.add_argument("--rtsp_latency", type=int, default=0, help="rtspsrc latency in ms")
+    ap.add_argument("--rtsp_timeout_ms", type=int, default=0,
+                    help="rtspsrc tcp-timeout/timeout in ms (0 = GStreamer default ~20 s); use ~2000 with --rtsp_reconnect 1")
+    ap.add_argument("--rtsp_drop_on_latency", type=int, choices=[0, 1], default=0,
+                    help="rtspsrc drop-on-latency=true: drop packets older than the jitter buffer")
+    ap.add_argument("--rtsp_reconnect", type=int, choices=[0, 1], default=0,
+                    help="retry the first RTSP connection and reconnect after a lost stream")
+    ap.add_argument("--rtsp_connect_timeout_s", type=float, default=30.0,
+                    help="with --rtsp_reconnect 1: how long the first connection is retried")
+    ap.add_argument("--rtsp_reconnect_timeout_s", type=float, default=60.0,
+                    help="with --rtsp_reconnect 1: how long a lost stream is retried before that stream ends")
+    ap.add_argument("--frame_tag", type=int, choices=[0, 1], default=0,
+                    help="read the frame index from the barcode drawn by tools/make_tagged_video.py (RTSP only)")
+    ap.add_argument("--frame_tag_mode", choices=["relative", "absolute"], default="relative",
+                    help="relative: first received frame = 0 (live runs); absolute: file frame index "
+                         "(accuracy runs, publisher plays the file once, enables TrackEval)")
+    ap.add_argument("--frame_tag_period", type=int, default=None,
+                    help="frames per publisher loop (default: sequences.json frame_tag.period or seq_length)")
+    ap.add_argument("--rtsp_arrivals", type=int, choices=[0, 1], default=None,
+                    help="write rtsp_arrivals_s<i>.csv (idx, file idx, wall time) for tools/rtsp_e2e_latency.py "
+                         "(default: on with --frame_tag 1)")
     ap.add_argument("--verify_pts", type=int, choices=[0, 1], default=0,
                     help="verify PTS->frame_idx mapping against direct file decode (gst_file/cv_file)")
     ap.add_argument("--source_hw", type=int, nargs=2, default=None,
@@ -235,6 +255,64 @@ def _resolve_source_hws(raw_source_hw, source, seqs, seq_orig_hws, target_hw):
     return source_hws, "explicit", warnings
 
 
+def _resolve_rtsp_live_cfg(a, seq_metas):
+    """Collect the RTSP live-source options (reconnect, frame tag, arrivals) for sources and config.json."""
+    from emo_ocsort.sources import ReconnectPolicy
+
+    frame_tag = bool(getattr(a, "frame_tag", 0))
+    tag_mode = getattr(a, "frame_tag_mode", "relative")
+    meta_tag = (seq_metas[0] or {}).get("frame_tag") or {}
+    cli_period = getattr(a, "frame_tag_period", None)
+    periods = []
+    for m in seq_metas:
+        mt = (m or {}).get("frame_tag") or {}
+        periods.append(int(cli_period) if cli_period else (mt.get("period") or (m or {}).get("video_num_frames")))
+    period = periods[0] if periods else None
+    if frame_tag and tag_mode == "absolute" and not all(periods):
+        raise SystemExit("--frame_tag_mode absolute needs --frame_tag_period or a registered tagged sequence "
+                         "(tools/make_tagged_video.py --register)")
+    if frame_tag and len({json.dumps(((m or {}).get("frame_tag") or {}).get("spec") or {}, sort_keys=True)
+                          for m in seq_metas}) > 1:
+        raise SystemExit("--frame_tag needs all streams to use the same barcode spec")
+    record_arrivals = getattr(a, "rtsp_arrivals", None)
+    record_arrivals = frame_tag if record_arrivals is None else bool(record_arrivals)
+    reconnect = None
+    if getattr(a, "rtsp_reconnect", 0):
+        reconnect = ReconnectPolicy(connect_timeout_s=float(a.rtsp_connect_timeout_s),
+                                    reconnect_timeout_s=float(a.rtsp_reconnect_timeout_s))
+    return {
+        "protocol": a.rtsp_protocol,
+        "latency_ms": int(a.rtsp_latency),
+        "timeout_ms": int(getattr(a, "rtsp_timeout_ms", 0) or 0),
+        "drop_on_latency": bool(getattr(a, "rtsp_drop_on_latency", 0)),
+        "reconnect": reconnect is not None,
+        "reconnect_policy": reconnect,
+        "frame_tag": frame_tag,
+        "frame_tag_mode": tag_mode if frame_tag else None,
+        "frame_tag_period": int(period) if (frame_tag and period) else None,
+        "frame_tag_periods": [int(p) if p else None for p in periods] if frame_tag else None,
+        "frame_tag_spec": meta_tag.get("spec") if frame_tag else None,
+        "record_arrivals": record_arrivals,
+    }
+
+
+def _write_rtsp_arrivals(out, sources):
+    """One CSV per stream: idx, file_idx, global_idx, wall_time_s (epoch), arrival_s (runner clock)."""
+    written = []
+    for i, src in enumerate(sources):
+        rows = getattr(src, "arrivals", None)
+        if not rows:
+            continue
+        path = out / f"rtsp_arrivals_s{i}.csv"
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write("idx,file_idx,global_idx,wall_time_s,arrival_s\n")
+            for idx, file_idx, global_idx, wall, arr in rows:
+                f.write(f"{idx},{'' if file_idx is None else file_idx},"
+                        f"{'' if global_idx is None else global_idx},{wall:.6f},{arr:.6f}\n")
+        written.append(path.name)
+    return written
+
+
 def run_experiment(a, tracker_pool=None):
     if a.tracker_procs is None:
         a.tracker_procs = resolve_tracker_procs(a)
@@ -289,6 +367,7 @@ def run_experiment(a, tracker_pool=None):
     sources = None
     frames = None
     frames_per_stream = None
+    rtsp_cfg = None
     if a.source == "predecode":
         from emo_ocsort.sources import probe_video_frame_count
         decoded_by_seq = {}
@@ -365,17 +444,45 @@ def run_experiment(a, tracker_pool=None):
         elif a.source == "rtsp":
             expected_seq_frames = a.max_frames
             expected_frames_source = "rtsp_max_frames" if a.max_frames is not None else "rtsp_live_unbounded"
-            source_frames_count = expected_seq_frames or 0
             urls = a.rtsp_urls if a.rtsp_urls else [f"{a.rtsp_base}{i}" for i in range(a.streams)]
             if len(urls) < a.streams:
                 raise SystemExit("--rtsp_urls needs one URL per stream")
-            sources = [
-                RtspSource(urls[i], fps_list[i], offset_s=0.0, max_frames=a.max_frames,
-                           duration_s=a.duration_s, latency_ms=a.rtsp_latency,
-                           protocol=a.rtsp_protocol, codec=a.codec,
-                           resize_hw=source_hws[i], orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None)
-                for i in range(a.streams)
-            ]
+            rtsp_cfg = _resolve_rtsp_live_cfg(a, seq_metas)
+            absolute_tag = rtsp_cfg["frame_tag"] and rtsp_cfg["frame_tag_mode"] == "absolute"
+            max_frames_per_stream = []
+            for i in range(a.streams):
+                mf = a.max_frames
+                if absolute_tag:
+                    # accuracy run: stop each stream after one publisher loop, keep TrackEval possible
+                    p = rtsp_cfg["frame_tag_periods"][i]
+                    mf = p if a.max_frames is None else min(p, a.max_frames)
+                max_frames_per_stream.append(mf)
+            if absolute_tag:
+                expected_seq_frames = max_frames_per_stream[0]
+                expected_frames_source = "frame_tag_period"
+            source_frames_count = expected_seq_frames or 0
+            sources = []
+            for i in range(a.streams):
+                indexer = None
+                if rtsp_cfg["frame_tag"]:
+                    from emo_ocsort.frame_tag import TagIndexer, TagSpec
+                    indexer = TagIndexer(TagSpec.from_dict(rtsp_cfg["frame_tag_spec"]),
+                                         mode=rtsp_cfg["frame_tag_mode"],
+                                         period=rtsp_cfg["frame_tag_periods"][i])
+                max_frames_rtsp = max_frames_per_stream[i]
+                sources.append(
+                    RtspSource(urls[i], fps_list[i], offset_s=0.0, max_frames=max_frames_rtsp,
+                               duration_s=a.duration_s, latency_ms=a.rtsp_latency,
+                               protocol=a.rtsp_protocol, codec=a.codec,
+                               resize_hw=source_hws[i],
+                               orig_hw=seq_orig_hws[i] if source_hws[i] is not None else None,
+                               timeout_ms=a.rtsp_timeout_ms,
+                               drop_on_latency=bool(a.rtsp_drop_on_latency),
+                               reconnect=rtsp_cfg["reconnect_policy"],
+                               frame_indexer=indexer,
+                               record_arrivals=rtsp_cfg["record_arrivals"],
+                               expected_total=max_frames_rtsp if indexer is not None else None)
+                )
     det_cfg = {"input_hw": list(a.imgsz), "fp16": fp16, "conf_thres": 0.1, "iou_thres": 0.45,
                "classes": list(COCO_VEHICLES), "agnostic_nms": True}
     tag = dets_cache.cache_tag(det_cfg)
@@ -486,6 +593,13 @@ def run_experiment(a, tracker_pool=None):
                         "log_path": log_path if a.sysmon and log_path and Path(log_path).is_file() else None,
                         "tegrastats_pid": os.environ.get("EMO_TEGRASTATS_PID")},
               "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+    if rtsp_cfg is not None:
+        config["rtsp"] = {k: (v.to_dict() if hasattr(v, "to_dict") else v) for k, v in rtsp_cfg.items()}
+        config["rtsp_urls"] = [getattr(s, "url", None) for s in sources]
+        config["rtsp_protocol"] = rtsp_cfg["protocol"]
+        config["rtsp_latency"] = rtsp_cfg["latency_ms"]
+        config["link_label"] = os.environ.get("EMO_LINK_LABEL") or None
+        config["net_profile"] = os.environ.get("EMO_NET_PROFILE") or None
     (out / "config.json").write_text(json.dumps(config, indent=2), newline="\n")
     seq_label = seqs[0] if len(set(seqs)) == 1 else ",".join(seqs)
     n_frames_msg = len(frames) if frames is not None else (expected_seq_frames or "live")
@@ -629,6 +743,20 @@ def run_experiment(a, tracker_pool=None):
         summ["frame_events_count"] = len(frame_events)
     summ["t_start_wall"] = t_start_wall
     summ["t_end_wall"] = t_end_wall
+    if rtsp_cfg is not None and sources is not None:
+        if rtsp_cfg["record_arrivals"]:
+            summ["rtsp_arrival_files"] = _write_rtsp_arrivals(out, sources)
+        src_stats = summ.get("source_stats") or []
+        if rtsp_cfg["frame_tag"]:
+            summ["frames_network_missing"] = int(sum(int(st.get("network_missing_frames", 0) or 0)
+                                                     for st in src_stats))
+            summ["frame_tag_failures"] = int(sum(int(st.get("frame_tag_failures", 0) or 0) for st in src_stats))
+        if rtsp_cfg["reconnect"]:
+            summ["rtsp_reconnects"] = int(sum(int(st.get("reconnects", 0) or 0) for st in src_stats))
+            summ["rtsp_outage_max_s"] = max((float(st.get("outage_max_s", 0.0) or 0.0) for st in src_stats),
+                                            default=0.0)
+            summ["rtsp_reconnect_gave_up_streams"] = [i for i, st in enumerate(src_stats)
+                                                      if st.get("reconnect_gave_up")]
     summ["decode_ms_per_frame"] = round(decode_ms, 2)
     summ["tracker_process_startup_s"] = getattr(a, "tracker_process_startup_s", None)
     summ["tracker_worker_warmup_s"] = getattr(tracker_pool, "warmup_s", None) if tracker_pool is not None else None
@@ -714,6 +842,10 @@ def run_experiment(a, tracker_pool=None):
         raw.write_text("\n".join(s.rows) + ("\n" if s.rows else ""), newline="\n")
     if a.max_frames is not None or a.skip_eval or a.duration_s is not None:
         print(f"[{a.exp}] evaluation skipped (debug/long-window run)")
+        return
+    if a.source == "rtsp" and not (rtsp_cfg and rtsp_cfg["frame_tag"] and rtsp_cfg["frame_tag_mode"] == "absolute"):
+        print(f"[{a.exp}] evaluation skipped (RTSP frame index is not tied to the ground truth; "
+              f"use a tagged sequence with --frame_tag 1 --frame_tag_mode absolute)")
         return
 
     from filter_preds import filter_file
